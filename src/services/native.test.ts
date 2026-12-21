@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { openExternalUrl } from "@/services/native";
+import { notifyEpisode, openExternalUrl, setCheckInterval } from "@/services/native";
 
 const invokeMock = vi.hoisted(() => vi.fn());
 
@@ -8,7 +8,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: invokeMock,
 }));
 
-describe("openExternalUrl", () => {
+describe("native commands", () => {
   beforeEach(() => {
     invokeMock.mockReset();
     invokeMock.mockResolvedValue(undefined);
@@ -31,5 +31,30 @@ describe("openExternalUrl", () => {
     invokeMock.mockRejectedValueOnce(new Error("Invalid URL: Only https URLs are allowed"));
 
     await expect(openExternalUrl("https://example.com")).rejects.toThrow("Invalid URL");
+  });
+
+  it("sends trimmed notification text to the notify command", async () => {
+    await notifyEpisode("  One Piece  ", "  O episódio 12 já está disponível.  ");
+
+    expect(invokeMock).toHaveBeenCalledWith("notify_episode", {
+      title: "One Piece",
+      body: "O episódio 12 já está disponível.",
+    });
+  });
+
+  it("rejects empty or oversized notification text", async () => {
+    await expect(notifyEpisode("   ", "body")).rejects.toThrow();
+    await expect(notifyEpisode("x".repeat(301), "body")).rejects.toThrow();
+    await expect(notifyEpisode("Title", "x".repeat(501))).rejects.toThrow();
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it("validates the check interval option before syncing it", async () => {
+    await setCheckInterval(30);
+    expect(invokeMock).toHaveBeenCalledWith("set_check_interval", { minutes: 30 });
+
+    await expect(setCheckInterval(45)).rejects.toThrow();
+    await expect(setCheckInterval(1)).rejects.toThrow();
+    expect(invokeMock).toHaveBeenCalledTimes(1);
   });
 });

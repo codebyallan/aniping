@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { latestAiredEpisode } from "@/services/episodes";
+import { followBaselineEpisode } from "@/services/episodes";
 import {
   followAnime,
   listFollowing,
@@ -92,7 +92,7 @@ export function useFollowing(): FollowingController {
   const follow = useCallback(
     async (anime: AnimeMetadata): Promise<void> => {
       const now = nowSeconds();
-      await followAnime(anime, { followedAt: now, followedAtEpisode: latestAiredEpisode(anime) });
+      await followAnime(anime, { followedAt: now, followedAtEpisode: followBaselineEpisode(anime) });
       await refresh();
     },
     [refresh],

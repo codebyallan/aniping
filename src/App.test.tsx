@@ -16,6 +16,10 @@ vi.mock("@/services/repositories/animeRepository", () => ({
   refreshAnime: vi.fn(),
 }));
 
+vi.mock("@/hooks/useEpisodeChecker", () => ({
+  useEpisodeChecker: vi.fn(),
+}));
+
 describe("App shell", () => {
   it("renders the sidebar and navigates between pages", async () => {
     const user = userEvent.setup();

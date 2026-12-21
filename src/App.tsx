@@ -3,6 +3,7 @@ import { Toaster } from "sonner";
 
 import { AnimeDetailsSheet } from "@/components/details/AnimeDetailsSheet";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
 import { useFollowing } from "@/hooks/useFollowing";
 import { HomePage } from "@/pages/HomePage";
 import { SearchPage } from "@/pages/SearchPage";
@@ -15,6 +16,11 @@ function App() {
   const [page, setPage] = useState<PageId>("home");
   const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
   const followingController = useFollowing();
+  useEpisodeChecker({
+    onChecked: () => {
+      void followingController.refresh();
+    },
+  });
   const followedIds = useMemo(
     () => new Set(followingController.following.map((anime) => anime.id)),
     [followingController.following],

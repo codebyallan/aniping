@@ -21,3 +21,17 @@ export function latestAiredEpisode(anime: EpisodeInfo): number | null {
 
   return null;
 }
+
+/**
+ * Notification baseline stored when following. Unreleased series have aired
+ * zero episodes, so their first episode may notify. When the latest aired
+ * episode is otherwise unknown, the baseline stays null and no episode is
+ * notified for that anime rather than risking a replay of past episodes.
+ */
+export function followBaselineEpisode(anime: EpisodeInfo): number | null {
+  const latest = latestAiredEpisode(anime);
+  if (latest !== null) {
+    return latest;
+  }
+  return anime.status === "NOT_YET_RELEASED" ? 0 : null;
+}
