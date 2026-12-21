@@ -1,0 +1,130 @@
+# Data model
+
+SQLite file: `animetrack.db`, in the Tauri application config directory
+(`~/.config/com.animetrack.desktop/animetrack.db` on Linux). The frontend loads it through the
+official SQL plugin as `sqlite:animetrack.db`; migrations run on first load.
+
+The database filename and application identifier are retained for compatibility with existing
+installations, although the product is now named AniPing.
+
+All values crossing the database boundary are validated with Zod. JSON columns are stored as
+text and parsed with a schema; they are never interpolated into SQL.
+
+## Tables
+
+### `anime`
+
+One row per anime the user has ever followed. Unfollowing is a soft delete so that the
+notification history survives and re-following cannot replay old episodes.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | INTEGER PK | AniList media id |
+| `title_romaji` | TEXT NOT NULL | |
+| `title_english` | TEXT NULL | |
+| `title_native` | TEXT NULL | |
+| `cover_url` | TEXT NULL | validated `https` |
+| `cover_color` | TEXT NULL | AniList colour hint, `#RRGGBB` |
+| `banner_url` | TEXT NULL | validated `https` |
+| `synopsis` | TEXT NOT NULL DEFAULT '' | plain text, HTML stripped at ingestion |
+| `status` | TEXT NOT NULL | AniList enum (`RELEASING`, `FINISHED`, ...) |
+| `format` | TEXT NULL | `TV`, `MOVIE`, ... |
+| `season_year` | INTEGER NULL | |
+| `total_episodes` | INTEGER NULL | AniList `episodes` |
+| `duration_minutes` | INTEGER NULL | |
+| `average_score` | INTEGER NULL | 0–100 |
+| `genres` | TEXT NOT NULL DEFAULT '[]' | JSON array of strings |
+| `site_url` | TEXT NOT NULL | AniList series page, validated `https` |
+| `next_episode_number` | INTEGER NULL | from `nextAiringEpisode` |
+| `next_episode_airing_at` | INTEGER NULL | Unix seconds |
+| `streaming_episodes` | TEXT NOT NULL DEFAULT '[]' | JSON array, see below |
+| `manual_watch_url` | TEXT NULL | validated `https` |
+| `is_following` | INTEGER NOT NULL DEFAULT 1 | 0/1 |
+| `followed_at` | INTEGER NOT NULL | Unix seconds |
+| `followed_at_episode` | INTEGER NULL | latest aired episode when followed; notification baseline |
+| `updated_at` | INTEGER NOT NULL | Unix seconds |
+
+Indexes: `(is_following, next_episode_airing_at)`, `(is_following, title_romaji)`.
+
+`streaming_episodes` JSON element:
+
+```json
+{ "title": "Episode 12 - ...", "url": "https://...", "site": "Crunchyroll" }
+```
+
+URLs are validated when read and again when opened. Only `https` URLs with no credentials
+are stored; invalid entries are dropped.
+
+### `episode_notifications`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | INTEGER PK AUTOINCREMENT | |
+| `anime_id` | INTEGER NOT NULL | references `anime(id)` ON DELETE CASCADE |
+| `episode_number` | INTEGER NOT NULL | |
+| `notified_at` | INTEGER NOT NULL | Unix seconds |
+| `delivered` | INTEGER NOT NULL DEFAULT 1 | 0 when notifications were disabled |
+
+`UNIQUE(anime_id, episode_number)` is the duplicate guard. Rows are inserted before delivery
+with `INSERT OR IGNORE`; a changed row count of 1 is the permission to notify.
+
+### `settings`
+
+Key/value table. Values are JSON-encoded strings validated by the settings schema.
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `language` | string | `"en-US"` |
+| `notifications_enabled` | boolean | `true` |
+| `check_interval_minutes` | integer 15–1440 | `60` |
+| `preferred_platforms` | string[] | `["Crunchyroll", "Netflix"]` |
+| `start_with_system` | boolean | `false` |
+
+Missing or invalid settings fall back to defaults individually and are rewritten on next save.
+
+## Migrations
+
+Migrations are Rust `tauri_plugin_sql::Migration` values in `src-tauri/src/migrations.rs`, with
+SQL in `src-tauri/migrations/*.sql` via `include_str!`.
+
+- `1` – initial schema, indexes.
+- `2` – index on `episode_notifications(anime_id, notified_at DESC)` for history lookups.
+
+The plugin records applied versions in `_sqlx_migrations`. A migration test applies both
+migrations to an in-memory SQLite database and asserts the resulting tables, indexes and
+version rows.
+
+## Backup format
+
+```json
+{
+  "app": "animetrack",
+  "version": 1,
+  "exportedAt": "2026-12-21T18:00:00.000Z",
+  "anime": [ { "...": "anime row fields" } ],
+  "notifications": [ { "animeId": 21, "episodeNumber": 1180, "notifiedAt": 1798000000, "delivered": 1 } ],
+  "settings": { "language": "en-US", "notifications_enabled": true, "check_interval_minutes": 60, "preferred_platforms": ["Crunchyroll"], "start_with_system": false }
+}
+```
+
+Rules:
+
+- Maximum file size 5 MiB, maximum 500 anime and 5000 notification rows.
+- `app` must be `animetrack`; `version` must be `1`. This legacy marker remains accepted so
+  backups created before the AniPing rebrand can still be imported.
+- `settings.language` is `en-US` or `pt-BR`. If it is missing in a version 1 backup, it defaults
+  to `en-US`.
+- Every URL is re-validated as `https` without credentials; ids and episode numbers must be
+  positive integers; strings have length limits.
+- Import replaces anime, notifications and settings inside one SQLite transaction. Any error
+  rolls the whole import back.
+- Export writes to `<app config dir>/backups/aniping-backup-<timestamp>.json`; the UI shows
+  the path. Import reads a user-selected file through an `<input type="file">`, checks its
+  size before reading and validates it before invoking Rust.
+
+## Data retention
+
+- Unfollowed anime rows stay for notification history; they are not shown in the UI.
+- Backup import is a full replacement, so it also clears stale unfollowed rows.
+- No analytics, accounts, telemetry or remote storage. The only network destination is the
+  AniList GraphQL API and its image CDN.

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+src-tauri/target/
+src-tauri/gen/
+*.local
+.DS_Store
+# Only reviewed project documentation is tracked.
+/docs/*
+!/docs/architecture.md
+!/docs/data-model.md

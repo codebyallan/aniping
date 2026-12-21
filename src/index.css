@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #1a1220;
+  --color-foreground: #f5eff7;
+  --color-card: #261b30;
+  --color-card-foreground: #f5eff7;
+  --color-popover: #22182c;
+  --color-popover-foreground: #f5eff7;
+  --color-primary: #f06ca8;
+  --color-primary-foreground: #2b0e1d;
+  --color-secondary: #33243f;
+  --color-secondary-foreground: #f5eff7;
+  --color-muted: #2c2037;
+  --color-muted-foreground: #b7a6c4;
+  --color-accent: #f06ca8;
+  --color-accent-foreground: #2b0e1d;
+  --color-destructive: #ff7b7b;
+  --color-destructive-foreground: #2b0e1d;
+  --color-success: #6ee7b7;
+  --color-border: #3b2c49;
+  --color-input: #3b2c49;
+  --color-ring: #f06ca8;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+
+  --font-sans: "Inter Variable", "Noto Sans JP Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background-color: rgb(240 108 168 / 0.35);
+  }
+}
+
+@layer utilities {
+  .app-backdrop {
+    background-color: var(--color-background);
+    background-image:
+      radial-gradient(56rem 36rem at 92% -12%, rgb(240 108 168 / 0.14), transparent 62%),
+      radial-gradient(44rem 30rem at -8% 108%, rgb(124 92 255 / 0.12), transparent 60%);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/* Radix dialog (Sheet) motion. Disabled by the reduced-motion rule below. */
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.sheet-overlay[data-state="open"] {
+  animation: overlay-in 150ms ease-out;
+}
+
+.sheet-content[data-state="open"] {
+  animation: sheet-in 200ms ease-out;
+}
+
+.animate-fade-up {
+  animation: fade-up 250ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
