@@ -21,6 +21,9 @@ describe("App shell", () => {
 
     expect(screen.getByRole("navigation", { name: ui.nav.ariaLabel })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: ui.home.upcomingTitle })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: ui.home.followingTitle })).toBeInTheDocument();
+    expect(screen.getByText(ui.home.followingEmptyTitle)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.nav.search }));
     expect(screen.getByRole("heading", { level: 1, name: ui.pages.search.title })).toBeInTheDocument();

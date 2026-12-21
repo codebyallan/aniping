@@ -21,7 +21,19 @@ function App() {
       <Sidebar currentPage={page} onNavigate={setPage} />
       <main className="min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
-          {page === "home" ? <HomePage /> : null}
+          {page === "home" ? (
+            <HomePage
+              following={followingController.following}
+              loading={followingController.loading}
+              error={followingController.error}
+              onRetry={() => {
+                void followingController.retry();
+              }}
+              onBrowse={() => {
+                setPage("search");
+              }}
+            />
+          ) : null}
           {page === "search" ? (
             <SearchPage
               followedIds={followedIds}
