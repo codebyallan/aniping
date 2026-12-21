@@ -1,0 +1,551 @@
+import { z } from "zod";
+
+import { httpsUrlSchema } from "@/services/url";
+import {
+  animeFormatSchema,
+  animeStatusSchema,
+  streamingEpisodeSchema,
+  type AnimeMetadata,
+} from "@/types/domain";
+
+export const ANILIST_ENDPOINT = "https://graphql.anilist.co";
+
+const REQUEST_TIMEOUT_MS = 10_000;
+const MAX_ATTEMPTS = 3;
+export const BATCH_SIZE = 50;
+const SEARCH_PER_PAGE = 20;
+
+// AniList is currently rate limited to 30 requests/minute (degraded state).
+const RATE_LIMIT_CAPACITY = 5;
+const RATE_LIMIT_REFILL_PER_MS = 30 / 60_000;
+
+const MAX_RETRY_AFTER_SECONDS = 60;
+
+export type AniListErrorKind =
+  | "invalid-input"
+  | "network"
+  | "timeout"
+  | "rate-limit"
+  | "http"
+  | "graphql"
+  | "invalid-response";
+
+export class AniListError extends Error {
+  readonly kind: AniListErrorKind;
+
+  constructor(kind: AniListErrorKind, message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "AniListError";
+    this.kind = kind;
+  }
+}
+
+export interface RateLimiter {
+  take: () => Promise<void>;
+}
+
+export interface TokenBucketOptions {
+  capacity?: number;
+  refillPerMs?: number;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/** Token bucket that spaces requests to stay under AniList's rate limit. */
+export function createTokenBucketLimiter(options: TokenBucketOptions = {}): RateLimiter {
+  const capacity = options.capacity ?? RATE_LIMIT_CAPACITY;
+  const refillPerMs = options.refillPerMs ?? RATE_LIMIT_REFILL_PER_MS;
+  const now = options.now ?? Date.now;
+  const sleep = options.sleep ?? defaultSleep;
+
+  let tokens = capacity;
+  let lastRefill = now();
+
+  function refill(): void {
+    const current = now();
+    const elapsed = Math.max(0, current - lastRefill);
+    lastRefill = current;
+    tokens = Math.min(capacity, tokens + elapsed * refillPerMs);
+  }
+
+  return {
+    async take(): Promise<void> {
+      for (;;) {
+        refill();
+        if (tokens >= 1) {
+          tokens -= 1;
+          return;
+        }
+        const waitMs = Math.max(1, Math.ceil((1 - tokens) / refillPerMs));
+        await sleep(waitMs);
+      }
+    },
+  };
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// GraphQL documents (static strings, no user input is interpolated).
+// ---------------------------------------------------------------------------
+
+const MEDIA_FIELDS = `
+  fragment MediaFields on Media {
+    id
+    title { romaji english native }
+    coverImage { extraLarge large color }
+    bannerImage
+    description
+    status
+    format
+    seasonYear
+    episodes
+    duration
+    averageScore
+    genres
+    siteUrl
+    nextAiringEpisode { episode airingAt }
+    streamingEpisodes { title url site }
+  }
+`;
+
+const SEARCH_QUERY = `
+  query SearchAnime($search: String!, $page: Int!, $perPage: Int!) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { hasNextPage }
+      media(search: $search, type: ANIME, isAdult: false, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+        ...MediaFields
+      }
+    }
+  }
+  ${MEDIA_FIELDS}
+`;
+
+const BATCH_QUERY = `
+  query AnimeByIds($ids: [Int]) {
+    Page(page: 1, perPage: 50) {
+      media(id_in: $ids, type: ANIME) {
+        ...MediaFields
+      }
+    }
+  }
+  ${MEDIA_FIELDS}
+`;
+
+// ---------------------------------------------------------------------------
+// Response validation. Everything returned by AniList is untrusted input.
+// ---------------------------------------------------------------------------
+
+const rawTitleSchema = z.object({
+  romaji: z.string().max(300).nullable().optional(),
+  english: z.string().max(300).nullable().optional(),
+  native: z.string().max(300).nullable().optional(),
+});
+
+const rawCoverSchema = z
+  .object({
+    extraLarge: z.string().max(2048).nullable().optional(),
+    large: z.string().max(2048).nullable().optional(),
+    color: z.string().max(16).nullable().optional(),
+  })
+  .nullable()
+  .optional();
+
+const rawAiringSchema = z.object({
+  episode: z.number().int().positive(),
+  airingAt: z.number().int().nonnegative(),
+});
+
+const rawStreamingEpisodeSchema = z.object({
+  title: z.string().max(1000).nullable().optional(),
+  url: z.string().max(2048).nullable().optional(),
+  site: z.string().max(120).nullable().optional(),
+});
+
+/** Series page fallback must stay on AniList itself. */
+const anilistSiteUrlSchema = httpsUrlSchema.refine(
+  (value) => {
+    try {
+      return new URL(value).hostname === "anilist.co";
+    } catch {
+      return false;
+    }
+  },
+  { message: "Series URL must point to anilist.co" },
+);
+
+export const rawMediaSchema = z.object({
+  id: z.number().int().positive(),
+  title: rawTitleSchema,
+  coverImage: rawCoverSchema,
+  bannerImage: z.string().max(2048).nullable().optional(),
+  description: z.string().max(200_000).nullable().optional(),
+  status: animeStatusSchema,
+  format: z.string().max(40).nullable().optional(),
+  seasonYear: z.number().int().min(1900).max(2200).nullable().optional(),
+  episodes: z.number().int().min(0).max(20_000).nullable().optional(),
+  duration: z.number().int().min(0).max(2000).nullable().optional(),
+  averageScore: z.number().int().min(0).max(100).nullable().optional(),
+  genres: z.array(z.string().max(60)).max(50).nullable().optional(),
+  siteUrl: anilistSiteUrlSchema,
+  nextAiringEpisode: rawAiringSchema.nullable().optional(),
+  streamingEpisodes: z.array(rawStreamingEpisodeSchema).max(500).nullable().optional(),
+});
+
+export type RawMedia = z.infer<typeof rawMediaSchema>;
+
+const searchResponseSchema = z.object({
+  Page: z.object({
+    pageInfo: z.object({ hasNextPage: z.boolean() }),
+    media: z.array(rawMediaSchema).max(SEARCH_PER_PAGE),
+  }),
+});
+
+const batchResponseSchema = z.object({
+  Page: z.object({
+    media: z.array(rawMediaSchema).max(BATCH_SIZE),
+  }),
+});
+
+const graphqlErrorSchema = z.object({
+  message: z.string().max(500),
+  status: z.number().int().optional(),
+});
+
+const envelopeSchema = z.object({
+  data: z.unknown().optional(),
+  errors: z.array(graphqlErrorSchema).max(20).optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Normalisation helpers
+// ---------------------------------------------------------------------------
+
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+  rsquo: "’",
+  lsquo: "‘",
+  ldquo: "“",
+  rdquo: "”",
+};
+
+function decodeNumericEntity(digits: string, radix: 10 | 16): string {
+  const code = Number.parseInt(digits, radix);
+  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) {
+    return "";
+  }
+  return String.fromCodePoint(code);
+}
+
+/**
+ * Converts AniList's HTML synopsis into plain text. The result is always rendered
+ * as a React text node; tags are stripped here so no markup ever reaches the UI.
+ */
+export function htmlToPlainText(input: string): string {
+  if (input.length === 0) {
+    return "";
+  }
+
+  let text = input
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6])>/gi, "\n\n");
+
+  // Strip twice so a tag reassembled by the first pass cannot survive.
+  for (let pass = 0; pass < 2; pass += 1) {
+    text = text.replace(/<[^>]*>/g, "");
+  }
+
+  text = text
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => decodeNumericEntity(hex, 16))
+    .replace(/&#(\d+);/g, (_match, dec: string) => decodeNumericEntity(dec, 10))
+    .replace(/&([a-z]+);/gi, (match, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? match)
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return text;
+}
+
+function sanitizeOptionalUrl(value: string | null | undefined): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const parsed = httpsUrlSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+function sanitizeColor(value: string | null | undefined): string | null {
+  if (value === null || value === undefined || !/^#[0-9a-fA-F]{6}$/.test(value)) {
+    return null;
+  }
+  return value;
+}
+
+function pickNonEmpty(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? "";
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Maps validated raw AniList media to the app's domain model.
+ * Unsafe URLs are dropped, unknown formats become null and synopsis is plain text.
+ */
+export function toAnimeMetadata(raw: RawMedia): AnimeMetadata {
+  const titleRomaji = pickNonEmpty(raw.title.romaji);
+  const titleEnglish = pickNonEmpty(raw.title.english);
+  const titleNative = pickNonEmpty(raw.title.native);
+  const primaryTitle = titleRomaji ?? titleEnglish ?? titleNative;
+  if (primaryTitle === null) {
+    throw new AniListError("invalid-response", "AniList media has no title");
+  }
+
+  const formatResult = animeFormatSchema.safeParse(raw.format ?? null);
+  const next = raw.nextAiringEpisode ?? null;
+
+  const streamingEpisodes = (raw.streamingEpisodes ?? []).flatMap((episode) => {
+    const parsed = streamingEpisodeSchema.safeParse({
+      title: episode.title ?? "",
+      url: episode.url ?? "",
+      site: episode.site ?? "",
+    });
+    return parsed.success ? [parsed.data] : [];
+  });
+
+  return {
+    id: raw.id,
+    titleRomaji: primaryTitle,
+    titleEnglish,
+    titleNative,
+    coverUrl:
+      sanitizeOptionalUrl(raw.coverImage?.extraLarge) ?? sanitizeOptionalUrl(raw.coverImage?.large),
+    coverColor: sanitizeColor(raw.coverImage?.color),
+    bannerUrl: sanitizeOptionalUrl(raw.bannerImage),
+    synopsis: htmlToPlainText(raw.description ?? "").slice(0, 20_000),
+    status: raw.status,
+    format: formatResult.success ? formatResult.data : null,
+    seasonYear: raw.seasonYear ?? null,
+    totalEpisodes: raw.episodes ?? null,
+    durationMinutes: raw.duration ?? null,
+    averageScore: raw.averageScore ?? null,
+    genres: [...new Set((raw.genres ?? []).map((genre) => genre.trim()).filter((genre) => genre.length > 0))].slice(
+      0,
+      50,
+    ),
+    siteUrl: raw.siteUrl,
+    nextEpisodeNumber: next?.episode ?? null,
+    nextEpisodeAiringAt: next?.airingAt ?? null,
+    streamingEpisodes,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Client
+// ---------------------------------------------------------------------------
+
+export interface SearchResult {
+  results: AnimeMetadata[];
+  hasNextPage: boolean;
+}
+
+export interface AniListClient {
+  search: (search: string, page?: number) => Promise<SearchResult>;
+  fetchByIds: (ids: number[]) => Promise<AnimeMetadata[]>;
+}
+
+export interface AniListClientOptions {
+  fetchFn?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  timeoutMs?: number;
+  maxAttempts?: number;
+  limiter?: RateLimiter;
+}
+
+function backoffMs(attempt: number): number {
+  return 1000 * 2 ** (attempt - 1);
+}
+
+function parseRetryAfterSeconds(header: string | null, nowMs: number): number {
+  if (header === null) {
+    return MAX_RETRY_AFTER_SECONDS;
+  }
+
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(MAX_RETRY_AFTER_SECONDS, Math.ceil(seconds));
+  }
+
+  const date = Date.parse(header);
+  if (!Number.isNaN(date)) {
+    const diff = Math.ceil((date - nowMs) / 1000);
+    return Math.min(MAX_RETRY_AFTER_SECONDS, Math.max(0, diff));
+  }
+
+  return MAX_RETRY_AFTER_SECONDS;
+}
+
+function parseEnvelopeData<S extends z.ZodType>(payload: unknown, schema: S): z.output<S> {
+  const envelope = envelopeSchema.safeParse(payload);
+  if (!envelope.success) {
+    throw new AniListError("invalid-response", "AniList returned an unexpected response envelope");
+  }
+
+  const firstError = envelope.data.errors?.[0];
+  if (firstError) {
+    throw new AniListError("graphql", `AniList GraphQL error: ${firstError.message}`);
+  }
+
+  if (envelope.data.data === null || envelope.data.data === undefined) {
+    throw new AniListError("invalid-response", "AniList response has no data");
+  }
+
+  const parsed = schema.safeParse(envelope.data.data);
+  if (!parsed.success) {
+    throw new AniListError("invalid-response", "AniList response failed validation");
+  }
+
+  return parsed.data;
+}
+
+export function createAniListClient(options: AniListClientOptions = {}): AniListClient {
+  const fetchFn = options.fetchFn ?? globalThis.fetch.bind(globalThis);
+  const sleep = options.sleep ?? defaultSleep;
+  const now = options.now ?? Date.now;
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const maxAttempts = options.maxAttempts ?? MAX_ATTEMPTS;
+  const limiter = options.limiter ?? createTokenBucketLimiter({ now, sleep });
+
+  async function fetchWithTimeout(init: RequestInit): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, timeoutMs);
+
+    try {
+      return await fetchFn(ANILIST_ENDPOINT, { ...init, signal: controller.signal });
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new AniListError("timeout", "AniList request timed out", { cause: error });
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function request<S extends z.ZodType>(
+    query: string,
+    variables: Record<string, unknown>,
+    schema: S,
+  ): Promise<z.output<S>> {
+    const init: RequestInit = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ query, variables }),
+    };
+
+    for (let attempt = 1; ; attempt += 1) {
+      await limiter.take();
+
+      let response: Response;
+      try {
+        response = await fetchWithTimeout(init);
+      } catch (error) {
+        const timedOut = error instanceof AniListError && error.kind === "timeout";
+        if (attempt < maxAttempts) {
+          await sleep(backoffMs(attempt));
+          continue;
+        }
+        if (timedOut) {
+          throw error;
+        }
+        throw new AniListError("network", "Network request to AniList failed", { cause: error });
+      }
+
+      if (response.status === 429) {
+        if (attempt >= maxAttempts) {
+          throw new AniListError("rate-limit", "AniList rate limit exceeded");
+        }
+        const retryAfter = parseRetryAfterSeconds(response.headers.get("Retry-After"), now());
+        await sleep(retryAfter * 1000);
+        continue;
+      }
+
+      if (response.status >= 500) {
+        if (attempt < maxAttempts) {
+          await sleep(backoffMs(attempt));
+          continue;
+        }
+        throw new AniListError("http", `AniList responded with status ${String(response.status)}`);
+      }
+
+      if (!response.ok) {
+        throw new AniListError("http", `AniList responded with status ${String(response.status)}`);
+      }
+
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch (error) {
+        throw new AniListError("invalid-response", "AniList returned invalid JSON", { cause: error });
+      }
+
+      return parseEnvelopeData(payload, schema);
+    }
+  }
+
+  return {
+    async search(search: string, page = 1): Promise<SearchResult> {
+      const term = search.trim();
+      if (term.length === 0 || term.length > 100) {
+        throw new AniListError("invalid-input", "Search term must contain 1 to 100 characters");
+      }
+      if (!Number.isInteger(page) || page < 1 || page > 50) {
+        throw new AniListError("invalid-input", "Search page must be between 1 and 50");
+      }
+
+      const data = await request(SEARCH_QUERY, { search: term, page, perPage: SEARCH_PER_PAGE }, searchResponseSchema);
+      return {
+        results: data.Page.media.map(toAnimeMetadata),
+        hasNextPage: data.Page.pageInfo.hasNextPage,
+      };
+    },
+
+    async fetchByIds(ids: number[]): Promise<AnimeMetadata[]> {
+      const uniqueIds = [...new Set(ids)].filter((id) => Number.isInteger(id) && id > 0 && id <= 2_147_483_647);
+      const collected: AnimeMetadata[] = [];
+
+      for (let offset = 0; offset < uniqueIds.length; offset += BATCH_SIZE) {
+        const chunk = uniqueIds.slice(offset, offset + BATCH_SIZE);
+        const data = await request(BATCH_QUERY, { ids: chunk }, batchResponseSchema);
+        collected.push(...data.Page.media.map(toAnimeMetadata));
+      }
+
+      return collected;
+    },
+  };
+}
+
+let sharedClient: AniListClient | null = null;
+
+/** Lazily created client shared by the app's services. */
+export function getAniListClient(): AniListClient {
+  sharedClient ??= createAniListClient();
+  return sharedClient;
+}
