@@ -1,9 +1,18 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
 import { ui } from "@/i18n/pt-BR";
+
+vi.mock("@/services/repositories/animeRepository", () => ({
+  listFollowing: vi.fn().mockResolvedValue([]),
+  followAnime: vi.fn(),
+  unfollowAnime: vi.fn(),
+  setManualWatchUrl: vi.fn(),
+  getAnimeById: vi.fn(),
+  refreshAnime: vi.fn(),
+}));
 
 describe("App shell", () => {
   it("renders the sidebar and navigates between pages", async () => {
