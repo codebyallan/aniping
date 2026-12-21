@@ -1,0 +1,190 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  BackupError,
+  MAX_BACKUP_BYTES,
+  backupSettings,
+  exportBackup,
+  importBackup,
+  openBackupDirectory,
+  parseBackupText,
+  readBackupFile,
+  type Backup,
+} from "@/services/backup";
+import { makeAnime } from "@/test/fixtures";
+import { DEFAULT_SETTINGS } from "@/types/settings";
+
+const invokeMock = vi.hoisted(() =>
+  vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>(),
+);
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: invokeMock,
+}));
+
+function makeBackup(): Backup {
+  return {
+    app: "animetrack",
+    version: 1,
+    exportedAt: "2026-12-21T18:00:00Z",
+    anime: [{ ...makeAnime(), isFollowing: true }],
+    notifications: [{ animeId: 21, episodeNumber: 1181, notifiedAt: 1_700_000_000, delivered: 1 }],
+    settings: {
+      language: "en-US",
+      notifications_enabled: true,
+      check_interval_minutes: 60,
+      preferred_platforms: ["Crunchyroll", "Netflix"],
+      start_with_system: false,
+    },
+  };
+}
+
+describe("backup validation", () => {
+  it("parses a valid backup and maps its settings", () => {
+    const backup = parseBackupText(JSON.stringify(makeBackup()));
+
+    expect(backup.app).toBe("animetrack");
+    expect(backup.anime).toHaveLength(1);
+    expect(backupSettings(backup)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("rejects files above the size limit before parsing", async () => {
+    const text = "x".repeat(MAX_BACKUP_BYTES + 1);
+    let caught: unknown;
+    try {
+      parseBackupText(text);
+    } catch (cause: unknown) {
+      caught = cause;
+    }
+    expect(caught).toBeInstanceOf(BackupError);
+    expect(caught).toMatchObject({ code: "tooLarge" });
+
+    const hugeFile = new File(["{}"], "huge.json", { type: "application/json" });
+    Object.defineProperty(hugeFile, "size", { value: MAX_BACKUP_BYTES + 1 });
+    await expect(readBackupFile(hugeFile)).rejects.toMatchObject({ code: "tooLarge" });
+  });
+
+  it("rejects malformed JSON", () => {
+    expect(() => parseBackupText("{not-json")).toThrow(BackupError);
+    try {
+      parseBackupText("{not-json");
+    } catch (cause: unknown) {
+      expect(cause).toMatchObject({ code: "invalidJson" });
+    }
+  });
+
+  it("requires the legacy app marker and version 1", () => {
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
+      BackupError,
+    );
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 2 }))).toThrow(
+      BackupError,
+    );
+  });
+
+  it("rejects unsafe URLs, duplicate ids and orphan notifications", () => {
+    const unsafe = makeBackup();
+    const firstAnime = unsafe.anime[0];
+    if (firstAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    firstAnime.siteUrl = "http://anilist.co/anime/21";
+    expect(() => parseBackupText(JSON.stringify(unsafe))).toThrow(BackupError);
+
+    const duplicateAnime = makeBackup();
+    const anime = duplicateAnime.anime[0];
+    if (anime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    duplicateAnime.anime.push({ ...anime });
+    expect(() => parseBackupText(JSON.stringify(duplicateAnime))).toThrow(BackupError);
+
+    const duplicateNotification = makeBackup();
+    const notification = duplicateNotification.notifications[0];
+    if (notification === undefined) {
+      throw new Error("Expected a notification");
+    }
+    duplicateNotification.notifications.push({ ...notification });
+    expect(() => parseBackupText(JSON.stringify(duplicateNotification))).toThrow(BackupError);
+
+    const orphan = makeBackup();
+    const orphanNotification = orphan.notifications[0];
+    if (orphanNotification === undefined) {
+      throw new Error("Expected a notification");
+    }
+    orphanNotification.animeId = 999;
+    expect(() => parseBackupText(JSON.stringify(orphan))).toThrow(BackupError);
+  });
+
+  it("rejects unknown settings, invalid intervals and duplicate platforms", () => {
+    const interval = makeBackup();
+    interval.settings.check_interval_minutes = 45;
+    expect(() => parseBackupText(JSON.stringify(interval))).toThrow(BackupError);
+
+    const platforms = makeBackup();
+    platforms.settings.preferred_platforms = ["Netflix", "Netflix"];
+    expect(() => parseBackupText(JSON.stringify(platforms))).toThrow(BackupError);
+
+    const extraKey = { ...makeBackup(), extra: true };
+    expect(() => parseBackupText(JSON.stringify(extraKey))).toThrow(BackupError);
+  });
+
+  it("defaults old backups without a language to English", () => {
+    const legacy = makeBackup();
+    const { language: _language, ...legacySettings } = legacy.settings;
+    const backup = parseBackupText(
+      JSON.stringify({ ...legacy, settings: legacySettings }),
+    );
+
+    expect(backup.settings.language).toBe("en-US");
+    expect(backupSettings(backup).language).toBe("en-US");
+  });
+
+  it("reads a valid backup file", async () => {
+    const file = new File([JSON.stringify(makeBackup())], "backup.json", {
+      type: "application/json",
+    });
+    const backup = await readBackupFile(file);
+    expect(backup.notifications).toHaveLength(1);
+  });
+});
+
+describe("backup native commands", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    invokeMock.mockResolvedValue(undefined);
+  });
+
+  it("sends a validated backup as JSON to the import command", async () => {
+    const backup = makeBackup();
+    await importBackup(backup);
+
+    expect(invokeMock).toHaveBeenCalledTimes(1);
+    const call = invokeMock.mock.calls[0];
+    expect(call?.[0]).toBe("import_backup");
+    const backupJson = call?.[1]?.backupJson;
+    expect(typeof backupJson).toBe("string");
+    if (typeof backupJson === "string") {
+      expect(parseBackupText(backupJson)).toEqual(backup);
+    }
+  });
+
+  it("does not invoke the import command for an invalid backup", async () => {
+    // @ts-expect-error exercise runtime validation with an invalid app marker
+    await expect(importBackup({ ...makeBackup(), app: "other" })).rejects.toThrow();
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it("returns the exported path and validates the command result", async () => {
+    invokeMock.mockResolvedValueOnce("/home/user/.config/com.animetrack.desktop/backups/a.json");
+    await expect(exportBackup()).resolves.toContain("animetrack.desktop/backups/a.json");
+
+    invokeMock.mockResolvedValueOnce(42);
+    await expect(exportBackup()).rejects.toThrow();
+  });
+
+  it("invokes the backup directory command", async () => {
+    await openBackupDirectory();
+    expect(invokeMock).toHaveBeenCalledWith("open_backup_directory");
+  });
+});

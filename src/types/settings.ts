@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { LANGUAGE_OPTIONS } from "@/i18n";
+
 /**
  * Platform names as they appear in AniList `streamingEpisodes.site`.
  * The list is curated; unknown sites still resolve, just without preference priority.
@@ -29,8 +31,10 @@ export const checkIntervalSchema = z
   });
 
 export const preferredPlatformsSchema = z.array(platformSchema).max(PLATFORM_OPTIONS.length);
+export const languageSchema = z.enum(LANGUAGE_OPTIONS);
 
 export const settingsSchema = z.object({
+  language: languageSchema,
   notificationsEnabled: z.boolean(),
   checkIntervalMinutes: checkIntervalSchema,
   preferredPlatforms: preferredPlatformsSchema,
@@ -39,6 +43,7 @@ export const settingsSchema = z.object({
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: "en-US",
   notificationsEnabled: true,
   checkIntervalMinutes: 60,
   preferredPlatforms: ["Crunchyroll", "Netflix"],

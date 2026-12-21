@@ -36,6 +36,7 @@ describe("settingsRepository", () => {
     ]);
 
     await expect(loadSettings()).resolves.toEqual({
+      language: DEFAULT_SETTINGS.language,
       notificationsEnabled: false,
       checkIntervalMinutes: DEFAULT_SETTINGS.checkIntervalMinutes,
       preferredPlatforms: ["Netflix", "Crunchyroll"],
@@ -59,6 +60,21 @@ describe("settingsRepository", () => {
     expect(execute).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (key) DO UPDATE"), [
       "preferred_platforms",
       '["Netflix","Crunchyroll"]',
+      1_700_000_000,
+    ]);
+  });
+
+  it("loads and saves the selected language", async () => {
+    const { select, execute } = mockExecutor();
+    select.mockResolvedValueOnce([{ key: "language", value: '"pt-BR"' }]);
+    execute.mockResolvedValueOnce({ rowsAffected: 1 });
+
+    await expect(loadSettings()).resolves.toMatchObject({ language: "pt-BR" });
+    await saveSetting("language", "pt-BR", 1_700_000_000);
+
+    expect(execute).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (key) DO UPDATE"), [
+      "language",
+      '"pt-BR"',
       1_700_000_000,
     ]);
   });

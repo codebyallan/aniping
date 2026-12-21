@@ -20,6 +20,23 @@ vi.mock("@/hooks/useEpisodeChecker", () => ({
   useEpisodeChecker: vi.fn(),
 }));
 
+vi.mock("@/hooks/useSettings", () => ({
+  useSettings: () => ({
+    settings: {
+      notificationsEnabled: true,
+      checkIntervalMinutes: 60,
+      preferredPlatforms: ["Crunchyroll", "Netflix"],
+      startWithSystem: false,
+    },
+    loading: false,
+    error: false,
+    savingKey: null,
+    refresh: vi.fn().mockResolvedValue(undefined),
+    retry: vi.fn().mockResolvedValue(undefined),
+    update: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
 describe("App shell", () => {
   it("renders the sidebar and navigates between pages", async () => {
     const user = userEvent.setup();

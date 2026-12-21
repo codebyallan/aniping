@@ -1,3 +1,4 @@
+mod backup;
 mod migrations;
 mod scheduler;
 mod text_guard;
@@ -150,7 +151,10 @@ pub fn run() {
             notify_episode,
             show_main_window,
             set_autostart,
-            is_autostart_enabled
+            is_autostart_enabled,
+            backup::export_backup,
+            backup::import_backup,
+            backup::open_backup_directory
         ])
         .setup(move |app| {
             let scheduler = CheckScheduler::start(app.handle().clone());

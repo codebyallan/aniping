@@ -1,0 +1,954 @@
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::PathBuf;
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use sqlx::{Row, SqlitePool};
+use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_sql::{DbInstances, DbPool};
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
+
+use crate::migrations::DATABASE_URL;
+use crate::scheduler;
+use crate::url_guard;
+
+/// The same ceiling as the frontend. Checked before parsing and before writing.
+pub const MAX_BACKUP_BYTES: usize = 5 * 1024 * 1024;
+pub const MAX_BACKUP_ANIME: usize = 500;
+pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
+
+const BACKUP_APP: &str = "animetrack";
+const BACKUP_VERSION: u32 = 1;
+const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
+
+const STATUSES: [&str; 5] = [
+    "FINISHED",
+    "RELEASING",
+    "NOT_YET_RELEASED",
+    "CANCELLED",
+    "HIATUS",
+];
+const FORMATS: [&str; 10] = [
+    "TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC", "MANGA", "NOVEL", "ONE_SHOT",
+];
+const PLATFORMS: [&str; 10] = [
+    "Crunchyroll",
+    "Netflix",
+    "Prime Video",
+    "Disney+",
+    "HIDIVE",
+    "Hulu",
+    "Max",
+    "YouTube",
+    "Bilibili",
+    "Anime Onegai",
+];
+
+const SELECT_ANIME_SQL: &str = "
+  SELECT id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
+    synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
+    genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes,
+    manual_watch_url, is_following, followed_at, followed_at_episode, updated_at
+  FROM anime
+  ORDER BY id
+";
+
+const SELECT_NOTIFICATIONS_SQL: &str = "
+  SELECT anime_id, episode_number, notified_at, delivered
+  FROM episode_notifications
+  ORDER BY anime_id, episode_number
+";
+
+const INSERT_ANIME_SQL: &str = "
+  INSERT INTO anime (
+    id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
+    synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
+    genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes,
+    manual_watch_url, is_following, followed_at, followed_at_episode, updated_at
+  ) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
+    $20, $21, $22, $23, $24
+  )
+";
+
+const INSERT_NOTIFICATION_SQL: &str = "
+  INSERT INTO episode_notifications (anime_id, episode_number, notified_at, delivered)
+  VALUES ($1, $2, $3, $4)
+";
+
+const INSERT_SETTING_SQL: &str = "
+  INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, $3)
+";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackupFile {
+    pub app: String,
+    pub version: u32,
+    pub exported_at: String,
+    pub anime: Vec<BackupAnime>,
+    pub notifications: Vec<BackupNotification>,
+    pub settings: BackupSettings,
+}
+
+fn default_language() -> String {
+    "en-US".to_owned()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackupAnime {
+    pub id: i64,
+    pub title_romaji: String,
+    pub title_english: Option<String>,
+    pub title_native: Option<String>,
+    pub cover_url: Option<String>,
+    pub cover_color: Option<String>,
+    pub banner_url: Option<String>,
+    pub synopsis: String,
+    pub status: String,
+    pub format: Option<String>,
+    pub season_year: Option<i64>,
+    pub total_episodes: Option<i64>,
+    pub duration_minutes: Option<i64>,
+    pub average_score: Option<i64>,
+    pub genres: Vec<String>,
+    pub site_url: String,
+    pub next_episode_number: Option<i64>,
+    pub next_episode_airing_at: Option<i64>,
+    pub streaming_episodes: Vec<BackupStreamingEpisode>,
+    pub manual_watch_url: Option<String>,
+    pub is_following: bool,
+    pub followed_at: i64,
+    pub followed_at_episode: Option<i64>,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackupStreamingEpisode {
+    pub title: String,
+    pub url: String,
+    pub site: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackupNotification {
+    pub anime_id: i64,
+    pub episode_number: i64,
+    pub notified_at: i64,
+    pub delivered: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackupSettings {
+    #[serde(default = "default_language")]
+    pub language: String,
+    pub notifications_enabled: bool,
+    pub check_interval_minutes: i64,
+    pub preferred_platforms: Vec<String>,
+    pub start_with_system: bool,
+}
+
+impl BackupFile {
+    /// Re-validates everything the frontend already checked. The Rust host never
+    /// trusts imported JSON, even when it comes from our own WebView.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.app != BACKUP_APP {
+            return Err("Backup does not belong to AniPing".to_owned());
+        }
+        if self.version != BACKUP_VERSION {
+            return Err("Unsupported backup version".to_owned());
+        }
+        validate_text(&self.exported_at, 64, "exportedAt")?;
+        if self.anime.len() > MAX_BACKUP_ANIME {
+            return Err("Backup has too many anime".to_owned());
+        }
+        if self.notifications.len() > MAX_BACKUP_NOTIFICATIONS {
+            return Err("Backup has too many notifications".to_owned());
+        }
+
+        let mut anime_ids = HashSet::with_capacity(self.anime.len());
+        for anime in &self.anime {
+            anime.validate()?;
+            if !anime_ids.insert(anime.id) {
+                return Err("Backup has duplicate anime ids".to_owned());
+            }
+        }
+
+        let mut notification_keys = HashSet::with_capacity(self.notifications.len());
+        for notification in &self.notifications {
+            notification.validate()?;
+            if !anime_ids.contains(&notification.anime_id) {
+                return Err("Notification references an anime outside the backup".to_owned());
+            }
+            if !notification_keys.insert((notification.anime_id, notification.episode_number)) {
+                return Err("Backup has duplicate notification rows".to_owned());
+            }
+        }
+
+        self.settings.validate()
+    }
+}
+
+impl BackupAnime {
+    fn validate(&self) -> Result<(), String> {
+        if self.id <= 0 {
+            return Err("Anime id must be positive".to_owned());
+        }
+        validate_required_text(&self.title_romaji, 300, "titleRomaji")?;
+        validate_optional_text(self.title_english.as_deref(), 300, "titleEnglish")?;
+        validate_optional_text(self.title_native.as_deref(), 300, "titleNative")?;
+        validate_optional_url(self.cover_url.as_deref(), "coverUrl")?;
+        validate_optional_color(self.cover_color.as_deref())?;
+        validate_optional_url(self.banner_url.as_deref(), "bannerUrl")?;
+        validate_text(&self.synopsis, 20_000, "synopsis")?;
+        if !STATUSES.contains(&self.status.as_str()) {
+            return Err("Anime status is invalid".to_owned());
+        }
+        if let Some(format) = self.format.as_deref()
+            && !FORMATS.contains(&format)
+        {
+            return Err("Anime format is invalid".to_owned());
+        }
+        validate_optional_range(self.season_year, 1900, 2200, "seasonYear")?;
+        validate_optional_range(self.total_episodes, 0, 20_000, "totalEpisodes")?;
+        validate_optional_range(self.duration_minutes, 0, 2000, "durationMinutes")?;
+        validate_optional_range(self.average_score, 0, 100, "averageScore")?;
+        if self.genres.len() > 50 {
+            return Err("Anime has too many genres".to_owned());
+        }
+        for genre in &self.genres {
+            validate_required_text(genre, 60, "genre")?;
+        }
+        validate_url(&self.site_url, "siteUrl")?;
+        validate_optional_positive(self.next_episode_number, "nextEpisodeNumber")?;
+        validate_optional_nonnegative(self.next_episode_airing_at, "nextEpisodeAiringAt")?;
+        if self.streaming_episodes.len() > 500 {
+            return Err("Anime has too many streaming episodes".to_owned());
+        }
+        for episode in &self.streaming_episodes {
+            episode.validate()?;
+        }
+        validate_optional_url(self.manual_watch_url.as_deref(), "manualWatchUrl")?;
+        validate_nonnegative(self.followed_at, "followedAt")?;
+        validate_optional_nonnegative(self.followed_at_episode, "followedAtEpisode")?;
+        validate_nonnegative(self.updated_at, "updatedAt")?;
+        Ok(())
+    }
+}
+
+impl BackupStreamingEpisode {
+    fn validate(&self) -> Result<(), String> {
+        validate_text(&self.title, 400, "streamingEpisode.title")?;
+        validate_text(&self.site, 80, "streamingEpisode.site")?;
+        validate_url(&self.url, "streamingEpisode.url")
+    }
+}
+
+impl BackupNotification {
+    fn validate(&self) -> Result<(), String> {
+        if self.anime_id <= 0 {
+            return Err("Notification anime id must be positive".to_owned());
+        }
+        if self.episode_number <= 0 {
+            return Err("Notification episode number must be positive".to_owned());
+        }
+        validate_nonnegative(self.notified_at, "notifiedAt")?;
+        if self.delivered > 1 {
+            return Err("Notification delivered flag is invalid".to_owned());
+        }
+        Ok(())
+    }
+}
+
+impl BackupSettings {
+    fn validate(&self) -> Result<(), String> {
+        if !LANGUAGES.contains(&self.language.as_str()) {
+            return Err("App language is invalid".to_owned());
+        }
+        if self.preferred_platforms.len() > PLATFORMS.len() {
+            return Err("Too many preferred platforms".to_owned());
+        }
+        let mut seen = HashSet::new();
+        for platform in &self.preferred_platforms {
+            if !PLATFORMS.contains(&platform.as_str()) {
+                return Err("Preferred platform is invalid".to_owned());
+            }
+            if !seen.insert(platform) {
+                return Err("Preferred platforms contain duplicates".to_owned());
+            }
+        }
+        let minutes = u64::try_from(self.check_interval_minutes)
+            .map_err(|_| "Check interval is invalid".to_owned())?;
+        scheduler::validate_check_interval(minutes).map_err(str::to_owned)?;
+        Ok(())
+    }
+}
+
+fn validate_text(value: &str, max_chars: usize, field: &str) -> Result<(), String> {
+    if value.chars().count() > max_chars {
+        return Err(format!("{field} is too long"));
+    }
+    if value.chars().any(|character| character == '\0') {
+        return Err(format!("{field} contains invalid characters"));
+    }
+    Ok(())
+}
+
+fn validate_required_text(value: &str, max_chars: usize, field: &str) -> Result<(), String> {
+    validate_text(value, max_chars, field)?;
+    if value.trim().is_empty() {
+        return Err(format!("{field} must not be empty"));
+    }
+    Ok(())
+}
+
+fn validate_optional_text(
+    value: Option<&str>,
+    max_chars: usize,
+    field: &str,
+) -> Result<(), String> {
+    match value {
+        Some(value) => validate_text(value, max_chars, field),
+        None => Ok(()),
+    }
+}
+
+fn validate_url(value: &str, field: &str) -> Result<(), String> {
+    url_guard::validate_external_url(value)
+        .map(|_| ())
+        .map_err(|reason| format!("{field}: {reason}"))
+}
+
+fn validate_optional_url(value: Option<&str>, field: &str) -> Result<(), String> {
+    match value {
+        Some(value) => validate_url(value, field),
+        None => Ok(()),
+    }
+}
+
+fn validate_optional_color(value: Option<&str>) -> Result<(), String> {
+    let Some(color) = value else {
+        return Ok(());
+    };
+    let bytes = color.as_bytes();
+    if bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(u8::is_ascii_hexdigit) {
+        Ok(())
+    } else {
+        Err("coverColor is invalid".to_owned())
+    }
+}
+
+fn validate_nonnegative(value: i64, field: &str) -> Result<(), String> {
+    if value < 0 {
+        return Err(format!("{field} must not be negative"));
+    }
+    Ok(())
+}
+
+fn validate_optional_nonnegative(value: Option<i64>, field: &str) -> Result<(), String> {
+    match value {
+        Some(value) => validate_nonnegative(value, field),
+        None => Ok(()),
+    }
+}
+
+fn validate_optional_positive(value: Option<i64>, field: &str) -> Result<(), String> {
+    match value {
+        Some(value) if value <= 0 => Err(format!("{field} must be positive")),
+        Some(_) | None => Ok(()),
+    }
+}
+
+fn validate_optional_range(
+    value: Option<i64>,
+    min: i64,
+    max: i64,
+    field: &str,
+) -> Result<(), String> {
+    match value {
+        Some(value) if value < min || value > max => Err(format!("{field} is out of range")),
+        Some(_) | None => Ok(()),
+    }
+}
+
+fn db_error(error: sqlx::Error) -> String {
+    eprintln!("Backup database error: {error}");
+    "Backup database operation failed".to_owned()
+}
+
+fn row_error(error: sqlx::Error) -> String {
+    eprintln!("Backup row read error: {error}");
+    "Backup data is invalid".to_owned()
+}
+
+async fn sqlite_pool(app: &AppHandle) -> Result<SqlitePool, String> {
+    let instances = app.state::<DbInstances>();
+    let guard = instances.0.read().await;
+    match guard.get(DATABASE_URL) {
+        Some(DbPool::Sqlite(pool)) => Ok(pool.clone()),
+        None => Err("Database is not loaded".to_owned()),
+    }
+}
+
+fn parse_backup_json(raw: &str) -> Result<BackupFile, String> {
+    if raw.len() > MAX_BACKUP_BYTES {
+        return Err("Backup file is too large".to_owned());
+    }
+    let backup: BackupFile =
+        serde_json::from_str(raw).map_err(|_| "Backup format is invalid".to_owned())?;
+    backup.validate()?;
+    Ok(backup)
+}
+
+async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
+    let rows = sqlx::query(SELECT_ANIME_SQL)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+
+    let mut anime = Vec::with_capacity(rows.len());
+    for row in rows {
+        let genres_raw: String = row.try_get("genres").map_err(row_error)?;
+        let genres: Vec<String> = serde_json::from_str(&genres_raw)
+            .map_err(|_| "Stored genres are invalid".to_owned())?;
+        let streaming_raw: String = row.try_get("streaming_episodes").map_err(row_error)?;
+        let streaming_episodes: Vec<BackupStreamingEpisode> = serde_json::from_str(&streaming_raw)
+            .map_err(|_| "Stored streaming episodes are invalid".to_owned())?;
+        let is_following: i64 = row.try_get("is_following").map_err(row_error)?;
+
+        anime.push(BackupAnime {
+            id: row.try_get("id").map_err(row_error)?,
+            title_romaji: row.try_get("title_romaji").map_err(row_error)?,
+            title_english: row.try_get("title_english").map_err(row_error)?,
+            title_native: row.try_get("title_native").map_err(row_error)?,
+            cover_url: row.try_get("cover_url").map_err(row_error)?,
+            cover_color: row.try_get("cover_color").map_err(row_error)?,
+            banner_url: row.try_get("banner_url").map_err(row_error)?,
+            synopsis: row.try_get("synopsis").map_err(row_error)?,
+            status: row.try_get("status").map_err(row_error)?,
+            format: row.try_get("format").map_err(row_error)?,
+            season_year: row.try_get("season_year").map_err(row_error)?,
+            total_episodes: row.try_get("total_episodes").map_err(row_error)?,
+            duration_minutes: row.try_get("duration_minutes").map_err(row_error)?,
+            average_score: row.try_get("average_score").map_err(row_error)?,
+            genres,
+            site_url: row.try_get("site_url").map_err(row_error)?,
+            next_episode_number: row.try_get("next_episode_number").map_err(row_error)?,
+            next_episode_airing_at: row.try_get("next_episode_airing_at").map_err(row_error)?,
+            streaming_episodes,
+            manual_watch_url: row.try_get("manual_watch_url").map_err(row_error)?,
+            is_following: is_following != 0,
+            followed_at: row.try_get("followed_at").map_err(row_error)?,
+            followed_at_episode: row.try_get("followed_at_episode").map_err(row_error)?,
+            updated_at: row.try_get("updated_at").map_err(row_error)?,
+        });
+    }
+
+    let notification_rows = sqlx::query(SELECT_NOTIFICATIONS_SQL)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+    let mut notifications = Vec::with_capacity(notification_rows.len());
+    for row in notification_rows {
+        let delivered: i64 = row.try_get("delivered").map_err(row_error)?;
+        notifications.push(BackupNotification {
+            anime_id: row.try_get("anime_id").map_err(row_error)?,
+            episode_number: row.try_get("episode_number").map_err(row_error)?,
+            notified_at: row.try_get("notified_at").map_err(row_error)?,
+            delivered: u8::from(delivered != 0),
+        });
+    }
+
+    let exported_at = OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .map_err(|_| "Could not format backup timestamp".to_owned())?;
+
+    Ok(BackupFile {
+        app: BACKUP_APP.to_owned(),
+        version: BACKUP_VERSION,
+        exported_at,
+        anime,
+        notifications,
+        settings: export_settings(pool).await?,
+    })
+}
+
+async fn export_settings(pool: &SqlitePool) -> Result<BackupSettings, String> {
+    let rows = sqlx::query("SELECT key, value FROM settings")
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+    let mut values = HashMap::with_capacity(rows.len());
+    for row in rows {
+        let key: String = row.try_get("key").map_err(row_error)?;
+        let value: String = row.try_get("value").map_err(row_error)?;
+        values.insert(key, value);
+    }
+
+    let language = parse_setting(&values, "language", default_language());
+    let notifications_enabled = parse_setting(&values, "notifications_enabled", true);
+    let check_interval_minutes = parse_setting(&values, "check_interval_minutes", 60_i64);
+    let preferred_platforms = parse_setting(
+        &values,
+        "preferred_platforms",
+        vec!["Crunchyroll".to_owned(), "Netflix".to_owned()],
+    );
+    let start_with_system = parse_setting(&values, "start_with_system", false);
+
+    let valid_interval = u64::try_from(check_interval_minutes)
+        .ok()
+        .filter(|minutes| scheduler::validate_check_interval(*minutes).is_ok())
+        .unwrap_or(60);
+    let mut seen = HashSet::new();
+    let valid_platforms: Vec<String> = preferred_platforms
+        .into_iter()
+        .filter(|platform| PLATFORMS.contains(&platform.as_str()))
+        .filter(|platform| seen.insert(platform.clone()))
+        .take(PLATFORMS.len())
+        .collect();
+
+    Ok(BackupSettings {
+        language: if LANGUAGES.contains(&language.as_str()) {
+            language
+        } else {
+            default_language()
+        },
+        notifications_enabled,
+        check_interval_minutes: i64::try_from(valid_interval).unwrap_or(60),
+        preferred_platforms: if valid_platforms.is_empty() {
+            vec!["Crunchyroll".to_owned(), "Netflix".to_owned()]
+        } else {
+            valid_platforms
+        },
+        start_with_system,
+    })
+}
+
+fn parse_setting<T: DeserializeOwned>(
+    values: &HashMap<String, String>,
+    key: &str,
+    fallback: T,
+) -> T {
+    values
+        .get(key)
+        .and_then(|raw| serde_json::from_str(raw).ok())
+        .unwrap_or(fallback)
+}
+
+async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), String> {
+    let mut transaction = pool.begin().await.map_err(db_error)?;
+
+    sqlx::query("DELETE FROM episode_notifications")
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+    sqlx::query("DELETE FROM anime")
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+    sqlx::query("DELETE FROM settings")
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+
+    for anime in &backup.anime {
+        let genres = serde_json::to_string(&anime.genres)
+            .map_err(|_| "Could not encode anime genres".to_owned())?;
+        let streaming_episodes = serde_json::to_string(&anime.streaming_episodes)
+            .map_err(|_| "Could not encode streaming episodes".to_owned())?;
+        sqlx::query(INSERT_ANIME_SQL)
+            .bind(anime.id)
+            .bind(anime.title_romaji.as_str())
+            .bind(anime.title_english.as_deref())
+            .bind(anime.title_native.as_deref())
+            .bind(anime.cover_url.as_deref())
+            .bind(anime.cover_color.as_deref())
+            .bind(anime.banner_url.as_deref())
+            .bind(anime.synopsis.as_str())
+            .bind(anime.status.as_str())
+            .bind(anime.format.as_deref())
+            .bind(anime.season_year)
+            .bind(anime.total_episodes)
+            .bind(anime.duration_minutes)
+            .bind(anime.average_score)
+            .bind(genres)
+            .bind(anime.site_url.as_str())
+            .bind(anime.next_episode_number)
+            .bind(anime.next_episode_airing_at)
+            .bind(streaming_episodes)
+            .bind(anime.manual_watch_url.as_deref())
+            .bind(i64::from(anime.is_following))
+            .bind(anime.followed_at)
+            .bind(anime.followed_at_episode)
+            .bind(anime.updated_at)
+            .execute(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+    }
+
+    for notification in &backup.notifications {
+        sqlx::query(INSERT_NOTIFICATION_SQL)
+            .bind(notification.anime_id)
+            .bind(notification.episode_number)
+            .bind(notification.notified_at)
+            .bind(i64::from(notification.delivered))
+            .execute(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+    }
+
+    let settings = [
+        (
+            "language",
+            serde_json::to_string(&backup.settings.language)
+                .map_err(|_| "Could not encode settings".to_owned())?,
+        ),
+        (
+            "notifications_enabled",
+            serde_json::to_string(&backup.settings.notifications_enabled)
+                .map_err(|_| "Could not encode settings".to_owned())?,
+        ),
+        (
+            "check_interval_minutes",
+            serde_json::to_string(&backup.settings.check_interval_minutes)
+                .map_err(|_| "Could not encode settings".to_owned())?,
+        ),
+        (
+            "preferred_platforms",
+            serde_json::to_string(&backup.settings.preferred_platforms)
+                .map_err(|_| "Could not encode settings".to_owned())?,
+        ),
+        (
+            "start_with_system",
+            serde_json::to_string(&backup.settings.start_with_system)
+                .map_err(|_| "Could not encode settings".to_owned())?,
+        ),
+    ];
+    let updated_at = OffsetDateTime::now_utc().unix_timestamp();
+    for (key, value) in settings {
+        sqlx::query(INSERT_SETTING_SQL)
+            .bind(key)
+            .bind(value)
+            .bind(updated_at)
+            .execute(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+    }
+
+    transaction.commit().await.map_err(db_error)
+}
+
+fn backup_directory(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|path| path.join("backups"))
+        .map_err(|_| "Could not resolve the backup directory".to_owned())
+}
+
+fn backup_filename() -> Result<String, String> {
+    let timestamp = OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .map_err(|_| "Could not format backup timestamp".to_owned())?;
+    Ok(format!(
+        "aniping-backup-{}.json",
+        timestamp.replace(':', "-")
+    ))
+}
+
+/// Writes a validated backup to `<app config dir>/backups/` and returns the path.
+#[tauri::command]
+pub async fn export_backup(app: AppHandle) -> Result<String, String> {
+    let pool = sqlite_pool(&app).await?;
+    let backup = export_from_pool(&pool).await?;
+    backup.validate()?;
+
+    let directory = backup_directory(&app)?;
+    fs::create_dir_all(&directory).map_err(|error| {
+        eprintln!("Failed to create backup directory: {error}");
+        "Could not create the backup directory".to_owned()
+    })?;
+    restrict_directory_permissions(&directory);
+
+    let filename = backup_filename()?;
+    let path = directory.join(&filename);
+    let temporary = directory.join(format!(".{filename}.tmp"));
+    let json =
+        serde_json::to_vec_pretty(&backup).map_err(|_| "Could not encode the backup".to_owned())?;
+
+    write_private_file(&temporary, &json)?;
+    fs::rename(&temporary, &path).map_err(|error| {
+        let _ = fs::remove_file(&temporary);
+        eprintln!("Failed to finalize backup file: {error}");
+        "Could not finalize the backup file".to_owned()
+    })?;
+
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Opens the app-owned backup directory in the system file manager. The
+/// WebView never gets direct opener permissions and cannot choose the path.
+#[tauri::command]
+pub fn open_backup_directory(app: AppHandle) -> Result<(), String> {
+    let directory = backup_directory(&app)?;
+    fs::create_dir_all(&directory).map_err(|error| {
+        eprintln!("Failed to create backup directory: {error}");
+        "Could not create the backup directory".to_owned()
+    })?;
+    restrict_directory_permissions(&directory);
+
+    app.opener()
+        .open_path(directory.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|error| {
+            eprintln!("Failed to open backup directory: {error}");
+            "Could not open the backup directory".to_owned()
+        })
+}
+
+/// Replaces the database contents with a validated backup inside one transaction.
+#[tauri::command]
+pub async fn import_backup(app: AppHandle, backup_json: String) -> Result<(), String> {
+    let backup = parse_backup_json(&backup_json)?;
+    let pool = sqlite_pool(&app).await?;
+    import_into_pool(&pool, &backup).await
+}
+
+#[cfg(unix)]
+fn write_private_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(|error| {
+            eprintln!("Failed to create backup file: {error}");
+            "Could not write the backup file".to_owned()
+        })?;
+    file.write_all(bytes).map_err(|error| {
+        let _ = fs::remove_file(path);
+        eprintln!("Failed to write backup file: {error}");
+        "Could not write the backup file".to_owned()
+    })?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn write_private_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    fs::write(path, bytes).map_err(|error| {
+        eprintln!("Failed to write backup file: {error}");
+        "Could not write the backup file".to_owned()
+    })
+}
+
+#[cfg(unix)]
+fn restrict_directory_permissions(path: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Err(error) = fs::set_permissions(path, fs::Permissions::from_mode(0o700)) {
+        eprintln!("Failed to restrict backup directory permissions: {error}");
+    }
+}
+
+#[cfg(not(unix))]
+fn restrict_directory_permissions(_path: &std::path::Path) {}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        BackupAnime, BackupFile, BackupNotification, BackupSettings, BackupStreamingEpisode,
+        MAX_BACKUP_BYTES, export_from_pool, import_into_pool, parse_backup_json,
+    };
+    use sqlx::SqlitePool;
+    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+
+    async fn memory_pool() -> SqlitePool {
+        let options = SqliteConnectOptions::new().in_memory(true);
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
+            .await
+            .expect("in-memory sqlite pool");
+        sqlx::raw_sql(include_str!("../migrations/0001_initial.sql"))
+            .execute(&pool)
+            .await
+            .expect("initial schema");
+        sqlx::raw_sql(include_str!(
+            "../migrations/0002_notification_history_index.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("notification index");
+        pool
+    }
+
+    fn sample_backup() -> BackupFile {
+        BackupFile {
+            app: "animetrack".to_owned(),
+            version: 1,
+            exported_at: "2026-12-21T18:00:00Z".to_owned(),
+            anime: vec![BackupAnime {
+                id: 21,
+                title_romaji: "ONE PIECE".to_owned(),
+                title_english: Some("One Piece".to_owned()),
+                title_native: Some("ワンピース".to_owned()),
+                cover_url: Some(
+                    "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/21.jpg"
+                        .to_owned(),
+                ),
+                cover_color: Some("#e4a15c".to_owned()),
+                banner_url: None,
+                synopsis: "A pirate adventure.".to_owned(),
+                status: "RELEASING".to_owned(),
+                format: Some("TV".to_owned()),
+                season_year: Some(1999),
+                total_episodes: None,
+                duration_minutes: Some(24),
+                average_score: Some(88),
+                genres: vec!["Action".to_owned()],
+                site_url: "https://anilist.co/anime/21".to_owned(),
+                next_episode_number: Some(1182),
+                next_episode_airing_at: Some(1_900_000_000),
+                streaming_episodes: vec![BackupStreamingEpisode {
+                    title: "Episode 1181".to_owned(),
+                    url: "https://www.crunchyroll.com/watch/example".to_owned(),
+                    site: "Crunchyroll".to_owned(),
+                }],
+                manual_watch_url: None,
+                is_following: true,
+                followed_at: 1_700_000_000,
+                followed_at_episode: Some(1181),
+                updated_at: 1_700_000_000,
+            }],
+            notifications: vec![BackupNotification {
+                anime_id: 21,
+                episode_number: 1181,
+                notified_at: 1_700_000_100,
+                delivered: 1,
+            }],
+            settings: BackupSettings {
+                language: "en-US".to_owned(),
+                notifications_enabled: true,
+                check_interval_minutes: 60,
+                preferred_platforms: vec!["Crunchyroll".to_owned(), "Netflix".to_owned()],
+                start_with_system: false,
+            },
+        }
+    }
+
+    #[test]
+    fn validates_a_well_formed_backup() {
+        sample_backup().validate().expect("valid backup");
+    }
+
+    #[test]
+    fn defaults_legacy_backup_language_and_rejects_unknown_language() {
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["settings"]
+            .as_object_mut()
+            .expect("settings object")
+            .remove("language");
+        let parsed: BackupFile = serde_json::from_value(legacy).expect("legacy backup");
+        assert_eq!(parsed.settings.language, "en-US");
+
+        let mut invalid = sample_backup();
+        invalid.settings.language = "fr-FR".to_owned();
+        assert!(invalid.validate().is_err());
+    }
+
+    #[test]
+    fn rejects_wrong_app_version_urls_and_duplicates() {
+        let mut backup = sample_backup();
+        backup.app = "other".to_owned();
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.version = 2;
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.anime[0].site_url = "http://anilist.co/anime/21".to_owned();
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.anime[0].manual_watch_url = Some("javascript:alert(1)".to_owned());
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        let duplicate_anime = backup.anime[0].clone();
+        backup.anime.push(duplicate_anime);
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        let duplicate_notification = backup.notifications[0].clone();
+        backup.notifications.push(duplicate_notification);
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.notifications[0].anime_id = 999;
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.settings.preferred_platforms = vec!["Unknown".to_owned()];
+        assert!(backup.validate().is_err());
+    }
+
+    #[test]
+    fn rejects_oversized_or_malformed_json() {
+        let oversized = "x".repeat(MAX_BACKUP_BYTES + 1);
+        assert!(parse_backup_json(&oversized).is_err());
+        assert!(parse_backup_json("{not-json").is_err());
+        assert!(parse_backup_json(r#"{"app":"animetrack"}"#).is_err());
+    }
+
+    #[tokio::test]
+    async fn imports_and_exports_a_backup() {
+        let pool = memory_pool().await;
+        let backup = sample_backup();
+
+        import_into_pool(&pool, &backup).await.expect("import");
+        let exported = export_from_pool(&pool).await.expect("export");
+
+        assert_eq!(exported.anime, backup.anime);
+        assert_eq!(exported.notifications, backup.notifications);
+        assert_eq!(exported.settings, backup.settings);
+    }
+
+    #[tokio::test]
+    async fn import_rolls_back_on_a_database_error() {
+        let pool = memory_pool().await;
+        sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) \
+             VALUES (1, 'Cowboy Bebop', 'FINISHED', 'https://anilist.co/anime/1', 10, 10)",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed anime");
+
+        let mut invalid = sample_backup();
+        let duplicate_anime = invalid.anime[0].clone();
+        invalid.anime.push(duplicate_anime);
+        assert!(
+            import_into_pool(&pool, &invalid).await.is_err(),
+            "duplicate primary key must fail"
+        );
+
+        let title: String = sqlx::query_scalar("SELECT title_romaji FROM anime WHERE id = 1")
+            .fetch_one(&pool)
+            .await
+            .expect("seed row still present");
+        assert_eq!(title, "Cowboy Bebop");
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM anime")
+            .fetch_one(&pool)
+            .await
+            .expect("count anime");
+        assert_eq!(count, 1, "partial import must be rolled back");
+    }
+}

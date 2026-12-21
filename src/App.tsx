@@ -5,17 +5,18 @@ import { AnimeDetailsSheet } from "@/components/details/AnimeDetailsSheet";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
 import { useFollowing } from "@/hooks/useFollowing";
+import { useSettings } from "@/hooks/useSettings";
 import { HomePage } from "@/pages/HomePage";
 import { SearchPage } from "@/pages/SearchPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import type { Anime } from "@/types/domain";
 import type { PageId } from "@/types/navigation";
-import { DEFAULT_SETTINGS } from "@/types/settings";
 
 function App() {
   const [page, setPage] = useState<PageId>("home");
   const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
   const followingController = useFollowing();
+  const settingsController = useSettings();
   useEpisodeChecker({
     onChecked: () => {
       void followingController.refresh();
@@ -58,7 +59,14 @@ function App() {
               onUnfollow={followingController.unfollow}
             />
           ) : null}
-          {page === "settings" ? <SettingsPage /> : null}
+          {page === "settings" ? (
+            <SettingsPage
+              controller={settingsController}
+              onImported={async () => {
+                await Promise.all([settingsController.refresh(), followingController.refresh()]);
+              }}
+            />
+          ) : null}
         </div>
       </main>
 
@@ -66,8 +74,7 @@ function App() {
         <AnimeDetailsSheet
           anime={displayedAnime}
           isFollowed={followedIds.has(displayedAnime.id)}
-          // T8 wires the real settings; until then the default platform order applies.
-          preferredPlatforms={DEFAULT_SETTINGS.preferredPlatforms}
+          preferredPlatforms={settingsController.settings.preferredPlatforms}
           onClose={() => {
             setSelectedAnime(null);
           }}

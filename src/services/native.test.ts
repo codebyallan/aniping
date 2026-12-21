@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { notifyEpisode, openExternalUrl, setCheckInterval } from "@/services/native";
+import {
+  isAutostartEnabled,
+  notifyEpisode,
+  openExternalUrl,
+  setAutostart,
+  setCheckInterval,
+  setTrayLanguage,
+} from "@/services/native";
 
 const invokeMock = vi.hoisted(() => vi.fn());
 
@@ -56,5 +63,29 @@ describe("native commands", () => {
     await expect(setCheckInterval(45)).rejects.toThrow();
     await expect(setCheckInterval(1)).rejects.toThrow();
     expect(invokeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("validates and syncs the selected tray language", async () => {
+    await setTrayLanguage("pt-BR");
+    expect(invokeMock).toHaveBeenCalledWith("set_tray_language", { language: "pt-BR" });
+
+    await expect(setTrayLanguage("fr-FR")).rejects.toThrow();
+    expect(invokeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("invokes the autostart commands with validated arguments and result", async () => {
+    await setAutostart(true);
+    expect(invokeMock).toHaveBeenCalledWith("set_autostart", { enabled: true });
+
+    invokeMock.mockResolvedValueOnce(true);
+    await expect(isAutostartEnabled()).resolves.toBe(true);
+    expect(invokeMock).toHaveBeenLastCalledWith("is_autostart_enabled");
+
+    invokeMock.mockResolvedValueOnce("yes");
+    await expect(isAutostartEnabled()).rejects.toThrow();
+
+    // @ts-expect-error exercise runtime validation with a non-boolean value
+    await expect(setAutostart("true")).rejects.toThrow();
+    expect(invokeMock).toHaveBeenCalledTimes(3);
   });
 });

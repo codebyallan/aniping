@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 
 import { httpsUrlSchema } from "@/services/url";
-import { checkIntervalSchema } from "@/types/settings";
+import { checkIntervalSchema, languageSchema } from "@/types/settings";
 
 /**
  * Opens an https link in the system browser through the Rust
@@ -28,4 +28,24 @@ export async function notifyEpisode(title: string, body: string): Promise<void> 
 export async function setCheckInterval(minutes: number): Promise<void> {
   const validMinutes = checkIntervalSchema.parse(minutes);
   await invoke("set_check_interval", { minutes: validMinutes });
+}
+
+/** Updates the native tray menu labels to match the selected app language. */
+export async function setTrayLanguage(language: string): Promise<void> {
+  const validLanguage = languageSchema.parse(language);
+  await invoke("set_tray_language", { language: validLanguage });
+}
+
+const booleanSchema = z.boolean();
+
+/** Enables or disables starting AniPing with the system session. */
+export async function setAutostart(enabled: boolean): Promise<void> {
+  const validEnabled = booleanSchema.parse(enabled);
+  await invoke("set_autostart", { enabled: validEnabled });
+}
+
+/** Reads whether AniPing currently starts with the system session. */
+export async function isAutostartEnabled(): Promise<boolean> {
+  const result: unknown = await invoke("is_autostart_enabled");
+  return booleanSchema.parse(result);
 }

@@ -4,6 +4,7 @@ import { getDb } from "@/services/db";
 import {
   DEFAULT_SETTINGS,
   checkIntervalSchema,
+  languageSchema,
   preferredPlatformsSchema,
   type Settings,
 } from "@/types/settings";
@@ -11,6 +12,7 @@ import {
 import { settingRowSchema } from "./rowSchemas";
 
 const SETTING_KEYS: Record<keyof Settings, string> = {
+  language: "language",
   notificationsEnabled: "notifications_enabled",
   checkIntervalMinutes: "check_interval_minutes",
   preferredPlatforms: "preferred_platforms",
@@ -46,6 +48,8 @@ function decodeSetting<T>(raw: string | undefined, schema: z.ZodType<T>, fallbac
 
 function encodeSetting<K extends keyof Settings>(key: K, value: Settings[K]): string {
   switch (key) {
+    case "language":
+      return JSON.stringify(languageSchema.parse(value));
     case "notificationsEnabled":
     case "startWithSystem":
       return JSON.stringify(booleanSchema.parse(value));
@@ -69,6 +73,11 @@ export async function loadSettings(): Promise<Settings> {
   const values = new Map(rows.map((row) => [row.key, row.value]));
 
   return {
+    language: decodeSetting(
+      values.get(SETTING_KEYS.language),
+      languageSchema,
+      DEFAULT_SETTINGS.language,
+    ),
     notificationsEnabled: decodeSetting(
       values.get(SETTING_KEYS.notificationsEnabled),
       booleanSchema,
