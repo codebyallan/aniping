@@ -18,6 +18,7 @@ interface HomePageProps {
   error: boolean;
   onRetry: () => void;
   onBrowse: () => void;
+  onOpenDetails: (anime: Anime) => void;
 }
 
 const UPCOMING_SKELETONS = ["u1", "u2", "u3"];
@@ -56,7 +57,7 @@ function HomeSkeleton() {
   );
 }
 
-export function HomePage({ following, loading, error, onRetry, onBrowse }: HomePageProps) {
+export function HomePage({ following, loading, error, onRetry, onBrowse, onOpenDetails }: HomePageProps) {
   const nowMs = useNow();
 
   const upcoming = useMemo<UpcomingAnime[]>(
@@ -114,7 +115,7 @@ export function HomePage({ following, loading, error, onRetry, onBrowse }: HomeP
           >
             {upcoming.map((anime) => (
               <li key={anime.id} className="snap-start">
-                <UpcomingCard anime={anime} nowMs={nowMs} />
+                <UpcomingCard anime={anime} nowMs={nowMs} onOpenDetails={onOpenDetails} />
               </li>
             ))}
           </Carousel>
@@ -143,7 +144,7 @@ export function HomePage({ following, loading, error, onRetry, onBrowse }: HomeP
           >
             {following.map((anime) => (
               <li key={anime.id} className="snap-start">
-                <FollowingCard anime={anime} nowMs={nowMs} />
+                <FollowingCard anime={anime} nowMs={nowMs} onOpenDetails={onOpenDetails} />
               </li>
             ))}
           </Carousel>

@@ -92,10 +92,7 @@ mod tests {
                 .await
                 .expect("table names");
         tables.retain(|name| !name.starts_with("_sqlx") && !name.starts_with("sqlite_"));
-        assert_eq!(
-            tables,
-            vec!["anime", "episode_notifications", "settings"]
-        );
+        assert_eq!(tables, vec!["anime", "episode_notifications", "settings"]);
 
         let mut indexes: Vec<String> = sqlx::query_scalar(
             "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name",
@@ -144,7 +141,11 @@ mod tests {
         .execute(&pool)
         .await
         .expect("duplicate claim");
-        assert_eq!(duplicate.rows_affected(), 0, "same episode must not be claimed twice");
+        assert_eq!(
+            duplicate.rows_affected(),
+            0,
+            "same episode must not be claimed twice"
+        );
 
         let invalid_id = sqlx::query(
             "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) VALUES (0, 'x', 'FINISHED', 'https://anilist.co/anime/0', 1, 1)",
@@ -168,7 +169,10 @@ mod tests {
             .fetch_one(&pool)
             .await
             .expect("count notifications");
-        assert_eq!(remaining, 0, "deleting an anime cascades to its notifications");
+        assert_eq!(
+            remaining, 0,
+            "deleting an anime cascades to its notifications"
+        );
     }
 
     #[tokio::test]

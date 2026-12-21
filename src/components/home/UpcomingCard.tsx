@@ -13,10 +13,11 @@ export type UpcomingAnime = Anime & { nextEpisodeAiringAt: number };
 interface UpcomingCardProps {
   anime: UpcomingAnime;
   nowMs: number;
+  onOpenDetails: (anime: Anime) => void;
 }
 
 /** Large card for the "Próximos episódios" carousel with a live countdown. */
-export function UpcomingCard({ anime, nowMs }: UpcomingCardProps) {
+export function UpcomingCard({ anime, nowMs, onOpenDetails }: UpcomingCardProps) {
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
   const countdown = getCountdown(anime.nextEpisodeAiringAt, nowMs);
@@ -25,7 +26,7 @@ export function UpcomingCard({ anime, nowMs }: UpcomingCardProps) {
     anime.nextEpisodeNumber !== null ? ui.anime.nextEpisode(anime.nextEpisodeNumber) : ui.anime.status[anime.status];
 
   return (
-    <article className="flex w-[318px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25">
+    <article className="relative flex w-[318px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25">
       <div className="relative h-[136px] w-full shrink-0 overflow-hidden bg-gradient-to-br from-[#3a2748] to-[#241830]">
         {imageUrl !== null ? (
           <img
@@ -71,6 +72,15 @@ export function UpcomingCard({ anime, nowMs }: UpcomingCardProps) {
           <p className="mt-1.5 text-xs text-muted-foreground">{formatAiringDate(anime.nextEpisodeAiringAt)}</p>
         </div>
       </div>
+
+      <button
+        type="button"
+        aria-label={ui.details.openFor(title)}
+        onClick={() => {
+          onOpenDetails(anime);
+        }}
+        className="absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
     </article>
   );
 }

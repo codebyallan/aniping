@@ -8,7 +8,7 @@ import { makeAnime } from "@/test/fixtures";
 
 describe("HomePage", () => {
   it("shows skeleton sections while loading", () => {
-    render(<HomePage following={[]} loading error={false} onRetry={vi.fn()} onBrowse={vi.fn()} />);
+    render(<HomePage following={[]} loading error={false} onRetry={vi.fn()} onBrowse={vi.fn()} onOpenDetails={vi.fn()} />);
 
     expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
     expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
@@ -18,7 +18,7 @@ describe("HomePage", () => {
   it("shows an error state with retry when loading failed and nothing is stored", async () => {
     const onRetry = vi.fn();
     const user = userEvent.setup();
-    render(<HomePage following={[]} loading={false} error onRetry={onRetry} onBrowse={vi.fn()} />);
+    render(<HomePage following={[]} loading={false} error onRetry={onRetry} onBrowse={vi.fn()} onOpenDetails={vi.fn()} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(ui.home.loadErrorTitle);
     expect(screen.getByText(ui.home.loadErrorDescription)).toBeInTheDocument();
@@ -30,7 +30,9 @@ describe("HomePage", () => {
   it("shows both empty states and browses to search from the action button", async () => {
     const onBrowse = vi.fn();
     const user = userEvent.setup();
-    render(<HomePage following={[]} loading={false} error={false} onRetry={vi.fn()} onBrowse={onBrowse} />);
+    render(
+      <HomePage following={[]} loading={false} error={false} onRetry={vi.fn()} onBrowse={onBrowse} onOpenDetails={vi.fn()} />,
+    );
 
     expect(screen.getByText(ui.home.upcomingEmptyTitle)).toBeInTheDocument();
     expect(screen.getByText(ui.home.upcomingEmptyDescription)).toBeInTheDocument();
@@ -40,6 +42,31 @@ describe("HomePage", () => {
 
     await user.click(screen.getByRole("button", { name: ui.home.followingEmptyAction }));
     expect(onBrowse).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the details callback when a card is activated", async () => {
+    const anime = makeAnime({ nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3600 });
+    const onOpenDetails = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <HomePage
+        following={[anime]}
+        loading={false}
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={onOpenDetails}
+      />,
+    );
+
+    const buttons = screen.getAllByRole("button", { name: ui.details.openFor("One Piece") });
+    expect(buttons).toHaveLength(2);
+    const firstButton = buttons[0];
+    if (firstButton === undefined) {
+      throw new Error("Expected a card button");
+    }
+    await user.click(firstButton);
+    expect(onOpenDetails).toHaveBeenCalledWith(anime);
   });
 
   it("shows the inline retry alert when a refresh fails but data is still available", async () => {
@@ -52,6 +79,7 @@ describe("HomePage", () => {
         error
         onRetry={onRetry}
         onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
       />,
     );
 
@@ -104,6 +132,7 @@ describe("HomePage", () => {
           error={false}
           onRetry={vi.fn()}
           onBrowse={vi.fn()}
+          onOpenDetails={vi.fn()}
         />,
       );
       act(() => {

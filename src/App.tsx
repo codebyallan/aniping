@@ -1,20 +1,30 @@
 import { useMemo, useState } from "react";
 import { Toaster } from "sonner";
 
+import { AnimeDetailsSheet } from "@/components/details/AnimeDetailsSheet";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useFollowing } from "@/hooks/useFollowing";
 import { HomePage } from "@/pages/HomePage";
 import { SearchPage } from "@/pages/SearchPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import type { Anime } from "@/types/domain";
 import type { PageId } from "@/types/navigation";
+import { DEFAULT_SETTINGS } from "@/types/settings";
 
 function App() {
   const [page, setPage] = useState<PageId>("home");
+  const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
   const followingController = useFollowing();
   const followedIds = useMemo(
     () => new Set(followingController.following.map((anime) => anime.id)),
     [followingController.following],
   );
+
+  // Prefer the freshest stored row (e.g. after saving a manual link); keep the
+  // snapshot after unfollowing so the sheet stays open with the unfollowed state.
+  const displayedAnime = selectedAnime
+    ? (followingController.following.find((anime) => anime.id === selectedAnime.id) ?? selectedAnime)
+    : null;
 
   return (
     <div className="app-backdrop flex h-screen w-screen overflow-hidden text-foreground">
@@ -32,6 +42,7 @@ function App() {
               onBrowse={() => {
                 setPage("search");
               }}
+              onOpenDetails={setSelectedAnime}
             />
           ) : null}
           {page === "search" ? (
@@ -44,6 +55,22 @@ function App() {
           {page === "settings" ? <SettingsPage /> : null}
         </div>
       </main>
+
+      {displayedAnime !== null ? (
+        <AnimeDetailsSheet
+          anime={displayedAnime}
+          isFollowed={followedIds.has(displayedAnime.id)}
+          // T8 wires the real settings; until then the default platform order applies.
+          preferredPlatforms={DEFAULT_SETTINGS.preferredPlatforms}
+          onClose={() => {
+            setSelectedAnime(null);
+          }}
+          onFollow={followingController.follow}
+          onUnfollow={followingController.unfollow}
+          onSaveManualLink={followingController.saveManualLink}
+        />
+      ) : null}
+
       <Toaster
         theme="dark"
         position="bottom-right"

@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
 import { ui } from "@/i18n/pt-BR";
+import { listFollowing } from "@/services/repositories/animeRepository";
+import { makeAnime } from "@/test/fixtures";
 
 vi.mock("@/services/repositories/animeRepository", () => ({
   listFollowing: vi.fn().mockResolvedValue([]),
@@ -34,5 +36,26 @@ describe("App shell", () => {
 
     await user.click(screen.getByRole("button", { name: ui.nav.home }));
     expect(screen.getByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
+  });
+
+  it("opens the details sheet from a home card and closes it again", async () => {
+    const anime = makeAnime({ nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3600 });
+    vi.mocked(listFollowing).mockResolvedValueOnce([anime]);
+    const user = userEvent.setup();
+    render(<App />);
+
+    const cards = await screen.findAllByRole("button", { name: ui.details.openFor("One Piece") });
+    const firstCard = cards[0];
+    if (firstCard === undefined) {
+      throw new Error("Expected a home card");
+    }
+    await user.click(firstCard);
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("One Piece");
+    expect(dialog).toHaveTextContent(ui.details.synopsisTitle);
+
+    await user.click(screen.getByRole("button", { name: ui.common.close }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

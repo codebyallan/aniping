@@ -3,19 +3,9 @@ import { Check, Plus, Star, Tv2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ui } from "@/i18n";
-import { primaryTitle, secondaryTitle } from "@/lib/anime";
+import { primaryTitle, secondaryTitle, statusBadgeVariant } from "@/lib/anime";
 import { cn } from "@/lib/utils";
-import type { AnimeMetadata, AnimeStatus } from "@/types/domain";
-
-type StatusBadgeVariant = "default" | "secondary" | "outline" | "success";
-
-const STATUS_BADGE_VARIANT: Record<AnimeStatus, StatusBadgeVariant> = {
-  RELEASING: "default",
-  FINISHED: "success",
-  NOT_YET_RELEASED: "outline",
-  CANCELLED: "secondary",
-  HIATUS: "secondary",
-};
+import type { AnimeMetadata } from "@/types/domain";
 
 interface SearchResultCardProps {
   anime: AnimeMetadata;
@@ -95,7 +85,7 @@ export function SearchResultCard({ anime, isFollowed, busy, onFollow, onUnfollow
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
-          <Badge variant={STATUS_BADGE_VARIANT[anime.status]}>{ui.anime.status[anime.status]}</Badge>
+          <Badge variant={statusBadgeVariant(anime.status)}>{ui.anime.status[anime.status]}</Badge>
           {meta.length > 0 ? <span>{meta.join(" • ")}</span> : null}
           {anime.averageScore !== null ? (
             <span className="inline-flex items-center gap-1 font-medium text-foreground/80">

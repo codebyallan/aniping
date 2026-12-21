@@ -1,0 +1,188 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AnimeDetailsSheet } from "@/components/details/AnimeDetailsSheet";
+import { ui } from "@/i18n";
+import { openExternalUrl } from "@/services/native";
+import { makeAnime, sampleStreamingEpisodes } from "@/test/fixtures";
+import type { Anime } from "@/types/domain";
+
+vi.mock("@/services/native", () => ({
+  openExternalUrl: vi.fn(),
+}));
+
+const openMock = vi.mocked(openExternalUrl);
+
+function renderSheet(anime: Anime, overrides: Partial<Parameters<typeof AnimeDetailsSheet>[0]> = {}) {
+  const props = {
+    anime,
+    isFollowed: true,
+    preferredPlatforms: ["Netflix", "Crunchyroll"],
+    onClose: vi.fn(),
+    onFollow: vi.fn().mockResolvedValue(undefined),
+    onUnfollow: vi.fn().mockResolvedValue(undefined),
+    onSaveManualLink: vi.fn().mockResolvedValue(undefined),
+    ...overrides,
+  };
+  render(<AnimeDetailsSheet {...props} />);
+  return props;
+}
+
+describe("AnimeDetailsSheet", () => {
+  beforeEach(() => {
+    openMock.mockReset();
+    openMock.mockResolvedValue(undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders metadata, genres, countdown and a plain-text synopsis", () => {
+    const synopsis = "Linha <b>um</b> & <script>alert(1)</script>";
+    const anime = makeAnime({
+      synopsis,
+      nextEpisodeNumber: 13,
+      nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 2 * 86_400 + 3 * 3600 + 30,
+      totalEpisodes: 24,
+    });
+    const { onClose } = renderSheet(anime);
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { level: 2, name: "One Piece" })).toBeInTheDocument();
+    expect(within(dialog).getByText("ONE PIECE")).toBeInTheDocument();
+    expect(within(dialog).getByText("ワンピース")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        ["1999", "TV", ui.anime.episodeCount(24), ui.anime.duration(24)].join(" • "),
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("88%")).toBeInTheDocument();
+    expect(within(dialog).getByText(ui.anime.status.RELEASING)).toBeInTheDocument();
+
+    const genres = within(dialog).getByRole("list", { name: ui.anime.genresLabel });
+    expect(within(genres).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Action",
+      "Adventure",
+      "Fantasy",
+    ]);
+
+    expect(within(dialog).getByText(ui.anime.nextEpisode(13))).toBeInTheDocument();
+    expect(within(dialog).getAllByText(ui.anime.countdown.label).length).toBeGreaterThan(0);
+    expect(within(dialog).getByText(ui.anime.countdown.daysHours(2, 3))).toBeInTheDocument();
+
+    // The synopsis is shown verbatim as a text node, never interpreted as HTML.
+    expect(within(dialog).getByText(synopsis)).toBeInTheDocument();
+    expect(dialog.querySelector("script")).toBeNull();
+    expect(dialog.querySelector("b")).toBeNull();
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows the series fallback label and opens the AniList page", async () => {
+    const anime = makeAnime({
+      status: "FINISHED",
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      totalEpisodes: 12,
+      streamingEpisodes: [],
+    });
+    renderSheet(anime);
+    const user = userEvent.setup();
+
+    const button = screen.getByRole("button", { name: ui.details.openPlatform });
+    expect(screen.getByText(ui.details.watchSourceSeries)).toBeInTheDocument();
+    expect(screen.getByText(ui.anime.latestEpisode(12))).toBeInTheDocument();
+
+    await user.click(button);
+    expect(openMock).toHaveBeenCalledWith("https://anilist.co/anime/21");
+  });
+
+  it("uses the preferred streaming platform for the latest aired episode", async () => {
+    const anime = makeAnime({
+      nextEpisodeNumber: 13,
+      streamingEpisodes: sampleStreamingEpisodes,
+    });
+    renderSheet(anime);
+    const user = userEvent.setup();
+
+    expect(screen.getByText(ui.details.watchSourceStreaming("Netflix"))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: ui.details.watchEpisode }));
+    expect(openMock).toHaveBeenCalledWith("https://www.netflix.com/watch/example-12");
+  });
+
+  it("uses the saved manual link first and lets the user edit or remove it", async () => {
+    const anime = makeAnime({
+      manualWatchUrl: "https://example.com/manual",
+      nextEpisodeNumber: 13,
+      streamingEpisodes: sampleStreamingEpisodes,
+    });
+    const { onSaveManualLink } = renderSheet(anime);
+    const user = userEvent.setup();
+
+    expect(screen.getByText(ui.details.watchSourceManual)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: ui.details.watchEpisode }));
+    expect(openMock).toHaveBeenCalledWith("https://example.com/manual");
+
+    const input = screen.getByLabelText(ui.details.manualLinkLabel);
+    expect(input).toHaveValue("https://example.com/manual");
+
+    await user.clear(input);
+    await user.type(input, "http://example.com/insecure");
+    await user.click(screen.getByRole("button", { name: ui.details.manualLinkSave }));
+    expect(screen.getByRole("alert")).toHaveTextContent(ui.details.manualLinkInvalid);
+    expect(onSaveManualLink).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    await user.type(input, "  https://example.com/updated  ");
+    await user.click(screen.getByRole("button", { name: ui.details.manualLinkSave }));
+    expect(onSaveManualLink).toHaveBeenCalledWith(21, "https://example.com/updated");
+
+    await user.click(screen.getByRole("button", { name: ui.details.manualLinkRemove }));
+    expect(onSaveManualLink).toHaveBeenLastCalledWith(21, null);
+  });
+
+  it("follows an anime that is not followed and hides the manual link editor", async () => {
+    const anime = makeAnime();
+    const props = renderSheet(anime, { isFollowed: false });
+    const user = userEvent.setup();
+
+    expect(screen.getByText(ui.details.manualLinkRequiresFollow)).toBeInTheDocument();
+    expect(screen.queryByLabelText(ui.details.manualLinkLabel)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: ui.details.followAction("One Piece") }));
+    expect(props.onFollow).toHaveBeenCalledWith(anime);
+    expect(props.onUnfollow).not.toHaveBeenCalled();
+  });
+
+  it("unfollows an anime that is already followed", async () => {
+    const props = renderSheet(makeAnime());
+    const user = userEvent.setup();
+
+    expect(screen.getByLabelText(ui.details.manualLinkLabel)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: ui.details.unfollowAction("One Piece") }));
+    expect(props.onUnfollow).toHaveBeenCalledWith(21);
+    expect(props.onFollow).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed follow action with an error toast", async () => {
+    const toastSpy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const props = renderSheet(makeAnime(), { isFollowed: false });
+    vi.mocked(props.onFollow).mockRejectedValueOnce(new Error("db down"));
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.details.followAction("One Piece") }));
+    expect(toastSpy).toHaveBeenCalledWith(ui.details.followError);
+  });
+
+  it("closes through the close button", async () => {
+    const { onClose } = renderSheet(makeAnime());
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.common.close }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
