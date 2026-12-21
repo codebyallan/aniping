@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+
+import { animeRowSchema, mapAnimeRow } from "@/services/repositories/rowSchemas";
+import { makeAnime, makeAnimeRow } from "@/test/fixtures";
+
+describe("animeRowSchema", () => {
+  it("validates a row and maps it to the domain model", () => {
+    const row = makeAnimeRow();
+    const parsed = animeRowSchema.parse(row);
+
+    expect(mapAnimeRow(parsed)).toEqual(makeAnime());
+  });
+
+  it("rejects rows with a non-https URL", () => {
+    expect(animeRowSchema.safeParse(makeAnimeRow({ manual_watch_url: "http://example.com" })).success).toBe(false);
+    expect(animeRowSchema.safeParse(makeAnimeRow({ site_url: "javascript:alert(1)" })).success).toBe(false);
+    expect(
+      animeRowSchema.safeParse(makeAnimeRow({ cover_url: "https://user:pass@example.com/cover.jpg" })).success,
+    ).toBe(false);
+  });
+
+  it("rejects unknown status and malformed JSON columns", () => {
+    expect(animeRowSchema.safeParse({ ...makeAnimeRow(), status: "UNKNOWN" }).success).toBe(false);
+    expect(animeRowSchema.safeParse(makeAnimeRow({ genres: "not json" })).success).toBe(false);
+    expect(animeRowSchema.safeParse(makeAnimeRow({ genres: '{"a":1}' })).success).toBe(false);
+    expect(animeRowSchema.safeParse(makeAnimeRow({ streaming_episodes: "{]" })).success).toBe(false);
+  });
+
+  it("drops streaming entries with unsafe URLs instead of failing the row", () => {
+    const row = makeAnimeRow({
+      streaming_episodes: JSON.stringify([
+        { title: "Episode 12", url: "http://www.crunchyroll.com/watch/old", site: "Crunchyroll" },
+        { title: "Episode 12", url: "https://www.crunchyroll.com/watch/ok", site: "Crunchyroll" },
+        { title: "Episode 12", url: "file:///etc/passwd", site: "Local" },
+        { nope: true },
+      ]),
+    });
+
+    const parsed = animeRowSchema.parse(row);
+    expect(parsed.streaming_episodes).toEqual([
+      { title: "Episode 12", url: "https://www.crunchyroll.com/watch/ok", site: "Crunchyroll" },
+    ]);
+  });
+
+  it("rejects invalid follow and notification flags", () => {
+    expect(animeRowSchema.safeParse({ ...makeAnimeRow(), is_following: 2 }).success).toBe(false);
+    expect(animeRowSchema.safeParse({ ...makeAnimeRow(), followed_at: -1 }).success).toBe(false);
+  });
+});

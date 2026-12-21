@@ -26,6 +26,9 @@ sqlx = { version = "0.9.1", features = ["sqlite", "runtime-tokio"] }
 tokio = { version = "1", features = ["time", "sync"] }
 url = "2"
 
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
 [profile.release]
 codegen-units = 1
 lto = true

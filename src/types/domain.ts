@@ -1,0 +1,67 @@
+import { z } from "zod";
+
+import { httpsUrlSchema } from "@/services/url";
+
+export const ANIME_STATUSES = ["FINISHED", "RELEASING", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"] as const;
+export const animeStatusSchema = z.enum(ANIME_STATUSES);
+export type AnimeStatus = z.infer<typeof animeStatusSchema>;
+
+export const ANIME_FORMATS = [
+  "TV",
+  "TV_SHORT",
+  "MOVIE",
+  "SPECIAL",
+  "OVA",
+  "ONA",
+  "MUSIC",
+  "MANGA",
+  "NOVEL",
+  "ONE_SHOT",
+] as const;
+export const animeFormatSchema = z.enum(ANIME_FORMATS);
+export type AnimeFormat = z.infer<typeof animeFormatSchema>;
+
+export const streamingEpisodeSchema = z.object({
+  title: z.string().max(400),
+  url: httpsUrlSchema,
+  site: z.string().max(80),
+});
+export type StreamingEpisode = z.infer<typeof streamingEpisodeSchema>;
+
+export const coverColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+export const animeMetadataSchema = z.object({
+  id: z.number().int().positive(),
+  titleRomaji: z.string().min(1).max(300),
+  titleEnglish: z.string().max(300).nullable(),
+  titleNative: z.string().max(300).nullable(),
+  coverUrl: httpsUrlSchema.nullable(),
+  coverColor: coverColorSchema.nullable(),
+  bannerUrl: httpsUrlSchema.nullable(),
+  synopsis: z.string().max(20_000),
+  status: animeStatusSchema,
+  format: animeFormatSchema.nullable(),
+  seasonYear: z.number().int().min(1900).max(2200).nullable(),
+  totalEpisodes: z.number().int().min(0).max(20_000).nullable(),
+  durationMinutes: z.number().int().min(0).max(2000).nullable(),
+  averageScore: z.number().int().min(0).max(100).nullable(),
+  genres: z.array(z.string().min(1).max(60)).max(50),
+  siteUrl: httpsUrlSchema,
+  nextEpisodeNumber: z.number().int().positive().nullable(),
+  nextEpisodeAiringAt: z.number().int().nonnegative().nullable(),
+  streamingEpisodes: z.array(streamingEpisodeSchema).max(500),
+});
+export type AnimeMetadata = z.infer<typeof animeMetadataSchema>;
+
+export interface Anime extends AnimeMetadata {
+  manualWatchUrl: string | null;
+  followedAt: number;
+  followedAtEpisode: number | null;
+  updatedAt: number;
+}
+
+export const followBaselineSchema = z.object({
+  followedAt: z.number().int().nonnegative(),
+  followedAtEpisode: z.number().int().nonnegative().nullable(),
+});
+export type FollowBaseline = z.infer<typeof followBaselineSchema>;

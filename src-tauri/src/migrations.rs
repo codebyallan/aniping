@@ -1,0 +1,231 @@
+use tauri_plugin_sql::{Migration, MigrationKind};
+
+/// Connection string used by both the frontend SQL client and the Rust commands.
+pub const DATABASE_URL: &str = "sqlite:animetrack.db";
+
+/// Ordered schema migrations. SQL lives in `src-tauri/migrations/`.
+pub fn migrations() -> Vec<Migration> {
+    vec![
+        Migration {
+            version: 1,
+            description: "create initial schema",
+            sql: include_str!("../migrations/0001_initial.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 2,
+            description: "add notification history index",
+            sql: include_str!("../migrations/0002_notification_history_index.sql"),
+            kind: MigrationKind::Up,
+        },
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use std::borrow::Cow;
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use sqlx::SqlSafeStr;
+    use sqlx::migrate::{Migration as SqlxMigration, MigrationType, Migrator};
+    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+    use sqlx::{Row, SqlitePool};
+
+    use super::migrations;
+
+    /// Mirrors how tauri-plugin-sql turns `Migration` values into a sqlx migrator.
+    fn test_migrator() -> Migrator {
+        let items: Vec<SqlxMigration> = migrations()
+            .into_iter()
+            .map(|migration| {
+                SqlxMigration::new(
+                    migration.version,
+                    Cow::Borrowed(migration.description),
+                    MigrationType::ReversibleUp,
+                    migration.sql.into_sql_str(),
+                    false,
+                )
+            })
+            .collect();
+
+        Migrator {
+            migrations: Cow::Owned(items),
+            ..Migrator::DEFAULT
+        }
+    }
+
+    async fn memory_pool() -> SqlitePool {
+        SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("in-memory sqlite pool")
+    }
+
+    async fn file_pool(path: &PathBuf) -> SqlitePool {
+        let options = SqliteConnectOptions::new()
+            .filename(path)
+            .create_if_missing(true);
+        SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
+            .await
+            .expect("file sqlite pool")
+    }
+
+    #[tokio::test]
+    async fn applies_all_migrations_and_creates_schema() {
+        let pool = memory_pool().await;
+        test_migrator().run(&pool).await.expect("migrations run");
+
+        let versions: Vec<i64> =
+            sqlx::query_scalar("SELECT version FROM _sqlx_migrations ORDER BY version")
+                .fetch_all(&pool)
+                .await
+                .expect("migration versions");
+        assert_eq!(versions, vec![1, 2]);
+
+        let mut tables: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+                .fetch_all(&pool)
+                .await
+                .expect("table names");
+        tables.retain(|name| !name.starts_with("_sqlx") && !name.starts_with("sqlite_"));
+        assert_eq!(
+            tables,
+            vec!["anime", "episode_notifications", "settings"]
+        );
+
+        let mut indexes: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("index names");
+        indexes.sort();
+        assert_eq!(
+            indexes,
+            vec![
+                "idx_anime_following_airing",
+                "idx_anime_following_title",
+                "idx_episode_notifications_anime",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn enforces_constraints_and_duplicate_notification_guard() {
+        let pool = memory_pool().await;
+        test_migrator().run(&pool).await.expect("migrations run");
+
+        let insert_anime = r#"
+            INSERT INTO anime (id, title_romaji, synopsis, status, genres, site_url,
+                streaming_episodes, is_following, followed_at, followed_at_episode, updated_at)
+            VALUES (21, 'ONE PIECE', '', 'RELEASING', '[]', 'https://anilist.co/anime/21',
+                '[]', 1, 1000, 1100, 1000)
+        "#;
+        sqlx::query(insert_anime)
+            .execute(&pool)
+            .await
+            .expect("insert anime");
+
+        let first = sqlx::query(
+            "INSERT OR IGNORE INTO episode_notifications (anime_id, episode_number, notified_at, delivered) VALUES (21, 1101, 2000, 1)",
+        )
+        .execute(&pool)
+        .await
+        .expect("first claim");
+        assert_eq!(first.rows_affected(), 1);
+
+        let duplicate = sqlx::query(
+            "INSERT OR IGNORE INTO episode_notifications (anime_id, episode_number, notified_at, delivered) VALUES (21, 1101, 2001, 1)",
+        )
+        .execute(&pool)
+        .await
+        .expect("duplicate claim");
+        assert_eq!(duplicate.rows_affected(), 0, "same episode must not be claimed twice");
+
+        let invalid_id = sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) VALUES (0, 'x', 'FINISHED', 'https://anilist.co/anime/0', 1, 1)",
+        )
+        .execute(&pool)
+        .await;
+        assert!(invalid_id.is_err(), "id must be positive");
+
+        let invalid_flag = sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, is_following, followed_at, updated_at) VALUES (5, 'x', 'FINISHED', 'https://anilist.co/anime/5', 2, 1, 1)",
+        )
+        .execute(&pool)
+        .await;
+        assert!(invalid_flag.is_err(), "is_following must be 0 or 1");
+
+        sqlx::query("DELETE FROM anime WHERE id = 21")
+            .execute(&pool)
+            .await
+            .expect("delete anime");
+        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM episode_notifications")
+            .fetch_one(&pool)
+            .await
+            .expect("count notifications");
+        assert_eq!(remaining, 0, "deleting an anime cascades to its notifications");
+    }
+
+    #[tokio::test]
+    async fn data_and_migration_versions_survive_reconnect() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or_default();
+        let path = std::env::temp_dir().join(format!(
+            "animetrack-migration-test-{}-{unique}.db",
+            std::process::id()
+        ));
+
+        {
+            let pool = file_pool(&path).await;
+            test_migrator().run(&pool).await.expect("first run");
+            sqlx::query(
+                "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) VALUES (1, 'Cowboy Bebop', 'FINISHED', 'https://anilist.co/anime/1', 10, 10)",
+            )
+            .execute(&pool)
+            .await
+            .expect("insert anime");
+            sqlx::query("INSERT INTO settings (key, value, updated_at) VALUES ('notifications_enabled', 'false', 10)")
+                .execute(&pool)
+                .await
+                .expect("insert setting");
+            pool.close().await;
+        }
+
+        {
+            let pool = file_pool(&path).await;
+            // Running migrations again must be a no-op, like a normal app restart.
+            test_migrator().run(&pool).await.expect("second run");
+
+            let title: String = sqlx::query("SELECT title_romaji FROM anime WHERE id = 1")
+                .fetch_one(&pool)
+                .await
+                .expect("row survives restart")
+                .get("title_romaji");
+            assert_eq!(title, "Cowboy Bebop");
+
+            let setting: String = sqlx::query_scalar(
+                "SELECT value FROM settings WHERE key = 'notifications_enabled'",
+            )
+            .fetch_one(&pool)
+            .await
+            .expect("setting survives restart");
+            assert_eq!(setting, "false");
+
+            let applied: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
+                .fetch_one(&pool)
+                .await
+                .expect("count migrations");
+            assert_eq!(applied, 2, "migrations are recorded once");
+            pool.close().await;
+        }
+
+        let _ = std::fs::remove_file(&path);
+    }
+}
