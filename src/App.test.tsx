@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
-import { ui } from "@/i18n/pt-BR";
+import { ui } from "@/i18n";
 import { listFollowing } from "@/services/repositories/animeRepository";
 import { makeAnime } from "@/test/fixtures";
 
@@ -23,6 +23,7 @@ vi.mock("@/hooks/useEpisodeChecker", () => ({
 vi.mock("@/hooks/useSettings", () => ({
   useSettings: () => ({
     settings: {
+      language: "en-US",
       notificationsEnabled: true,
       checkIntervalMinutes: 60,
       preferredPlatforms: ["Crunchyroll", "Netflix"],
@@ -43,20 +44,20 @@ describe("App shell", () => {
     render(<App />);
 
     expect(screen.getByRole("navigation", { name: ui.nav.ariaLabel })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 2, name: ui.home.upcomingTitle })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: ui.home.followingTitle })).toBeInTheDocument();
     expect(screen.getByText(ui.home.followingEmptyTitle)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.nav.search }));
-    expect(screen.getByRole("heading", { level: 1, name: ui.pages.search.title })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: ui.pages.search.title })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.search })).toHaveAttribute("aria-current", "page");
 
     await user.click(screen.getByRole("button", { name: ui.nav.settings }));
-    expect(screen.getByRole("heading", { level: 1, name: ui.pages.settings.title })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: ui.pages.settings.title })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.nav.home }));
-    expect(screen.getByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
   });
 
   it("opens the details sheet from a home card and closes it again", async () => {
@@ -72,7 +73,7 @@ describe("App shell", () => {
     }
     await user.click(firstCard);
 
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("One Piece");
     expect(dialog).toHaveTextContent(ui.details.synopsisTitle);
 
