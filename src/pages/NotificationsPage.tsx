@@ -127,6 +127,7 @@ export function NotificationsPage({
       {!controller.loading && !controller.error && controller.notifications.length === 0 ? (
         <EmptyState
           icon={Bell}
+          animation="bell"
           title={ui.notifications.emptyTitle}
           description={ui.notifications.emptyDescription}
         />

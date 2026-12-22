@@ -108,6 +108,7 @@ export function HomePage({ following, loading, error, onRetry, onBrowse, onOpenD
             empty={
               <EmptyState
                 icon={CalendarClock}
+                animation="calendar"
                 title={ui.home.upcomingEmptyTitle}
                 description={ui.home.upcomingEmptyDescription}
               />
@@ -131,6 +132,7 @@ export function HomePage({ following, loading, error, onRetry, onBrowse, onOpenD
             empty={
               <EmptyState
                 icon={Tv2}
+                animation="tv"
                 title={ui.home.followingEmptyTitle}
                 description={ui.home.followingEmptyDescription}
                 action={

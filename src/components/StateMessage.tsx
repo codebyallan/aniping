@@ -1,20 +1,44 @@
 import type { LucideIcon } from "lucide-react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ui } from "@/i18n";
 import { cn } from "@/lib/utils";
 
+export type EmptyStateAnimation = "bell" | "search" | "tv" | "calendar";
+
 interface EmptyStateProps {
   icon: LucideIcon;
+  animation: EmptyStateAnimation;
   title: string;
   description: string;
   action?: ReactNode;
   className?: string;
 }
 
-export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
+const EMPTY_STATE_ANIMATION_CLASSES: Record<EmptyStateAnimation, string> = {
+  bell: "animate-empty-state-bell",
+  search: "animate-empty-state-search",
+  tv: "animate-empty-state-tv",
+  calendar: "animate-empty-state-calendar",
+};
+
+export function EmptyState({ icon: Icon, animation, title, description, action, className }: EmptyStateProps) {
+  const [documentVisible, setDocumentVisible] = useState(
+    () => typeof document === "undefined" || document.visibilityState === "visible",
+  );
+
+  useEffect(() => {
+    const updateVisibility = () => {
+      setDocumentVisible(document.visibilityState === "visible");
+    };
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", updateVisibility);
+    };
+  }, []);
+
   return (
     <div
       className={cn(
@@ -23,7 +47,10 @@ export function EmptyState({ icon: Icon, title, description, action, className }
       )}
     >
       <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-        <Icon className="size-6" aria-hidden="true" />
+        <Icon
+          className={cn("size-6", documentVisible && EMPTY_STATE_ANIMATION_CLASSES[animation])}
+          aria-hidden="true"
+        />
       </div>
       <h3 className="text-base font-semibold text-foreground">{title}</h3>
       <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>

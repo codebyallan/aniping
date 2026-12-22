@@ -58,6 +58,44 @@ function renderPage(
 }
 
 describe("NotificationsPage", () => {
+  it("animates the empty notification state", () => {
+    renderPage(createController({ notifications: [], unreadCount: 0 }));
+
+    expect(screen.getByText(ui.notifications.emptyTitle).parentElement?.querySelector("svg")).toHaveClass(
+      "animate-empty-state-bell",
+    );
+  });
+
+  it("does not animate empty state icons while loading or showing an error", () => {
+    const { rerender } = render(
+      <>
+        <NotificationsPage
+          controller={createController({ loading: true, notifications: [], unreadCount: 0 })}
+          preferredPlatforms={["Netflix", "Crunchyroll"]}
+          onOpenDetails={vi.fn()}
+        />
+        <Toaster />
+      </>,
+    );
+
+    expect(screen.getByRole("status", { name: ui.notifications.loading })).toBeInTheDocument();
+    expect(document.querySelector("[class*=\"animate-empty-state-\"]")).not.toBeInTheDocument();
+
+    rerender(
+      <>
+        <NotificationsPage
+          controller={createController({ error: true, notifications: [], unreadCount: 0 })}
+          preferredPlatforms={["Netflix", "Crunchyroll"]}
+          onOpenDetails={vi.fn()}
+        />
+        <Toaster />
+      </>,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(ui.notifications.loadErrorTitle);
+    expect(document.querySelector("[class*=\"animate-empty-state-\"]")).not.toBeInTheDocument();
+  });
+
   it("opens anime details and marks the selected episode as read", async () => {
     const user = userEvent.setup();
     const { controller, onOpenDetails } = renderPage();

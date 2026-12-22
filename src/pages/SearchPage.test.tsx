@@ -84,6 +84,9 @@ describe("SearchPage and follow flow", () => {
     render(<SearchHarness />);
 
     expect(screen.getByText(ui.search.idleTitle)).toBeInTheDocument();
+    expect(screen.getByText(ui.search.idleTitle).parentElement?.querySelector("svg")).toHaveClass(
+      "animate-empty-state-search",
+    );
     expect(searchMock).not.toHaveBeenCalled();
   });
 
@@ -124,6 +127,9 @@ describe("SearchPage and follow flow", () => {
 
     expect(await screen.findByText(ui.search.noResultsTitle, {}, { timeout: 2500 })).toBeInTheDocument();
     expect(screen.getByText(ui.search.noResultsDescription("zzzz"))).toBeInTheDocument();
+    expect(screen.getByText(ui.search.noResultsTitle).parentElement?.querySelector("svg")).toHaveClass(
+      "animate-empty-state-search",
+    );
   });
 
   it("shows an error with retry and recovers on retry", async () => {
@@ -136,6 +142,7 @@ describe("SearchPage and follow flow", () => {
 
     expect(await screen.findByText(ui.search.errorTitle, {}, { timeout: 2500 })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(document.querySelector(".animate-empty-state-search")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.common.retry }));
 

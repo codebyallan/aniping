@@ -13,6 +13,7 @@ describe("HomePage", () => {
     expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
     expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+    expect(document.querySelector("[class*=\"animate-empty-state-\"]")).not.toBeInTheDocument();
   });
 
   it("shows an error state with retry when loading failed and nothing is stored", async () => {
@@ -22,6 +23,7 @@ describe("HomePage", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(ui.home.loadErrorTitle);
     expect(screen.getByText(ui.home.loadErrorDescription)).toBeInTheDocument();
+    expect(document.querySelector("[class*=\"animate-empty-state-\"]")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.common.retry }));
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -39,6 +41,12 @@ describe("HomePage", () => {
     expect(screen.getByText(ui.home.followingEmptyTitle)).toBeInTheDocument();
     expect(screen.getByText(ui.home.followingCount(0))).toBeInTheDocument();
     expect(screen.getByText(ui.home.upcomingCount(0))).toBeInTheDocument();
+    expect(screen.getByText(ui.home.upcomingEmptyTitle).parentElement?.querySelector("svg")).toHaveClass(
+      "animate-empty-state-calendar",
+    );
+    expect(screen.getByText(ui.home.followingEmptyTitle).parentElement?.querySelector("svg")).toHaveClass(
+      "animate-empty-state-tv",
+    );
 
     await user.click(screen.getByRole("button", { name: ui.home.followingEmptyAction }));
     expect(onBrowse).toHaveBeenCalledTimes(1);

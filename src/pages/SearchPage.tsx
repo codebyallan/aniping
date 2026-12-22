@@ -133,7 +133,12 @@ export function SearchPage({ followedIds, onFollow, onUnfollow }: SearchPageProp
       </form>
 
       {term.length === 0 ? (
-        <EmptyState icon={Search} title={ui.search.idleTitle} description={ui.search.idleDescription} />
+        <EmptyState
+          icon={Search}
+          animation="search"
+          title={ui.search.idleTitle}
+          description={ui.search.idleDescription}
+        />
       ) : null}
 
       {showLoading ? (
@@ -155,6 +160,7 @@ export function SearchPage({ followedIds, onFollow, onUnfollow }: SearchPageProp
       {settled && !search.error && !hasResults ? (
         <EmptyState
           icon={SearchX}
+          animation="search"
           title={ui.search.noResultsTitle}
           description={ui.search.noResultsDescription(search.searchedTerm)}
         />
