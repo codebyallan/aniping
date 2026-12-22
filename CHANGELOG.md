@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.5] - 2026-12-22
+
+### Added
+
+- Add an “Other platforms” preference for AniList streaming services outside the curated settings list.
+
+### Fixed
+
+- Hide unchecked streaming platforms from anime details and notification watch links, including automatic episode links.
+- Keep saved platform preferences current while settings load or refresh.
+
 ## [0.1.4] - 2026-12-22
 
 ### Added

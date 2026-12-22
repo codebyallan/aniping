@@ -13,7 +13,7 @@ export const ptBR = {
     settings: "Configurações",
   },
   sidebar: {
-    footer: "Desktop Linux • v0.1.4",
+    footer: "Desktop Linux • v0.1.5",
   },
   common: {
     close: "Fechar",
