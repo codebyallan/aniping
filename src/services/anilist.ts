@@ -4,6 +4,7 @@ import { httpsUrlSchema } from "@/services/url";
 import {
   animeFormatSchema,
   animeStatusSchema,
+  streamingPlatformLinkSchema,
   streamingEpisodeSchema,
   type AnimeMetadata,
 } from "@/types/domain";
@@ -110,6 +111,7 @@ const MEDIA_FIELDS = `
     siteUrl
     nextAiringEpisode { episode airingAt }
     streamingEpisodes { title url site }
+    externalLinks { url site type language isDisabled }
   }
 `;
 
@@ -166,6 +168,14 @@ const rawStreamingEpisodeSchema = z.object({
   site: z.string().max(120).nullable().optional(),
 });
 
+const rawExternalLinkSchema = z.object({
+  url: z.string().max(2048),
+  site: z.string().max(120),
+  type: z.enum(["INFO", "STREAMING", "SOCIAL"]),
+  language: z.string().max(80).nullable(),
+  isDisabled: z.boolean(),
+});
+
 /** Series page fallback must stay on AniList itself. */
 const anilistSiteUrlSchema = httpsUrlSchema.refine(
   (value) => {
@@ -194,6 +204,7 @@ export const rawMediaSchema = z.object({
   siteUrl: anilistSiteUrlSchema,
   nextAiringEpisode: rawAiringSchema.nullable().optional(),
   streamingEpisodes: z.array(rawStreamingEpisodeSchema).max(500).nullable().optional(),
+  externalLinks: z.array(z.unknown()).max(500).nullable().optional(),
 });
 
 export type RawMedia = z.infer<typeof rawMediaSchema>;
@@ -324,6 +335,20 @@ export function toAnimeMetadata(raw: RawMedia): AnimeMetadata {
     return parsed.success ? [parsed.data] : [];
   });
 
+  const platformLinks = (raw.externalLinks ?? []).flatMap((item) => {
+    const externalLink = rawExternalLinkSchema.safeParse(item);
+    if (!externalLink.success || externalLink.data.type !== "STREAMING" || externalLink.data.isDisabled) {
+      return [];
+    }
+
+    const parsed = streamingPlatformLinkSchema.safeParse({
+      site: externalLink.data.site.trim(),
+      url: externalLink.data.url,
+      language: externalLink.data.language,
+    });
+    return parsed.success ? [parsed.data] : [];
+  });
+
   return {
     id: raw.id,
     titleRomaji: primaryTitle,
@@ -348,6 +373,7 @@ export function toAnimeMetadata(raw: RawMedia): AnimeMetadata {
     nextEpisodeNumber: next?.episode ?? null,
     nextEpisodeAiringAt: next?.airingAt ?? null,
     streamingEpisodes,
+    platformLinks: platformLinks.slice(0, 100),
   };
 }
 

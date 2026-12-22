@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { languageSchema } from "@/types/settings";
 import { httpsUrlSchema } from "@/services/url";
-import { animeMetadataSchema } from "@/types/domain";
+import { animeMetadataSchema, streamingPlatformLinkSchema } from "@/types/domain";
 import {
   checkIntervalSchema,
   preferredPlatformsSchema,
@@ -16,6 +16,7 @@ export const MAX_BACKUP_NOTIFICATIONS = 5000;
 
 const backupAnimeSchema = animeMetadataSchema
   .extend({
+    platformLinks: z.array(streamingPlatformLinkSchema).max(100).default([]),
     manualWatchUrl: httpsUrlSchema.nullable(),
     isFollowing: z.boolean(),
     followedAt: z.number().int().nonnegative(),
@@ -56,7 +57,7 @@ const backupSettingsSchema = z
 export const backupSchema = z
   .object({
     app: z.enum(["aniping", "animetrack"]),
-    version: z.union([z.literal(1), z.literal(2)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
     notifications: z.array(backupNotificationSchema).max(MAX_BACKUP_NOTIFICATIONS),

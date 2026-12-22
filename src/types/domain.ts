@@ -28,6 +28,13 @@ export const streamingEpisodeSchema = z.object({
 });
 export type StreamingEpisode = z.infer<typeof streamingEpisodeSchema>;
 
+export const streamingPlatformLinkSchema = z.object({
+  site: z.string().min(1).max(120),
+  url: httpsUrlSchema,
+  language: z.string().max(80).nullable(),
+});
+export type StreamingPlatformLink = z.infer<typeof streamingPlatformLinkSchema>;
+
 export const coverColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 export const animeMetadataSchema = z.object({
@@ -50,6 +57,7 @@ export const animeMetadataSchema = z.object({
   nextEpisodeNumber: z.number().int().positive().nullable(),
   nextEpisodeAiringAt: z.number().int().nonnegative().nullable(),
   streamingEpisodes: z.array(streamingEpisodeSchema).max(500),
+  platformLinks: z.array(streamingPlatformLinkSchema).max(100),
 });
 export type AnimeMetadata = z.infer<typeof animeMetadataSchema>;
 

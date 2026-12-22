@@ -25,9 +25,21 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 2,
+    version: 3,
     exportedAt: "2026-12-21T18:00:00Z",
-    anime: [{ ...makeAnime(), isFollowing: true }],
+    anime: [
+      {
+        ...makeAnime(),
+        platformLinks: [
+          {
+            site: "Crunchyroll",
+            url: "https://www.crunchyroll.com/series/example",
+            language: "English",
+          },
+        ],
+        isFollowing: true,
+      },
+    ],
     notifications: [
       {
         animeId: 21,
@@ -81,18 +93,41 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy version 1 and current version 2 backups", () => {
+  it("accepts legacy versions 1 and 2 and current version 3 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
     const legacy = { ...makeBackup(), app: "animetrack", version: 1 } as const;
     expect(parseBackupText(JSON.stringify(legacy)).version).toBe(1);
-    expect(parseBackupText(JSON.stringify({ ...makeBackup(), app: "animetrack" })).app).toBe(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), app: "animetrack", version: 2 })).app).toBe(
       "animetrack",
     );
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 3 }))).toThrow(
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 4 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("defaults links when importing an old backup and preserves links in a new one", () => {
+    const backup = makeBackup();
+    const anime = backup.anime[0];
+    if (anime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    const { platformLinks: _platformLinks, ...legacyAnime } = anime;
+    const legacy = parseBackupText(
+      JSON.stringify({ ...backup, version: 2, anime: [legacyAnime] }),
+    );
+    expect(legacy.anime[0]?.platformLinks).toEqual([]);
+
+    anime.platformLinks = [
+      {
+        site: "Crunchyroll",
+        url: "https://www.crunchyroll.com/series/example",
+        language: "English",
+      },
+    ];
+    const current = parseBackupText(JSON.stringify(backup));
+    expect(current.anime[0]?.platformLinks).toEqual(backup.anime[0]?.platformLinks);
   });
 
   it("rejects unsafe URLs, duplicate ids and orphan notifications", () => {

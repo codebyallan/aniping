@@ -61,11 +61,12 @@ describe("animeRepository", () => {
     expect(query).toContain("INSERT INTO anime");
     expect(query).toContain("ON CONFLICT (id) DO UPDATE");
     expect(query).toContain("CASE WHEN anime.is_following = 1 THEN anime.followed_at ELSE excluded.followed_at END");
-    expect(values).toHaveLength(23);
+    expect(values).toHaveLength(24);
     expect(values?.[0]).toBe(21);
     expect(values?.[14]).toBe(JSON.stringify(makeAnimeMetadata().genres));
     expect(values?.[18]).toBe(JSON.stringify(makeAnimeMetadata().streamingEpisodes));
-    expect(values?.slice(19)).toEqual([1, 1_700_000_500, 1181, 1_700_000_500]);
+    expect(values?.[19]).toBe(JSON.stringify(makeAnimeMetadata().platformLinks));
+    expect(values?.slice(20)).toEqual([1, 1_700_000_500, 1181, 1_700_000_500]);
   });
 
   it("refuses to follow an anime with an unsafe URL", async () => {
@@ -116,15 +117,27 @@ describe("animeRepository", () => {
     const { execute } = mockExecutor();
     execute.mockResolvedValueOnce({ rowsAffected: 1 });
 
-    await refreshAnime(makeAnimeMetadata({ nextEpisodeNumber: 1182 }), 1_700_000_700);
+    const metadata = makeAnimeMetadata({
+      nextEpisodeNumber: 1182,
+      platformLinks: [
+        {
+          site: "Crunchyroll",
+          url: "https://www.crunchyroll.com/series/example",
+          language: "English",
+        },
+      ],
+    });
+    await refreshAnime(metadata, 1_700_000_700);
 
     const [query, values] = execute.mock.calls[0] ?? [];
     expect(query).toContain("UPDATE anime SET");
     expect(query).toContain("WHERE id = $1 AND is_following = 1");
+    expect(query).toContain("platform_links = $20");
     expect(query).not.toContain("manual_watch_url");
     expect(query).not.toContain("is_following = 0");
-    expect(values).toHaveLength(20);
+    expect(values).toHaveLength(21);
     expect(values?.[0]).toBe(21);
-    expect(values?.[19]).toBe(1_700_000_700);
+    expect(values?.[19]).toBe(JSON.stringify(metadata.platformLinks));
+    expect(values?.[20]).toBe(1_700_000_700);
   });
 });

@@ -19,7 +19,7 @@ import { animeRowSchema, mapAnimeRow } from "./rowSchemas";
 const ANIME_COLUMNS = `
   id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
   synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
-  genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes,
+  genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
   manual_watch_url, is_following, followed_at, followed_at_episode, updated_at
 `;
 
@@ -36,11 +36,11 @@ const FOLLOW_ANIME_SQL = `
   INSERT INTO anime (
     id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
-    genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes,
+    genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
     is_following, followed_at, followed_at_episode, updated_at
   ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-    $20, $21, $22, $23
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+    $21, $22, $23, $24
   )
   ON CONFLICT (id) DO UPDATE SET
     title_romaji = excluded.title_romaji,
@@ -61,6 +61,7 @@ const FOLLOW_ANIME_SQL = `
     next_episode_number = excluded.next_episode_number,
     next_episode_airing_at = excluded.next_episode_airing_at,
     streaming_episodes = excluded.streaming_episodes,
+    platform_links = excluded.platform_links,
     is_following = 1,
     followed_at = CASE WHEN anime.is_following = 1 THEN anime.followed_at ELSE excluded.followed_at END,
     followed_at_episode = CASE WHEN anime.is_following = 1 THEN anime.followed_at_episode ELSE excluded.followed_at_episode END,
@@ -87,7 +88,8 @@ const REFRESH_ANIME_SQL = `
     next_episode_number = $17,
     next_episode_airing_at = $18,
     streaming_episodes = $19,
-    updated_at = $20
+    platform_links = $20,
+    updated_at = $21
   WHERE id = $1 AND is_following = 1
 `;
 
@@ -150,6 +152,7 @@ export async function followAnime(metadata: AnimeMetadata, baseline: FollowBasel
     anime.nextEpisodeNumber,
     anime.nextEpisodeAiringAt,
     JSON.stringify(anime.streamingEpisodes),
+    JSON.stringify(anime.platformLinks),
     1,
     validBaseline.followedAt,
     validBaseline.followedAtEpisode,
@@ -182,6 +185,7 @@ export async function refreshAnime(metadata: AnimeMetadata, updatedAt: number): 
     anime.nextEpisodeNumber,
     anime.nextEpisodeAiringAt,
     JSON.stringify(anime.streamingEpisodes),
+    JSON.stringify(anime.platformLinks),
     now,
   ]);
 }

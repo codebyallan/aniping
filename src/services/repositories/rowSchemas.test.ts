@@ -42,6 +42,28 @@ describe("animeRowSchema", () => {
     ]);
   });
 
+  it("drops invalid platform links individually instead of failing the anime row", () => {
+    const row = makeAnimeRow({
+      platform_links: JSON.stringify([
+        {
+          site: "Crunchyroll",
+          url: "https://www.crunchyroll.com/series/one-piece",
+          language: "English",
+        },
+        { site: "Netflix", url: "http://www.netflix.com/title/one-piece", language: null },
+        { site: "", url: "https://www.example.com/series", language: null },
+      ]),
+    });
+
+    expect(animeRowSchema.parse(row).platform_links).toEqual([
+      {
+        site: "Crunchyroll",
+        url: "https://www.crunchyroll.com/series/one-piece",
+        language: "English",
+      },
+    ]);
+  });
+
   it("rejects invalid follow and notification flags", () => {
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), is_following: 2 }).success).toBe(false);
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), followed_at: -1 }).success).toBe(false);

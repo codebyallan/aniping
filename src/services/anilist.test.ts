@@ -56,6 +56,7 @@ function rawMedia(overrides: Record<string, unknown> = {}): Record<string, unkno
       { title: "Episode 12", url: "javascript:alert(1)", site: "Evil" },
       { title: null, url: null, site: null },
     ],
+    externalLinks: [],
     ...overrides,
   };
 }
@@ -93,7 +94,52 @@ describe("htmlToPlainText", () => {
 describe("AniList client: search", () => {
   it("maps validated media to the domain model and drops unsafe streaming links", async () => {
     const fetchMock = makeFetch();
-    fetchMock.mockResolvedValueOnce(jsonResponse(searchPayload([rawMedia()], true)));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        searchPayload([
+          rawMedia({
+            externalLinks: [
+              {
+                url: "https://www.crunchyroll.com/series/one-piece",
+                site: "Crunchyroll",
+                type: "STREAMING",
+                language: "English",
+                isDisabled: false,
+              },
+              {
+                url: "https://www.netflix.com/title/80107103",
+                site: "Netflix",
+                type: "STREAMING",
+                language: null,
+                isDisabled: false,
+              },
+              {
+                url: "https://www.hulu.com/series/one-piece",
+                site: "Hulu",
+                type: "STREAMING",
+                language: "English",
+                isDisabled: true,
+              },
+              {
+                url: "https://www.example.com/info",
+                site: "Example",
+                type: "INFO",
+                language: null,
+                isDisabled: false,
+              },
+              {
+                url: "http://www.example.com/series",
+                site: "Unsafe",
+                type: "STREAMING",
+                language: null,
+                isDisabled: false,
+              },
+              { url: "https://www.example.com/broken", type: "STREAMING", isDisabled: false },
+            ],
+          }),
+        ], true),
+      ),
+    );
     const { client } = makeClient(fetchMock);
 
     const result = await client.search("  one piece  ");
@@ -119,10 +165,25 @@ describe("AniList client: search", () => {
     expect(anime?.streamingEpisodes).toEqual([
       { title: "Episode 12", url: "https://www.crunchyroll.com/watch/https-ok", site: "Crunchyroll" },
     ]);
+    expect(anime?.platformLinks).toEqual([
+      {
+        site: "Crunchyroll",
+        url: "https://www.crunchyroll.com/series/one-piece",
+        language: "English",
+      },
+      {
+        site: "Netflix",
+        url: "https://www.netflix.com/title/80107103",
+        language: null,
+      },
+    ]);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe(ANILIST_ENDPOINT);
     expect(init?.method).toBe("POST");
+    expect(z.object({ query: z.string() }).parse(parseRequestBody(init)).query).toContain(
+      "externalLinks { url site type language isDisabled }",
+    );
     const body = z
       .object({ query: z.string(), variables: z.object({ search: z.string(), page: z.number(), perPage: z.number() }) })
       .parse(parseRequestBody(init));

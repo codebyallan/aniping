@@ -93,9 +93,18 @@ describe("runEpisodeCheck", () => {
     expect(deps.markNotificationDelivered).toHaveBeenCalledWith(21, 12);
   });
 
-  it("does not notify episodes at or below the follow baseline", async () => {
+  it("refreshes platform links for followed anime without replaying episodes", async () => {
     const stored = makeAnime({ followedAtEpisode: 12 });
-    const fresh = makeAnimeMetadata({ nextEpisodeNumber: 13 });
+    const fresh = makeAnimeMetadata({
+      nextEpisodeNumber: 13,
+      platformLinks: [
+        {
+          site: "Crunchyroll",
+          url: "https://www.crunchyroll.com/series/example",
+          language: "English",
+        },
+      ],
+    });
     const deps = createDeps({
       listFollowing: resolved([stored]),
       fetchMetadata: resolved([fresh]),

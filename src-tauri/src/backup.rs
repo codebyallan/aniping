@@ -23,7 +23,7 @@ pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 2;
+const BACKUP_VERSION: u32 = 3;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 
 const STATUSES: [&str; 5] = [
@@ -52,7 +52,7 @@ const PLATFORMS: [&str; 10] = [
 const SELECT_ANIME_SQL: &str = "
   SELECT id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
-    genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes,
+    genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
     manual_watch_url, is_following, followed_at, followed_at_episode, updated_at
   FROM anime
   ORDER BY id
@@ -68,11 +68,11 @@ const INSERT_ANIME_SQL: &str = "
   INSERT INTO anime (
     id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
-    genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes,
+    genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
     manual_watch_url, is_following, followed_at, followed_at_episode, updated_at
   ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-    $20, $21, $22, $23, $24
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+    $21, $22, $23, $24, $25
   )
 ";
 
@@ -123,11 +123,21 @@ pub struct BackupAnime {
     pub next_episode_number: Option<i64>,
     pub next_episode_airing_at: Option<i64>,
     pub streaming_episodes: Vec<BackupStreamingEpisode>,
+    #[serde(default)]
+    pub platform_links: Vec<BackupPlatformLink>,
     pub manual_watch_url: Option<String>,
     pub is_following: bool,
     pub followed_at: i64,
     pub followed_at_episode: Option<i64>,
     pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackupPlatformLink {
+    pub site: String,
+    pub url: String,
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -167,6 +177,7 @@ impl BackupFile {
         let valid_app = match self.version {
             1 => self.app == LEGACY_BACKUP_APP,
             2 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
+            3 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
             _ => false,
         };
         if !valid_app {
@@ -245,6 +256,12 @@ impl BackupAnime {
         for episode in &self.streaming_episodes {
             episode.validate()?;
         }
+        if self.platform_links.len() > 100 {
+            return Err("Anime has too many platform links".to_owned());
+        }
+        for link in &self.platform_links {
+            link.validate()?;
+        }
         validate_optional_url(self.manual_watch_url.as_deref(), "manualWatchUrl")?;
         validate_nonnegative(self.followed_at, "followedAt")?;
         validate_optional_nonnegative(self.followed_at_episode, "followedAtEpisode")?;
@@ -258,6 +275,14 @@ impl BackupStreamingEpisode {
         validate_text(&self.title, 400, "streamingEpisode.title")?;
         validate_text(&self.site, 80, "streamingEpisode.site")?;
         validate_url(&self.url, "streamingEpisode.url")
+    }
+}
+
+impl BackupPlatformLink {
+    fn validate(&self) -> Result<(), String> {
+        validate_required_text(&self.site, 120, "platformLink.site")?;
+        validate_url(&self.url, "platformLink.url")?;
+        validate_optional_text(self.language.as_deref(), 80, "platformLink.language")
     }
 }
 
@@ -454,6 +479,9 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
         let streaming_raw: String = row.try_get("streaming_episodes").map_err(row_error)?;
         let streaming_episodes: Vec<BackupStreamingEpisode> = serde_json::from_str(&streaming_raw)
             .map_err(|_| "Stored streaming episodes are invalid".to_owned())?;
+        let platform_links_raw: String = row.try_get("platform_links").map_err(row_error)?;
+        let platform_links: Vec<BackupPlatformLink> = serde_json::from_str(&platform_links_raw)
+            .map_err(|_| "Stored platform links are invalid".to_owned())?;
         let is_following: i64 = row.try_get("is_following").map_err(row_error)?;
 
         anime.push(BackupAnime {
@@ -476,6 +504,7 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
             next_episode_number: row.try_get("next_episode_number").map_err(row_error)?,
             next_episode_airing_at: row.try_get("next_episode_airing_at").map_err(row_error)?,
             streaming_episodes,
+            platform_links,
             manual_watch_url: row.try_get("manual_watch_url").map_err(row_error)?,
             is_following: is_following != 0,
             followed_at: row.try_get("followed_at").map_err(row_error)?,
@@ -598,6 +627,8 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .map_err(|_| "Could not encode anime genres".to_owned())?;
         let streaming_episodes = serde_json::to_string(&anime.streaming_episodes)
             .map_err(|_| "Could not encode streaming episodes".to_owned())?;
+        let platform_links = serde_json::to_string(&anime.platform_links)
+            .map_err(|_| "Could not encode platform links".to_owned())?;
         sqlx::query(INSERT_ANIME_SQL)
             .bind(anime.id)
             .bind(anime.title_romaji.as_str())
@@ -618,6 +649,7 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .bind(anime.next_episode_number)
             .bind(anime.next_episode_airing_at)
             .bind(streaming_episodes)
+            .bind(platform_links)
             .bind(anime.manual_watch_url.as_deref())
             .bind(i64::from(anime.is_following))
             .bind(anime.followed_at)
@@ -799,9 +831,9 @@ fn restrict_directory_permissions(_path: &std::path::Path) {}
 #[cfg(test)]
 mod tests {
     use super::{
-        BACKUP_APP, BACKUP_VERSION, BackupAnime, BackupFile, BackupNotification, BackupSettings,
-        BackupStreamingEpisode, LEGACY_BACKUP_APP, MAX_BACKUP_BYTES, export_from_pool,
-        import_into_pool, parse_backup_json,
+        BACKUP_APP, BACKUP_VERSION, BackupAnime, BackupFile, BackupNotification,
+        BackupPlatformLink, BackupSettings, BackupStreamingEpisode, LEGACY_BACKUP_APP,
+        MAX_BACKUP_BYTES, export_from_pool, import_into_pool, parse_backup_json,
     };
     use sqlx::SqlitePool;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -829,6 +861,10 @@ mod tests {
         .execute(&pool)
         .await
         .expect("notification delivery status");
+        sqlx::raw_sql(include_str!("../migrations/0004_add_platform_links.sql"))
+            .execute(&pool)
+            .await
+            .expect("platform links");
         pool
     }
 
@@ -863,6 +899,11 @@ mod tests {
                     title: "Episode 1181".to_owned(),
                     url: "https://www.crunchyroll.com/watch/example".to_owned(),
                     site: "Crunchyroll".to_owned(),
+                }],
+                platform_links: vec![BackupPlatformLink {
+                    site: "Crunchyroll".to_owned(),
+                    url: "https://www.crunchyroll.com/series/example".to_owned(),
+                    language: Some("English".to_owned()),
                 }],
                 manual_watch_url: None,
                 is_following: true,
@@ -930,6 +971,10 @@ mod tests {
         let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
         legacy["app"] = LEGACY_BACKUP_APP.into();
         legacy["version"] = 1.into();
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("platformLinks");
         for notification in legacy["notifications"]
             .as_array_mut()
             .expect("notifications array")
@@ -945,6 +990,21 @@ mod tests {
         assert_eq!(parsed.notifications[0].delivery_status(), "skipped");
         assert_eq!(parsed.notifications[0].delivered_flag(), 0);
         assert_eq!(parsed.notifications[2].delivery_status(), "unknown");
+        assert!(parsed.anime[0].platform_links.is_empty());
+    }
+
+    #[test]
+    fn imports_version_two_backups_without_platform_links() {
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["version"] = 2.into();
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("platformLinks");
+
+        let parsed: BackupFile = serde_json::from_value(legacy).expect("version two backup");
+        parsed.validate().expect("version two backup remains valid");
+        assert!(parsed.anime[0].platform_links.is_empty());
     }
 
     #[test]
@@ -954,7 +1014,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 3;
+        backup.version = 4;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
@@ -963,6 +1023,11 @@ mod tests {
 
         let mut backup = sample_backup();
         backup.anime[0].manual_watch_url = Some("javascript:alert(1)".to_owned());
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.anime[0].platform_links[0].url =
+            "http://www.crunchyroll.com/series/example".to_owned();
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
@@ -1008,16 +1073,29 @@ mod tests {
     #[tokio::test]
     async fn importing_legacy_backup_does_not_assume_old_enabled_notifications_were_delivered() {
         let pool = memory_pool().await;
-        let mut backup = sample_backup();
-        backup.version = 1;
-        for notification in &mut backup.notifications {
-            notification.delivery_status = None;
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["app"] = LEGACY_BACKUP_APP.into();
+        legacy["version"] = 1.into();
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("platformLinks");
+        for notification in legacy["notifications"]
+            .as_array_mut()
+            .expect("notifications array")
+        {
+            notification
+                .as_object_mut()
+                .expect("notification object")
+                .remove("deliveryStatus");
         }
+        let backup: BackupFile = serde_json::from_value(legacy).expect("legacy backup");
 
         import_into_pool(&pool, &backup)
             .await
             .expect("legacy import");
         let exported = export_from_pool(&pool).await.expect("export migrated rows");
+        assert!(exported.anime[0].platform_links.is_empty());
 
         assert_eq!(
             exported

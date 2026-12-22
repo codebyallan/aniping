@@ -5,8 +5,10 @@ import {
   animeFormatSchema,
   animeStatusSchema,
   coverColorSchema,
+  streamingPlatformLinkSchema,
   streamingEpisodeSchema,
   type Anime,
+  type StreamingPlatformLink,
   type StreamingEpisode,
 } from "@/types/domain";
 
@@ -53,6 +55,31 @@ const streamingEpisodesColumnSchema = z.string().transform((raw, ctx): Streaming
   return episodes;
 });
 
+const platformLinksColumnSchema = z.string().transform((raw, ctx): StreamingPlatformLink[] => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    ctx.addIssue({ code: "custom", message: "platform_links column is not valid JSON" });
+    return z.NEVER;
+  }
+
+  const list = z.array(z.unknown()).max(500).safeParse(parsed);
+  if (!list.success) {
+    ctx.addIssue({ code: "custom", message: "platform_links column has an invalid shape" });
+    return z.NEVER;
+  }
+
+  const links: StreamingPlatformLink[] = [];
+  for (const item of list.data) {
+    const result = streamingPlatformLinkSchema.safeParse(item);
+    if (result.success) {
+      links.push(result.data);
+    }
+  }
+  return links.slice(0, 100);
+});
+
 /** Validates one row of the `anime` table as returned by SQLite. */
 export const animeRowSchema = z.object({
   id: z.number().int().positive(),
@@ -74,6 +101,7 @@ export const animeRowSchema = z.object({
   next_episode_number: z.number().int().positive().nullable(),
   next_episode_airing_at: z.number().int().nonnegative().nullable(),
   streaming_episodes: streamingEpisodesColumnSchema,
+  platform_links: platformLinksColumnSchema,
   manual_watch_url: httpsUrlSchema.nullable(),
   is_following: z.union([z.literal(0), z.literal(1)]),
   followed_at: z.number().int().nonnegative(),
@@ -115,6 +143,7 @@ export function mapAnimeRow(row: AnimeRow): Anime {
     nextEpisodeNumber: row.next_episode_number,
     nextEpisodeAiringAt: row.next_episode_airing_at,
     streamingEpisodes: row.streaming_episodes,
+    platformLinks: row.platform_links,
     manualWatchUrl: row.manual_watch_url,
     followedAt: row.followed_at,
     followedAtEpisode: row.followed_at_episode,

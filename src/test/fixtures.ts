@@ -35,6 +35,7 @@ export function makeAnimeMetadata(overrides: Partial<AnimeMetadata> = {}): Anime
     nextEpisodeNumber: 1182,
     nextEpisodeAiringAt: 1_900_000_000,
     streamingEpisodes: sampleStreamingEpisodes,
+    platformLinks: [],
     ...overrides,
   };
 }
@@ -72,6 +73,7 @@ export function makeAnimeRow(overrides: Partial<AnimeRowInput> = {}): AnimeRowIn
     next_episode_number: anime.nextEpisodeNumber,
     next_episode_airing_at: anime.nextEpisodeAiringAt,
     streaming_episodes: JSON.stringify(anime.streamingEpisodes),
+    platform_links: JSON.stringify(anime.platformLinks),
     manual_watch_url: anime.manualWatchUrl,
     is_following: 1,
     followed_at: anime.followedAt,
