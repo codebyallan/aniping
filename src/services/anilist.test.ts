@@ -302,6 +302,52 @@ describe("AniList client: retries and rate limits", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sleep).not.toHaveBeenCalled();
   });
+
+  it("aborts while reading a response body after headers arrive", async () => {
+    vi.useFakeTimers();
+    try {
+      let requestSignal: AbortSignal | null = null;
+      let beginReadingBody: () => void = () => {};
+      const bodyReading = new Promise<void>((resolve) => {
+        beginReadingBody = resolve;
+      });
+
+      const fetchMock = vi.fn<typeof fetch>((_url, init) => {
+        requestSignal = init?.signal ?? null;
+        const response = new Response();
+        vi.spyOn(response, "json").mockImplementation(
+          () =>
+            new Promise<unknown>((_resolve, reject) => {
+              beginReadingBody();
+              requestSignal?.addEventListener(
+                "abort",
+                () => {
+                  reject(new DOMException("Aborted", "AbortError"));
+                },
+                { once: true },
+              );
+            }),
+        );
+        return Promise.resolve(response);
+      });
+      const client = createAniListClient({
+        fetchFn: fetchMock,
+        limiter: noopLimiter,
+        timeoutMs: 5,
+        maxAttempts: 1,
+      });
+
+      const request = client.search("one piece");
+      await bodyReading;
+      await vi.advanceTimersByTimeAsync(5);
+
+      expect(requestSignal?.aborted).toBe(true);
+      await expect(request).rejects.toMatchObject({ kind: "timeout" });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("AniList client: batching", () => {

@@ -428,14 +428,18 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
   const maxAttempts = options.maxAttempts ?? MAX_ATTEMPTS;
   const limiter = options.limiter ?? createTokenBucketLimiter({ now, sleep });
 
-  async function fetchWithTimeout(init: RequestInit): Promise<Response> {
+  async function fetchWithTimeout<T>(
+    init: RequestInit,
+    consumeResponse: (response: Response) => Promise<T>,
+  ): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       controller.abort();
     }, timeoutMs);
 
     try {
-      return await fetchFn(ANILIST_ENDPOINT, { ...init, signal: controller.signal });
+      const response = await fetchFn(ANILIST_ENDPOINT, { ...init, signal: controller.signal });
+      return await consumeResponse(response);
     } catch (error) {
       if (controller.signal.aborted) {
         throw new AniListError("timeout", "AniList request timed out", { cause: error });
@@ -463,10 +467,22 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
     for (let attempt = 1; ; attempt += 1) {
       await limiter.take();
 
-      let response: Response;
+      let result: { response: Response; payload?: unknown };
       try {
-        response = await fetchWithTimeout(init);
+        result = await fetchWithTimeout(init, async (response) => {
+          if (!response.ok) {
+            return { response };
+          }
+          try {
+            return { response, payload: await response.json() };
+          } catch (error) {
+            throw new AniListError("invalid-response", "AniList returned invalid JSON", { cause: error });
+          }
+        });
       } catch (error) {
+        if (error instanceof AniListError && error.kind === "invalid-response") {
+          throw error;
+        }
         const timedOut = error instanceof AniListError && error.kind === "timeout";
         if (attempt < maxAttempts) {
           await sleep(backoffMs(attempt));
@@ -478,6 +494,7 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
         throw new AniListError("network", "Network request to AniList failed", { cause: error });
       }
 
+      const { response } = result;
       if (response.status === 429) {
         if (attempt >= maxAttempts) {
           throw new AniListError("rate-limit", "AniList rate limit exceeded");
@@ -499,14 +516,7 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
         throw new AniListError("http", `AniList responded with status ${String(response.status)}`);
       }
 
-      let payload: unknown;
-      try {
-        payload = await response.json();
-      } catch (error) {
-        throw new AniListError("invalid-response", "AniList returned invalid JSON", { cause: error });
-      }
-
-      return parseEnvelopeData(payload, schema);
+      return parseEnvelopeData(result.payload, schema);
     }
   }
 
