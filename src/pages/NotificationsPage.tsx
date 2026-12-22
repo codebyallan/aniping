@@ -1,0 +1,184 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Bell, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { NotificationRow } from "@/components/notifications/NotificationRow";
+import { EmptyState, ErrorState } from "@/components/StateMessage";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/button";
+import { useNow } from "@/hooks/useNow";
+import type { NotificationsController } from "@/hooks/useNotifications";
+import { ui } from "@/i18n";
+import { openExternalUrl } from "@/services/native";
+import type { Anime } from "@/types/domain";
+import type { EpisodeNotification } from "@/services/repositories/notificationRepository";
+
+interface NotificationsPageProps {
+  controller: NotificationsController;
+  preferredPlatforms: readonly string[];
+  onOpenDetails: (anime: Anime) => void;
+}
+
+export function NotificationsPage({
+  controller,
+  preferredPlatforms,
+  onOpenDetails,
+}: NotificationsPageProps) {
+  const nowMilliseconds = useNow();
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+
+  async function openDetails(notification: EpisodeNotification): Promise<void> {
+    onOpenDetails(notification.anime);
+    try {
+      await controller.markRead(notification.animeId, notification.episodeNumber);
+    } catch (cause: unknown) {
+      console.error("Failed to mark episode notification as read", cause);
+      toast.error(ui.notifications.actionError);
+    }
+  }
+
+  async function openWatchLink(notification: EpisodeNotification, url: string): Promise<void> {
+    try {
+      await Promise.all([
+        controller.markRead(notification.animeId, notification.episodeNumber),
+        openExternalUrl(url),
+      ]);
+    } catch (cause: unknown) {
+      console.error("Failed to open episode notification watch link", cause);
+      toast.error(ui.notifications.actionError);
+    }
+  }
+
+  async function restoreNotification(notification: EpisodeNotification): Promise<void> {
+    try {
+      await controller.restore(notification.animeId, notification.episodeNumber);
+    } catch (cause: unknown) {
+      console.error("Failed to undo notification removal", cause);
+      toast.error(ui.notifications.actionError);
+    }
+  }
+
+  async function removeNotification(notification: EpisodeNotification): Promise<void> {
+    try {
+      await controller.hide(notification.animeId, notification.episodeNumber);
+      toast.success(ui.notifications.hiddenToast, {
+        action: {
+          label: ui.common.undo,
+          onClick: () => {
+            void restoreNotification(notification);
+          },
+        },
+      });
+    } catch (cause: unknown) {
+      console.error("Failed to remove episode notification from the list", cause);
+      toast.error(ui.notifications.actionError);
+    }
+  }
+
+  async function clearNotifications(): Promise<void> {
+    try {
+      await controller.clearAll();
+      setConfirmClearAll(false);
+      toast.success(ui.notifications.clearSuccess);
+    } catch (cause: unknown) {
+      console.error("Failed to clear episode notifications", cause);
+      toast.error(ui.notifications.actionError);
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title={ui.pages.notifications.title}
+        subtitle={ui.pages.notifications.subtitle}
+        actions={
+          controller.notifications.length > 0 && !controller.loading && !controller.error ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmClearAll(true)}
+              className="focus-visible:ring-2"
+            >
+              <Trash2 aria-hidden="true" />
+              {ui.notifications.clearAll}
+            </Button>
+          ) : null
+        }
+      />
+
+      {controller.loading ? (
+        <div role="status" aria-label={ui.notifications.loading} className="space-y-3">
+          <div className="h-20 animate-pulse rounded-2xl bg-white/[0.04]" />
+          <div className="h-20 animate-pulse rounded-2xl bg-white/[0.04]" />
+        </div>
+      ) : null}
+
+      {!controller.loading && controller.error ? (
+        <ErrorState
+          title={ui.notifications.loadErrorTitle}
+          description={ui.notifications.loadErrorDescription}
+          onRetry={() => {
+            void controller.retry();
+          }}
+        />
+      ) : null}
+
+      {!controller.loading && !controller.error && controller.notifications.length === 0 ? (
+        <EmptyState
+          icon={Bell}
+          title={ui.notifications.emptyTitle}
+          description={ui.notifications.emptyDescription}
+        />
+      ) : null}
+
+      {!controller.loading && !controller.error && controller.notifications.length > 0 ? (
+        <ul aria-label={ui.notifications.listLabel} className="space-y-2">
+          {controller.notifications.map((notification) => (
+            <NotificationRow
+              key={`${String(notification.animeId)}:${String(notification.episodeNumber)}`}
+              notification={notification}
+              nowMilliseconds={nowMilliseconds}
+              preferredPlatforms={preferredPlatforms}
+              onOpen={(item) => {
+                void openDetails(item);
+              }}
+              onOpenWatchLink={(item, url) => {
+                void openWatchLink(item, url);
+              }}
+              onRemove={(item) => {
+                void removeNotification(item);
+              }}
+            />
+          ))}
+        </ul>
+      ) : null}
+
+      <DialogPrimitive.Root open={confirmClearAll} onOpenChange={setConfirmClearAll}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/70" />
+          <DialogPrimitive.Content className="fixed top-1/2 left-1/2 z-[71] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/10 bg-[#261b30] p-6 shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
+              {ui.notifications.clearAllTitle}
+            </DialogPrimitive.Title>
+            <DialogPrimitive.Description className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {ui.notifications.clearAllDescription}
+            </DialogPrimitive.Description>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmClearAll(false)}
+              >
+                {ui.common.cancel}
+              </Button>
+              <Button type="button" variant="destructive" onClick={() => void clearNotifications()}>
+                {ui.notifications.confirmClearAll}
+              </Button>
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    </div>
+  );
+}

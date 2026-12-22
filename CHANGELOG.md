@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Notifications inbox for delivered episodes, with unread counts, watch links, undoable hiding, and clear-all confirmation.
+- Persistent notification read and hidden state in version 4 backups; older backups remain importable.
+
 ## [0.1.3] - 2026-12-22
 
 ### Added

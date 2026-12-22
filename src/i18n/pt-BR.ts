@@ -7,6 +7,9 @@ export const ptBR = {
     ariaLabel: "Navegação principal",
     home: "Início",
     search: "Buscar",
+    notifications: "Notificações",
+    unreadCount: (count: number) =>
+      count === 1 ? "1 notificação não lida" : `${String(count)} notificações não lidas`,
     settings: "Configurações",
   },
   sidebar: {
@@ -20,6 +23,7 @@ export const ptBR = {
     save: "Salvar",
     remove: "Remover",
     clear: "Limpar",
+    undo: "Desfazer",
     follow: "Acompanhar",
     unfollow: "Deixar de acompanhar",
     following: "Acompanhando",
@@ -41,6 +45,10 @@ export const ptBR = {
     search: {
       title: "Buscar",
       subtitle: "Encontre animes no AniList e acompanhe com um clique.",
+    },
+    notifications: {
+      title: "Notificações",
+      subtitle: "Notificações de episódios que você recebeu.",
     },
     settings: {
       title: "Configurações",
@@ -126,6 +134,24 @@ export const ptBR = {
     newEpisodeBody: (episode: number) => `O episódio ${String(episode)} já está disponível.`,
     testTitle: "AniPing",
     testBody: "As notificações estão funcionando.",
+    emptyTitle: "Nenhuma notificação ainda",
+    emptyDescription: "As notificações de episódios entregues aparecerão aqui.",
+    loading: "Carregando notificações",
+    loadErrorTitle: "Não foi possível carregar as notificações",
+    loadErrorDescription: "Verifique se o banco de dados está disponível e tente novamente.",
+    clearAll: "Limpar todas",
+    listLabel: "Notificações de episódios",
+    clearAllTitle: "Limpar todas as notificações?",
+    clearAllDescription:
+      "Isso oculta as notificações desta lista. O histórico é mantido para evitar avisos duplicados.",
+    confirmClearAll: "Limpar notificações",
+    openDetails: (title: string, episode: number) => `Ver ${title}, episódio ${String(episode)}`,
+    openWatchLink: (title: string) => `Abrir link para assistir ${title}`,
+    remove: (title: string) => `Remover notificação de ${title}`,
+    unread: "Não lida",
+    hiddenToast: "Notificação removida.",
+    clearSuccess: "Notificações limpas.",
+    actionError: "Não foi possível atualizar as notificações. Tente novamente.",
   },
   settings: {
     language: {

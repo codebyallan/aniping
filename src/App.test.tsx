@@ -31,6 +31,21 @@ vi.mock("@/hooks/useEpisodeChecker", () => ({
   useEpisodeChecker: vi.fn(),
 }));
 
+vi.mock("@/hooks/useNotifications", () => ({
+  useNotifications: () => ({
+    notifications: [],
+    unreadCount: 2,
+    loading: false,
+    error: false,
+    refresh: vi.fn().mockResolvedValue(undefined),
+    retry: vi.fn().mockResolvedValue(undefined),
+    markRead: vi.fn().mockResolvedValue(undefined),
+    hide: vi.fn().mockResolvedValue(undefined),
+    restore: vi.fn().mockResolvedValue(undefined),
+    clearAll: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
 vi.mock("@/hooks/useSettings", () => ({
   useSettings: () => ({
     settings: {
@@ -66,6 +81,11 @@ describe("App shell", () => {
 
     await user.click(screen.getByRole("button", { name: ui.nav.settings }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.settings.title })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: ui.pages.notifications.title }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.nav.home }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();

@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { WindowTitleBar } from "@/components/layout/WindowTitleBar";
 import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
 import { useFollowing } from "@/hooks/useFollowing";
+import { useNotifications } from "@/hooks/useNotifications";
 import { useSettings } from "@/hooks/useSettings";
 import { useWindowControls } from "@/hooks/useWindowControls";
 import { ui } from "@/i18n";
@@ -27,16 +28,21 @@ const SettingsPage = lazy(async () => {
   const module = await import("@/pages/SettingsPage");
   return { default: module.SettingsPage };
 });
+const NotificationsPage = lazy(async () => {
+  const module = await import("@/pages/NotificationsPage");
+  return { default: module.NotificationsPage };
+});
 
 function App() {
   const [page, setPage] = useState<PageId>("home");
   const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
   const windowControls = useWindowControls();
   const followingController = useFollowing();
+  const notificationsController = useNotifications();
   const settingsController = useSettings();
   useEpisodeChecker({
     onChecked: () => {
-      void followingController.refresh();
+      void Promise.all([followingController.refresh(), notificationsController.refresh()]);
     },
   });
   const followedIds = useMemo(
@@ -61,7 +67,11 @@ function App() {
         onStartDragging={windowControls.startDragging}
       />
       <div className="flex min-h-0 flex-1">
-        <Sidebar currentPage={page} onNavigate={setPage} />
+        <Sidebar
+          currentPage={page}
+          onNavigate={setPage}
+          unreadCount={notificationsController.unreadCount}
+        />
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
             <Suspense fallback={<div role="status">{ui.common.loading}</div>}>
@@ -86,11 +96,22 @@ function App() {
                   onUnfollow={followingController.unfollow}
                 />
               ) : null}
+              {page === "notifications" ? (
+                <NotificationsPage
+                  controller={notificationsController}
+                  preferredPlatforms={settingsController.settings.preferredPlatforms}
+                  onOpenDetails={setSelectedAnime}
+                />
+              ) : null}
               {page === "settings" ? (
                 <SettingsPage
                   controller={settingsController}
                   onImported={async () => {
-                    await Promise.all([settingsController.refresh(), followingController.refresh()]);
+                    await Promise.all([
+                      settingsController.refresh(),
+                      followingController.refresh(),
+                      notificationsController.refresh(),
+                    ]);
                   }}
                 />
               ) : null}

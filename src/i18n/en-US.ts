@@ -10,6 +10,8 @@ export const enUS = {
     ariaLabel: "Main navigation",
     home: "Home",
     search: "Search",
+    notifications: "Notifications",
+    unreadCount: (count: number) => (count === 1 ? "1 unread notification" : `${String(count)} unread notifications`),
     settings: "Settings",
   },
   sidebar: {
@@ -23,6 +25,7 @@ export const enUS = {
     save: "Save",
     remove: "Remove",
     clear: "Clear",
+    undo: "Undo",
     follow: "Follow",
     unfollow: "Unfollow",
     following: "Following",
@@ -44,6 +47,10 @@ export const enUS = {
     search: {
       title: "Search",
       subtitle: "Find anime on AniList and follow them with one click.",
+    },
+    notifications: {
+      title: "Notifications",
+      subtitle: "Episode notifications you have received.",
     },
     settings: {
       title: "Settings",
@@ -129,6 +136,23 @@ export const enUS = {
     newEpisodeBody: (episode: number) => `Episode ${String(episode)} is now available.`,
     testTitle: "AniPing",
     testBody: "Notifications are working.",
+    emptyTitle: "No notifications yet",
+    emptyDescription: "Delivered episode notifications will appear here.",
+    loading: "Loading notifications",
+    loadErrorTitle: "Could not load notifications",
+    loadErrorDescription: "Check that the database is available and try again.",
+    clearAll: "Clear all",
+    listLabel: "Episode notifications",
+    clearAllTitle: "Clear all notifications?",
+    clearAllDescription: "This hides all notifications from this list. Episode history is kept to prevent duplicate alerts.",
+    confirmClearAll: "Clear notifications",
+    openDetails: (title: string, episode: number) => `View ${title}, episode ${String(episode)}`,
+    openWatchLink: (title: string) => `Open watch link for ${title}`,
+    remove: (title: string) => `Remove notification for ${title}`,
+    unread: "Unread",
+    hiddenToast: "Notification removed.",
+    clearSuccess: "Notifications cleared.",
+    actionError: "Could not update notifications. Please try again.",
   },
   settings: {
     language: {

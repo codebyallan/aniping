@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { House, Search, Settings, Tv2, type LucideIcon } from "lucide-react";
+import { Bell, House, Search, Settings, Tv2, type LucideIcon } from "lucide-react";
 
 import { getLanguage, subscribeToLanguage, ui } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -14,13 +14,15 @@ interface NavItem {
 interface SidebarProps {
   currentPage: PageId;
   onNavigate: (page: PageId) => void;
+  unreadCount: number;
 }
 
-export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
+export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) {
   useSyncExternalStore(subscribeToLanguage, getLanguage, getLanguage);
   const navItems: readonly NavItem[] = [
     { id: "home", label: ui.nav.home, icon: House },
     { id: "search", label: ui.nav.search, icon: Search },
+    { id: "notifications", label: ui.nav.notifications, icon: Bell },
     { id: "settings", label: ui.nav.settings, icon: Settings },
   ];
 
@@ -67,6 +69,15 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
                 aria-hidden="true"
               />
               <span>{item.label}</span>
+              {item.id === "notifications" && unreadCount > 0 ? (
+                <span
+                  role="status"
+                  aria-label={ui.nav.unreadCount(unreadCount)}
+                  className="ml-auto min-w-5 rounded-full bg-primary/20 px-1.5 py-0.5 text-center text-[11px] leading-none text-primary"
+                >
+                  {unreadCount}
+                </span>
+              ) : null}
               {active ? (
                 <span aria-hidden="true" className="absolute right-3 size-1.5 rounded-full bg-primary" />
               ) : null}
