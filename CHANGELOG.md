@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.7] - 2026-12-22
+
+### Added
+
+- Make the sidebar collapsible to an icon-only rail with a header toggle button, `Ctrl+B` shortcut, tooltips, persisted state, and visible unread badge.
+- Add subtle reduced-motion-aware CSS animations to empty state icons on Home, Search, and Notifications.
+
+### Changed
+
+- Refine Home anime row navigation with grab/grabbing drag cursors, arrow hover motion, and native vertical scrolling.
+- Update the sidebar footer version label in `en-US` and `pt-BR`.
+
+### Fixed
+
+- Skip invalid AniList items instead of failing the whole batch response.
+
 ## [0.1.6] - 2026-12-22
 
 ### Added
