@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.1.9] - 2026-12-22
 
 ### Added
 
@@ -18,6 +18,7 @@ All notable changes to this project are documented in this file.
 - Enforce `create_new` semantics when writing backup temp files on non-Unix platforms to match Unix behavior.
 - Replace Linux-only sidebar footer and System settings text with cross-platform labels in `en-US` and `pt-BR`.
 - Update README, package descriptions, and architecture documentation to cover both Linux and experimental Windows support.
+- Update the sidebar footer version label to `v0.1.9` in `en-US` and `pt-BR`.
 
 ## [0.1.8] - 2026-12-22
 
