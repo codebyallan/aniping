@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.2] - 2026-12-21
+
+### Added
+
+- Theme-matched custom window title bar with translated controls.
+
+### Fixed
+
+- Linux/Wayland taskbar icon matching now uses the runtime application ID.
+
 ## [0.1.1] - 2026-12-21
 
 ### Fixed
