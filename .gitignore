@@ -9,3 +9,4 @@ src-tauri/gen/
 /docs/*
 !/docs/architecture.md
 !/docs/data-model.md
+!/docs/images/

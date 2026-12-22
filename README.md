@@ -3,6 +3,17 @@
 AniPing is a Linux desktop anime tracker. Follow shows from AniList, get notified when new
 episodes air, and open available streaming links.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/aniping-home.png" alt="AniPing home page showing upcoming episodes and followed anime" width="900">
+</p>
+
+<p align="center">
+  <img src="docs/images/aniping-search.png" alt="AniPing search page with AniList results" width="49%">
+  <img src="docs/images/aniping-settings.png" alt="AniPing settings page" width="49%">
+</p>
+
 ## Features
 
 - Search AniList and follow anime locally.
