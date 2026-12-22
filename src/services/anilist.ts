@@ -212,13 +212,13 @@ export type RawMedia = z.infer<typeof rawMediaSchema>;
 const searchResponseSchema = z.object({
   Page: z.object({
     pageInfo: z.object({ hasNextPage: z.boolean() }),
-    media: z.array(rawMediaSchema).max(SEARCH_PER_PAGE),
+    media: z.array(z.unknown()).max(SEARCH_PER_PAGE),
   }),
 });
 
 const batchResponseSchema = z.object({
   Page: z.object({
-    media: z.array(rawMediaSchema).max(BATCH_SIZE),
+    media: z.array(z.unknown()).max(BATCH_SIZE),
   }),
 });
 
@@ -308,6 +308,24 @@ function sanitizeColor(value: string | null | undefined): string | null {
 function pickNonEmpty(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? "";
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function parseMediaItems(items: unknown[]): AnimeMetadata[] {
+  return items.flatMap((item, index) => {
+    const parsed = rawMediaSchema.safeParse(item);
+    if (!parsed.success) {
+      console.warn("Skipping invalid AniList media item", { index, issues: parsed.error.issues });
+      return [];
+    }
+
+    const { romaji, english, native } = parsed.data.title;
+    if (pickNonEmpty(romaji) === null && pickNonEmpty(english) === null && pickNonEmpty(native) === null) {
+      console.warn("Skipping AniList media item without a title", { id: parsed.data.id });
+      return [];
+    }
+
+    return [toAnimeMetadata(parsed.data)];
+  });
 }
 
 /**
@@ -559,7 +577,7 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
 
       const data = await request(SEARCH_QUERY, { search: term, page, perPage: SEARCH_PER_PAGE }, searchResponseSchema);
       return {
-        results: data.Page.media.map(toAnimeMetadata),
+        results: parseMediaItems(data.Page.media),
         hasNextPage: data.Page.pageInfo.hasNextPage,
       };
     },
@@ -571,7 +589,7 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
       for (let offset = 0; offset < uniqueIds.length; offset += BATCH_SIZE) {
         const chunk = uniqueIds.slice(offset, offset + BATCH_SIZE);
         const data = await request(BATCH_QUERY, { ids: chunk }, batchResponseSchema);
-        collected.push(...data.Page.media.map(toAnimeMetadata));
+        collected.push(...parseMediaItems(data.Page.media));
       }
 
       return collected;

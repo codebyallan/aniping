@@ -215,13 +215,34 @@ describe("AniList client: search", () => {
     expect(result.results[0]?.streamingEpisodes).toEqual([]);
   });
 
+  it("skips and logs invalid media while preserving valid search results", async () => {
+    const fetchMock = makeFetch();
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        searchPayload([
+          rawMedia({ id: 21 }),
+          rawMedia({ id: 22, status: "UNKNOWN" }),
+          rawMedia({ id: 23 }),
+        ], true),
+      ),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { client } = makeClient(fetchMock);
+
+    const result = await client.search("one piece");
+
+    expect(result.results.map((anime) => anime.id)).toEqual([21, 23]);
+    expect(result.hasNextPage).toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      "Skipping invalid AniList media item",
+      expect.objectContaining({ index: 1 }),
+    );
+    warn.mockRestore();
+  });
+
   it.each([
     ["empty object", {}],
     ["null data", { data: null }],
-    ["non-numeric media id", searchPayload([rawMedia({ id: "21" })])],
-    ["media not an object", searchPayload(["not-an-object"])],
-    ["unknown status", searchPayload([rawMedia({ status: "SOMETHING_NEW" })])],
-    ["series URL outside anilist.co", searchPayload([rawMedia({ siteUrl: "https://evil.example/anime/21" })])],
     ["missing page info", { data: { Page: { media: [] } } }],
     ["oversized page", searchPayload(Array.from({ length: 21 }, (_value, index) => rawMedia({ id: index + 1 })))],
   ])("fails safely on invalid response: %s", async (_label, payload) => {
@@ -444,12 +465,53 @@ describe("AniList client: batching", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("rejects the batch when the response is invalid", async () => {
+  it("skips and logs media without a title while preserving other results", async () => {
     const fetchMock = makeFetch();
-    fetchMock.mockResolvedValueOnce(jsonResponse({ data: { Page: { media: [rawMedia({ status: "BOGUS" })] } } }));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        data: {
+          Page: {
+            media: [
+              rawMedia({ id: 21 }),
+              rawMedia({ id: 22, title: { romaji: "  ", english: null, native: null } }),
+              rawMedia({ id: 23 }),
+            ],
+          },
+        },
+      }),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { client } = makeClient(fetchMock);
 
-    await expect(client.fetchByIds([21])).rejects.toMatchObject({ kind: "invalid-response" });
+    const result = await client.fetchByIds([21, 22, 23]);
+
+    expect(result.map((anime) => anime.id)).toEqual([21, 23]);
+    expect(warn).toHaveBeenCalledWith("Skipping AniList media item without a title", { id: 22 });
+    warn.mockRestore();
+  });
+
+  it("skips and logs schema-invalid media while preserving other batch results", async () => {
+    const fetchMock = makeFetch();
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        data: {
+          Page: {
+            media: [rawMedia({ id: 21 }), rawMedia({ id: 22, status: "BOGUS" }), rawMedia({ id: 23 })],
+          },
+        },
+      }),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { client } = makeClient(fetchMock);
+
+    const result = await client.fetchByIds([21, 22, 23]);
+
+    expect(result.map((anime) => anime.id)).toEqual([21, 23]);
+    expect(warn).toHaveBeenCalledWith(
+      "Skipping invalid AniList media item",
+      expect.objectContaining({ index: 1 }),
+    );
+    warn.mockRestore();
   });
 });
 
