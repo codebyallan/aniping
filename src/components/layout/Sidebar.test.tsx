@@ -52,14 +52,25 @@ describe("Sidebar", () => {
 
     const aside = screen.getByRole("complementary");
     expect(aside).toHaveAttribute("data-state", "expanded");
-    expect(screen.getByText(ui.app.tagline)).toBeInTheDocument();
-    expect(screen.getByText(ui.sidebar.footer)).toBeInTheDocument();
+    const tagline = screen.getByText(ui.app.tagline);
+    const brandTextBlock = tagline.parentElement;
+    const footerText = screen.getByText(ui.sidebar.footer);
+    const footerWrapper = footerText.parentElement;
+    expect(brandTextBlock).not.toBeNull();
+    expect(brandTextBlock).not.toHaveAttribute("aria-hidden", "true");
+    expect(brandTextBlock).toHaveClass("w-[155px]", "shrink-0", "opacity-100", "motion-reduce:transition-none");
+    expect(footerWrapper).not.toBeNull();
+    expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
+    expect(footerWrapper).toHaveClass("shrink-0", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
+    expect(footerText).toHaveClass("w-[199px]", "whitespace-nowrap");
     expect(screen.getAllByRole("button")).toHaveLength(5);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
     expect(collapseButton).toHaveAttribute("aria-controls", screen.getByRole("navigation").id);
-    const expandedHeaderClass = collapseButton.parentElement?.className;
+    const expandedHeader = collapseButton.parentElement;
+    const expandedHeaderClass = expandedHeader?.className;
+    expect(expandedHeader).toHaveClass("h-24", "shrink-0", "overflow-hidden");
     expect(collapseButton.querySelectorAll("svg")).toHaveLength(2);
     expect(collapseButton.querySelector("svg.lucide-tv-minimal, svg.lucide-tv2, svg.lucide-tv-2")).not.toBeNull();
     expect(collapseButton.querySelector("svg.lucide-panel-left-close")).not.toBeNull();
@@ -77,8 +88,12 @@ describe("Sidebar", () => {
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
     expect(screen.getAllByRole("button")).toHaveLength(5);
-    expect(screen.queryByText(ui.app.tagline)).not.toBeInTheDocument();
-    expect(screen.queryByText(ui.sidebar.footer)).not.toBeInTheDocument();
+    expect(screen.getByText(ui.app.tagline)).toBe(tagline);
+    expect(brandTextBlock).toHaveAttribute("aria-hidden", "true");
+    expect(brandTextBlock).toHaveClass("opacity-0", "pointer-events-none");
+    expect(screen.getByText(ui.sidebar.footer)).toBe(footerText);
+    expect(footerWrapper).toHaveAttribute("aria-hidden", "true");
+    expect(footerWrapper).toHaveClass("opacity-0", "pointer-events-none");
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(3) })).toBeVisible();
     expect(screen.getByRole("button", { name: ui.nav.home })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.search })).toBeInTheDocument();
@@ -95,8 +110,12 @@ describe("Sidebar", () => {
 
     expect(aside).toHaveAttribute("data-state", "expanded");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("false");
-    expect(screen.getByText(ui.app.tagline)).toBeInTheDocument();
-    expect(screen.getByText(ui.sidebar.footer)).toBeInTheDocument();
+    expect(screen.getByText(ui.app.tagline)).toBe(tagline);
+    expect(brandTextBlock).not.toHaveAttribute("aria-hidden", "true");
+    expect(brandTextBlock).toHaveClass("opacity-100");
+    expect(screen.getByText(ui.sidebar.footer)).toBe(footerText);
+    expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
+    expect(footerWrapper).toHaveClass("opacity-100");
   });
 
   it("shows crossfade and reduced-motion classes and supports focus tooltip on the logo button", () => {
@@ -165,8 +184,8 @@ describe("Sidebar", () => {
     expect(aside).toHaveAttribute("data-state", "collapsed");
     const expandButton = screen.getByRole("button", { name: ui.sidebar.expand });
     expect(expandButton).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText(ui.app.tagline)).not.toBeInTheDocument();
-    expect(screen.queryByText(ui.sidebar.footer)).not.toBeInTheDocument();
+    expect(screen.getByText(ui.app.tagline).parentElement).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText(ui.sidebar.footer).parentElement).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(2) })).toBeVisible();
 
     await user.hover(expandButton);

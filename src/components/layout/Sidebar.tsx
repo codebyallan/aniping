@@ -101,7 +101,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
           collapsed ? "w-[72px]" : "w-60",
         )}
       >
-        <div className="flex items-start gap-3 px-4 pt-6 pb-8">
+        <div className="flex h-24 shrink-0 items-start gap-3 overflow-hidden px-4 pt-6">
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -126,16 +126,20 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
             </TooltipTrigger>
             <TooltipContent side={collapsed ? "right" : "bottom"}>{toggleLabel}</TooltipContent>
           </Tooltip>
-          {!collapsed ? (
-            <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center">
-              <p className="truncate text-[15px] leading-tight font-bold tracking-tight text-foreground">
-                {ui.app.name}
-              </p>
-              <p className="mt-0.5 whitespace-normal text-[11px] leading-tight text-muted-foreground">
-                {ui.app.tagline}
-              </p>
-            </div>
-          ) : null}
+          <div
+            aria-hidden={collapsed || undefined}
+            className={cn(
+              "flex min-h-10 w-[155px] shrink-0 flex-col justify-center transition-opacity duration-150 ease-out motion-reduce:transition-none",
+              collapsed ? "pointer-events-none opacity-0" : "opacity-100",
+            )}
+          >
+            <p className="truncate text-[15px] leading-tight font-bold tracking-tight text-foreground">
+              {ui.app.name}
+            </p>
+            <p className="mt-0.5 whitespace-normal text-[11px] leading-tight text-muted-foreground">
+              {ui.app.tagline}
+            </p>
+          </div>
         </div>
 
         <nav id={navId} aria-label={ui.nav.ariaLabel} className="flex flex-col gap-1.5 px-3">
@@ -192,13 +196,17 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
           })}
         </nav>
 
-        {!collapsed ? (
-          <div className="mt-auto px-5 pb-5">
-            <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-[11px] text-muted-foreground">
-              {ui.sidebar.footer}
-            </div>
+        <div
+          aria-hidden={collapsed || undefined}
+          className={cn(
+            "mt-auto shrink-0 overflow-hidden px-5 pb-5 transition-opacity duration-150 ease-out motion-reduce:transition-none",
+            collapsed ? "pointer-events-none opacity-0" : "opacity-100",
+          )}
+        >
+          <div className="w-[199px] truncate whitespace-nowrap rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-[11px] text-muted-foreground">
+            {ui.sidebar.footer}
           </div>
-        ) : null}
+        </div>
       </aside>
     </TooltipProvider>
   );
