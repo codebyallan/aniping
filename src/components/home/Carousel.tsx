@@ -1,5 +1,14 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,6 +26,14 @@ interface CarouselProps {
   /** Slide items, normally `<li>` elements with a `snap-start` class. */
   children: ReactNode;
 }
+
+interface DragState {
+  startX: number;
+  startScrollLeft: number;
+  dragged: boolean;
+}
+
+const DRAG_THRESHOLD = 6;
 
 /**
  * Horizontally scrolling carousel with native scroll-snap, arrow buttons and
@@ -36,8 +53,12 @@ export function Carousel({
   const headingId = useId();
   const trackId = useId();
   const trackRef = useRef<HTMLUListElement>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  const suppressClickRef = useRef(false);
+  const suppressClickTimerRef = useRef<number | null>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const isEmpty = itemCount === 0;
 
   const updateArrows = useCallback(() => {
@@ -85,6 +106,113 @@ export function Carousel({
     track.scrollBy({ left: direction * amount, behavior: reducedMotion ? "auto" : "smooth" });
   }, []);
 
+  const handleWheel = useCallback(
+    (event: WheelEvent) => {
+      const track = trackRef.current;
+      if (!track || event.ctrlKey || event.shiftKey || event.deltaX !== 0 || event.deltaY === 0) {
+        return;
+      }
+
+      const maxScrollLeft = track.scrollWidth - track.clientWidth;
+      if (
+        maxScrollLeft <= 0 ||
+        (event.deltaY < 0 && track.scrollLeft <= 0) ||
+        (event.deltaY > 0 && track.scrollLeft >= maxScrollLeft)
+      ) {
+        return;
+      }
+
+      const delta =
+        event.deltaMode === 1
+          ? event.deltaY * 16
+          : event.deltaMode === 2
+            ? event.deltaY * track.clientWidth
+            : event.deltaY;
+      event.preventDefault();
+      track.scrollLeft = Math.max(0, Math.min(maxScrollLeft, track.scrollLeft + delta));
+      updateArrows();
+    },
+    [updateArrows],
+  );
+
+  const handleMouseDown = useCallback(
+    (event: ReactMouseEvent<HTMLUListElement>) => {
+      if (event.button !== 0) {
+        return;
+      }
+
+      const track = trackRef.current;
+      if (!track || track.scrollWidth <= track.clientWidth) {
+        return;
+      }
+
+      dragCleanupRef.current?.();
+      if (suppressClickTimerRef.current !== null) {
+        window.clearTimeout(suppressClickTimerRef.current);
+        suppressClickTimerRef.current = null;
+      }
+      suppressClickRef.current = false;
+
+      const dragState: DragState = {
+        startX: event.clientX,
+        startScrollLeft: track.scrollLeft,
+        dragged: false,
+      };
+
+      const handleMove = (moveEvent: MouseEvent) => {
+        const deltaX = moveEvent.clientX - dragState.startX;
+        if (!dragState.dragged && Math.abs(deltaX) < DRAG_THRESHOLD) {
+          return;
+        }
+
+        if (!dragState.dragged) {
+          dragState.dragged = true;
+          suppressClickRef.current = true;
+          setIsDragging(true);
+        }
+        moveEvent.preventDefault();
+        track.scrollLeft = Math.max(0, dragState.startScrollLeft - deltaX);
+        updateArrows();
+      };
+
+      const cleanup = () => {
+        window.removeEventListener("mousemove", handleMove);
+        window.removeEventListener("mouseup", handleUp);
+        dragCleanupRef.current = null;
+      };
+
+      const handleUp = () => {
+        cleanup();
+        setIsDragging(false);
+        if (dragState.dragged) {
+          suppressClickTimerRef.current = window.setTimeout(() => {
+            suppressClickRef.current = false;
+            suppressClickTimerRef.current = null;
+          }, 0);
+        }
+      };
+
+      dragCleanupRef.current = cleanup;
+      window.addEventListener("mousemove", handleMove);
+      window.addEventListener("mouseup", handleUp);
+    },
+    [updateArrows],
+  );
+
+  const handleClickCapture = useCallback((event: ReactMouseEvent<HTMLUListElement>) => {
+    if (!suppressClickRef.current) {
+      return;
+    }
+
+    suppressClickRef.current = false;
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }, []);
+
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLUListElement>) => {
       if (event.key === "ArrowRight") {
@@ -96,6 +224,27 @@ export function Carousel({
       }
     },
     [scrollByPage],
+  );
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || isEmpty) {
+      return;
+    }
+    track.addEventListener("wheel", handleWheel, { passive: false });
+    return () => {
+      track.removeEventListener("wheel", handleWheel);
+    };
+  }, [handleWheel, isEmpty]);
+
+  useEffect(
+    () => () => {
+      dragCleanupRef.current?.();
+      if (suppressClickTimerRef.current !== null) {
+        window.clearTimeout(suppressClickTimerRef.current);
+      }
+    },
+    [],
   );
 
   return (
@@ -149,8 +298,14 @@ export function Carousel({
           tabIndex={0}
           onScroll={updateArrows}
           onKeyDown={handleKeyDown}
+          onMouseDown={handleMouseDown}
+          onClickCapture={handleClickCapture}
+          onDragStart={(event) => {
+            event.preventDefault();
+          }}
           className={cn(
             "no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto rounded-2xl p-1 pb-2 outline-none",
+            isDragging && "select-none",
             "focus-visible:ring-2 focus-visible:ring-ring/70",
           )}
         >

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Carousel } from "@/components/home/Carousel";
 
-function renderCarousel(itemCount = 3) {
+function renderCarousel(itemCount = 3, onCardClick = vi.fn()) {
   return render(
     <Carousel
       title="Próximos episódios"
@@ -17,16 +17,18 @@ function renderCarousel(itemCount = 3) {
     >
       {Array.from({ length: itemCount }, (_value, index) => (
         <li key={index} className="snap-start">
-          Cartão {index + 1}
+          <button type="button" onClick={onCardClick}>
+            Cartão {index + 1}
+          </button>
         </li>
       ))}
     </Carousel>
   );
 }
 
-function setOverflow(track: HTMLElement, scrollLeft = 0) {
-  Object.defineProperty(track, "scrollWidth", { value: 1000, configurable: true });
-  Object.defineProperty(track, "clientWidth", { value: 400, configurable: true });
+function setOverflow(track: HTMLElement, scrollLeft = 0, scrollWidth = 1000, clientWidth = 400) {
+  Object.defineProperty(track, "scrollWidth", { value: scrollWidth, configurable: true });
+  Object.defineProperty(track, "clientWidth", { value: clientWidth, configurable: true });
   Object.defineProperty(track, "scrollLeft", { value: scrollLeft, writable: true, configurable: true });
   fireEvent.scroll(track);
 }
@@ -145,5 +147,94 @@ describe("Carousel", () => {
     setOverflow(list, 0);
     fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
     expect(scrollBySpy).toHaveBeenLastCalledWith({ left: 340, behavior: "auto" });
+  });
+
+  it("uses vertical wheel movement only while the row can scroll", () => {
+    renderCarousel();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    const list = screen.getByRole("list", { name: "Lista de episódios" });
+    setOverflow(list, 0);
+
+    const scrollRight = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 });
+    act(() => {
+      list.dispatchEvent(scrollRight);
+    });
+    expect(list.scrollLeft).toBe(120);
+    expect(scrollRight.defaultPrevented).toBe(true);
+
+    setOverflow(list, 600);
+    const beyondRightEdge = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 });
+    act(() => {
+      list.dispatchEvent(beyondRightEdge);
+    });
+    expect(list.scrollLeft).toBe(600);
+    expect(beyondRightEdge.defaultPrevented).toBe(false);
+
+    setOverflow(list, 0);
+    const beyondLeftEdge = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -120 });
+    act(() => {
+      list.dispatchEvent(beyondLeftEdge);
+    });
+    expect(list.scrollLeft).toBe(0);
+    expect(beyondLeftEdge.defaultPrevented).toBe(false);
+
+    setOverflow(list, 0, 400, 400);
+    const noOverflow = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 });
+    act(() => {
+      list.dispatchEvent(noOverflow);
+    });
+    expect(list.scrollLeft).toBe(0);
+    expect(noOverflow.defaultPrevented).toBe(false);
+  });
+
+  it("does not intercept horizontal, modified, or trackpad gestures", () => {
+    renderCarousel();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    const list = screen.getByRole("list", { name: "Lista de episódios" });
+    setOverflow(list, 0);
+    const gestures = [
+      new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 20, deltaY: 100 }),
+      new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true, deltaY: 100 }),
+      new WheelEvent("wheel", { bubbles: true, cancelable: true, shiftKey: true, deltaY: 100 }),
+    ];
+
+    for (const gesture of gestures) {
+      act(() => {
+        list.dispatchEvent(gesture);
+      });
+      expect(gesture.defaultPrevented).toBe(false);
+    }
+    expect(list.scrollLeft).toBe(0);
+  });
+
+  it("suppresses card activation after a drag but preserves clicks below the threshold", () => {
+    const onCardClick = vi.fn();
+    renderCarousel(3, onCardClick);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    const list = screen.getByRole("list", { name: "Lista de episódios" });
+    const card = within(list).getByRole("button", { name: "Cartão 1" });
+    setOverflow(list, 0);
+
+    fireEvent.mouseDown(card, { button: 0, clientX: 100 });
+    fireEvent.mouseMove(window, { clientX: 90 });
+    fireEvent.mouseUp(window);
+    fireEvent.click(card);
+    expect(list.scrollLeft).toBe(10);
+    expect(onCardClick).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(card, { button: 0, clientX: 100 });
+    fireEvent.mouseMove(window, { clientX: 98 });
+    fireEvent.mouseUp(window);
+    fireEvent.click(card);
+    expect(onCardClick).toHaveBeenCalledOnce();
   });
 });
