@@ -149,48 +149,7 @@ describe("Carousel", () => {
     expect(scrollBySpy).toHaveBeenLastCalledWith({ left: 340, behavior: "auto" });
   });
 
-  it("uses vertical wheel movement only while the row can scroll", () => {
-    renderCarousel();
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-
-    const list = screen.getByRole("list", { name: "Lista de episódios" });
-    setOverflow(list, 0);
-
-    const scrollRight = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 });
-    act(() => {
-      list.dispatchEvent(scrollRight);
-    });
-    expect(list.scrollLeft).toBe(120);
-    expect(scrollRight.defaultPrevented).toBe(true);
-
-    setOverflow(list, 600);
-    const beyondRightEdge = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 });
-    act(() => {
-      list.dispatchEvent(beyondRightEdge);
-    });
-    expect(list.scrollLeft).toBe(600);
-    expect(beyondRightEdge.defaultPrevented).toBe(false);
-
-    setOverflow(list, 0);
-    const beyondLeftEdge = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -120 });
-    act(() => {
-      list.dispatchEvent(beyondLeftEdge);
-    });
-    expect(list.scrollLeft).toBe(0);
-    expect(beyondLeftEdge.defaultPrevented).toBe(false);
-
-    setOverflow(list, 0, 400, 400);
-    const noOverflow = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 });
-    act(() => {
-      list.dispatchEvent(noOverflow);
-    });
-    expect(list.scrollLeft).toBe(0);
-    expect(noOverflow.defaultPrevented).toBe(false);
-  });
-
-  it("does not intercept horizontal, modified, or trackpad gestures", () => {
+  it("leaves vertical wheel and native horizontal gestures to the browser", () => {
     renderCarousel();
     act(() => {
       vi.advanceTimersByTime(1);
@@ -199,7 +158,8 @@ describe("Carousel", () => {
     const list = screen.getByRole("list", { name: "Lista de episódios" });
     setOverflow(list, 0);
     const gestures = [
-      new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 20, deltaY: 100 }),
+      new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 100 }),
+      new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 100, deltaY: 20 }),
       new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true, deltaY: 100 }),
       new WheelEvent("wheel", { bubbles: true, cancelable: true, shiftKey: true, deltaY: 100 }),
     ];

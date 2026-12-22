@@ -106,35 +106,6 @@ export function Carousel({
     track.scrollBy({ left: direction * amount, behavior: reducedMotion ? "auto" : "smooth" });
   }, []);
 
-  const handleWheel = useCallback(
-    (event: WheelEvent) => {
-      const track = trackRef.current;
-      if (!track || event.ctrlKey || event.shiftKey || event.deltaX !== 0 || event.deltaY === 0) {
-        return;
-      }
-
-      const maxScrollLeft = track.scrollWidth - track.clientWidth;
-      if (
-        maxScrollLeft <= 0 ||
-        (event.deltaY < 0 && track.scrollLeft <= 0) ||
-        (event.deltaY > 0 && track.scrollLeft >= maxScrollLeft)
-      ) {
-        return;
-      }
-
-      const delta =
-        event.deltaMode === 1
-          ? event.deltaY * 16
-          : event.deltaMode === 2
-            ? event.deltaY * track.clientWidth
-            : event.deltaY;
-      event.preventDefault();
-      track.scrollLeft = Math.max(0, Math.min(maxScrollLeft, track.scrollLeft + delta));
-      updateArrows();
-    },
-    [updateArrows],
-  );
-
   const handleMouseDown = useCallback(
     (event: ReactMouseEvent<HTMLUListElement>) => {
       if (event.button !== 0) {
@@ -226,17 +197,6 @@ export function Carousel({
     [scrollByPage],
   );
 
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track || isEmpty) {
-      return;
-    }
-    track.addEventListener("wheel", handleWheel, { passive: false });
-    return () => {
-      track.removeEventListener("wheel", handleWheel);
-    };
-  }, [handleWheel, isEmpty]);
-
   useEffect(
     () => () => {
       dragCleanupRef.current?.();
@@ -264,12 +224,16 @@ export function Carousel({
             size="icon-sm"
             aria-label={prevLabel}
             aria-controls={isEmpty ? undefined : trackId}
+            className="group"
             disabled={isEmpty || !canScrollPrev}
             onClick={() => {
               scrollByPage(-1);
             }}
           >
-            <ChevronLeft aria-hidden="true" />
+            <ChevronLeft
+              aria-hidden="true"
+              className="transition-transform duration-200 group-hover:-translate-x-0.5"
+            />
           </Button>
           <Button
             type="button"
@@ -277,12 +241,16 @@ export function Carousel({
             size="icon-sm"
             aria-label={nextLabel}
             aria-controls={isEmpty ? undefined : trackId}
+            className="group"
             disabled={isEmpty || !canScrollNext}
             onClick={() => {
               scrollByPage(1);
             }}
           >
-            <ChevronRight aria-hidden="true" />
+            <ChevronRight
+              aria-hidden="true"
+              className="transition-transform duration-200 group-hover:translate-x-0.5"
+            />
           </Button>
         </div>
       </header>
@@ -304,8 +272,8 @@ export function Carousel({
             event.preventDefault();
           }}
           className={cn(
-            "no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto rounded-2xl p-1 pb-2 outline-none",
-            isDragging && "select-none",
+            "no-scrollbar flex snap-x snap-mandatory cursor-grab gap-4 overflow-x-auto rounded-2xl p-1 pb-2 outline-none",
+            isDragging && "cursor-grabbing select-none snap-none",
             "focus-visible:ring-2 focus-visible:ring-ring/70",
           )}
         >
