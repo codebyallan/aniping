@@ -30,11 +30,13 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#f78bbb] to-[#d94a8c] text-primary-foreground shadow-[0_10px_28px_-10px_rgba(240,108,168,0.9)]">
           <Tv2 className="size-5" aria-hidden="true" />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] leading-tight font-bold tracking-tight text-foreground">
             {ui.app.name}
           </p>
-          <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">{ui.app.tagline}</p>
+          <p className="mt-0.5 whitespace-normal text-[11px] leading-tight text-muted-foreground">
+            {ui.app.tagline}
+          </p>
         </div>
       </div>
 
