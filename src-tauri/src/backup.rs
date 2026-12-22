@@ -274,9 +274,7 @@ impl BackupNotification {
             return Err("Notification delivered flag is invalid".to_owned());
         }
         let delivery_status = self.delivery_status();
-        if !["pending", "delivered", "failed", "skipped", "unknown"]
-            .contains(&delivery_status)
-        {
+        if !["pending", "delivered", "failed", "skipped", "unknown"].contains(&delivery_status) {
             return Err("Notification delivery status is invalid".to_owned());
         }
         if self.delivery_status.is_some()
@@ -801,8 +799,9 @@ fn restrict_directory_permissions(_path: &std::path::Path) {}
 #[cfg(test)]
 mod tests {
     use super::{
-        BackupAnime, BackupFile, BackupNotification, BackupSettings, BackupStreamingEpisode,
-        MAX_BACKUP_BYTES, export_from_pool, import_into_pool, parse_backup_json,
+        BACKUP_APP, BACKUP_VERSION, BackupAnime, BackupFile, BackupNotification, BackupSettings,
+        BackupStreamingEpisode, LEGACY_BACKUP_APP, MAX_BACKUP_BYTES, export_from_pool,
+        import_into_pool, parse_backup_json,
     };
     use sqlx::SqlitePool;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -1015,7 +1014,9 @@ mod tests {
             notification.delivery_status = None;
         }
 
-        import_into_pool(&pool, &backup).await.expect("legacy import");
+        import_into_pool(&pool, &backup)
+            .await
+            .expect("legacy import");
         let exported = export_from_pool(&pool).await.expect("export migrated rows");
 
         assert_eq!(
@@ -1026,10 +1027,12 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![Some("skipped"), Some("skipped"), Some("unknown")]
         );
-        assert!(exported
-            .notifications
-            .iter()
-            .all(|notification| notification.delivered == 0));
+        assert!(
+            exported
+                .notifications
+                .iter()
+                .all(|notification| notification.delivered == 0)
+        );
     }
 
     #[tokio::test]
