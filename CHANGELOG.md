@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.3] - 2026-12-22
+
+### Added
+
+- Fetch and store enabled AniList streaming links, refresh them for followed anime, and include them in version 3 backups while keeping older backups importable.
+- Show manual, latest-episode, streaming series, and AniList links in the anime details sheet.
+
 ## [0.1.2] - 2026-12-21
 
 ### Added
