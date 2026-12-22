@@ -1,0 +1,21 @@
+{
+  "app": {
+    "enableGTKAppId": true
+  },
+  "bundle": {
+    "linux": {
+      "deb": {
+        "desktopTemplate": "desktop-template.hbs",
+        "files": {
+          "/usr/share/applications/aniping.desktop": "aniping.desktop"
+        }
+      },
+      "rpm": {
+        "desktopTemplate": "desktop-template.hbs",
+        "files": {
+          "/usr/share/applications/aniping.desktop": "aniping.desktop"
+        }
+      }
+    }
+  }
+}

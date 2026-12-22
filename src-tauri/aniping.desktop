@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=AniPing
+Comment=Track anime and get notified when new episodes air.
+Exec=aniping
+Icon=aniping
+Categories=AudioVideo;Video;
+StartupWMClass=aniping
+Terminal=false
+Type=Application
