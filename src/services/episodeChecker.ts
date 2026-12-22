@@ -107,7 +107,7 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
         });
       }
 
-      const claim = {
+      const claim: ClaimNotificationInput = {
         animeId: stored.id,
         episodeNumber: latest,
         notifiedAt: now,

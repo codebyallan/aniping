@@ -70,7 +70,7 @@ export function createTokenBucketLimiter(options: TokenBucketOptions = {}): Rate
 
   return {
     async take(): Promise<void> {
-      for (;;) {
+      for (; ;) {
         refill();
         if (tokens >= 1) {
           tokens -= 1;
@@ -474,7 +474,8 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
             return { response };
           }
           try {
-            return { response, payload: await response.json() };
+            const payload: unknown = await response.json();
+            return { response, payload };
           } catch (error) {
             throw new AniListError("invalid-response", "AniList returned invalid JSON", { cause: error });
           }

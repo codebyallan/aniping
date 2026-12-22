@@ -306,8 +306,8 @@ describe("AniList client: retries and rate limits", () => {
   it("aborts while reading a response body after headers arrive", async () => {
     vi.useFakeTimers();
     try {
-      let requestSignal: AbortSignal | null = null;
-      let beginReadingBody: () => void = () => {};
+      let requestSignal = null as AbortSignal | null;
+      let beginReadingBody: () => void = () => undefined; 
       const bodyReading = new Promise<void>((resolve) => {
         beginReadingBody = resolve;
       });
@@ -338,11 +338,12 @@ describe("AniList client: retries and rate limits", () => {
       });
 
       const request = client.search("one piece");
+      const rejection = expect(request).rejects.toMatchObject({ kind: "timeout" });
       await bodyReading;
       await vi.advanceTimersByTimeAsync(5);
 
       expect(requestSignal?.aborted).toBe(true);
-      await expect(request).rejects.toMatchObject({ kind: "timeout" });
+      await rejection;
       expect(fetchMock).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
