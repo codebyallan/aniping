@@ -33,7 +33,7 @@ function HomeSkeleton() {
           {UPCOMING_SKELETONS.map((key, index) => (
             <Skeleton
               key={key}
-              className={index > 0 ? "hidden h-[286px] w-[318px] shrink-0 rounded-2xl md:block" : "h-[286px] w-[318px] shrink-0 rounded-2xl"}
+              className={index > 0 ? "hidden h-[310px] w-[318px] shrink-0 rounded-2xl md:block" : "h-[310px] w-[318px] shrink-0 rounded-2xl"}
             />
           ))}
         </div>

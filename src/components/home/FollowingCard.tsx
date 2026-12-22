@@ -31,8 +31,8 @@ export function FollowingCard({ anime, nowMs, onOpenDetails }: FollowingCardProp
   }
 
   return (
-    <article className="relative flex w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card p-2.5 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25">
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-gradient-to-br from-[#3a2748] to-[#241830]">
+    <article className="relative flex h-[296px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25 focus-within:border-primary/40">
+      <div className="relative h-[176px] w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
         {anime.coverUrl !== null ? (
           <img
             src={anime.coverUrl}
@@ -47,17 +47,17 @@ export function FollowingCard({ anime, nowMs, onOpenDetails }: FollowingCardProp
             <Tv2 className="size-7" aria-hidden="true" />
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent" />
-        <Badge variant="cover" className="absolute top-2 left-2">
+        <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
+        <Badge variant="cover" className="absolute top-3 left-3">
           {ui.anime.status[anime.status]}
         </Badge>
       </div>
 
-      <div className="mt-2.5 flex flex-1 flex-col px-0.5 pb-0.5">
-        <h3 className="line-clamp-2 text-sm leading-snug font-semibold text-foreground">{title}</h3>
-        {secondary !== null ? (
-          <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{secondary}</p>
-        ) : null}
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="truncate text-sm leading-5 font-semibold text-foreground">{title}</h3>
+        <p aria-hidden={secondary === null} className="mt-0.5 h-4 truncate text-xs leading-4 text-muted-foreground">
+          {secondary ?? "\u00a0"}
+        </p>
 
         <div className="mt-auto pt-2 text-xs text-muted-foreground">
           {episodeLine !== null ? <p className="line-clamp-1">{episodeLine}</p> : null}

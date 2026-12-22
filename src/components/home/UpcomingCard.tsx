@@ -26,8 +26,8 @@ export function UpcomingCard({ anime, nowMs, onOpenDetails }: UpcomingCardProps)
     anime.nextEpisodeNumber !== null ? ui.anime.nextEpisode(anime.nextEpisodeNumber) : ui.anime.status[anime.status];
 
   return (
-    <article className="relative flex w-[318px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25">
-      <div className="relative h-[136px] w-full shrink-0 overflow-hidden bg-gradient-to-br from-[#3a2748] to-[#241830]">
+    <article className="relative flex h-[310px] w-[318px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25 focus-within:border-primary/40">
+      <div className="relative h-[136px] w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
         {imageUrl !== null ? (
           <img
             src={imageUrl}
@@ -48,13 +48,13 @@ export function UpcomingCard({ anime, nowMs, onOpenDetails }: UpcomingCardProps)
         </Badge>
       </div>
 
-      <div className="relative -mt-6 flex flex-1 flex-col p-4">
-        <h3 className="line-clamp-2 text-base leading-snug font-semibold text-foreground">{title}</h3>
-        {secondary !== null ? (
-          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{secondary}</p>
-        ) : null}
+      <div className="relative flex flex-1 flex-col p-4">
+        <h3 className="truncate text-sm leading-5 font-semibold text-foreground">{title}</h3>
+        <p aria-hidden={secondary === null} className="mt-0.5 h-4 truncate text-xs leading-4 text-muted-foreground">
+          {secondary ?? "\u00a0"}
+        </p>
 
-        <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.07] px-3 py-2.5">
+        <div className="mt-auto rounded-xl border border-primary/20 bg-primary/[0.07] px-3 py-2.5">
           <p className="text-xs font-semibold text-foreground/90">{episodeLabel}</p>
           {countdown.kind === "available" ? (
             <p className="mt-1.5 text-sm font-bold text-success">{countdownValue(countdown)}</p>
