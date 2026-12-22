@@ -6,10 +6,18 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Add experimental Windows support with an unsigned per-user NSIS installer (`.exe`), WebView2 Evergreen bootstrapper download mode, and CI checks/builds on `windows-latest`.
 - Add favorite anime support for followed shows with a star button on Home cards and in the details sheet, translated labels and tooltips (`en-US` and `pt-BR`), and high-contrast styling over cover artwork.
 - Keep favorited anime first in the Home **Following** row while preserving existing order inside each group and keeping **Upcoming** ordered by air date.
 - Add database migration `0007_add_favorite_anime.sql` and include favorites in version 6 backups while keeping older backups importable.
 - Clear favorite status when unfollowing an anime and preserve it across metadata refreshes.
+
+### Changed
+
+- Move Linux bundle targets into `src-tauri/tauri.linux.conf.json` and add `src-tauri/tauri.windows.conf.json` for NSIS packaging without changing Linux behavior.
+- Enforce `create_new` semantics when writing backup temp files on non-Unix platforms to match Unix behavior.
+- Replace Linux-only sidebar footer and System settings text with cross-platform labels in `en-US` and `pt-BR`.
+- Update README, package descriptions, and architecture documentation to cover both Linux and experimental Windows support.
 
 ## [0.1.8] - 2026-12-22
 

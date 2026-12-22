@@ -1,6 +1,6 @@
 # Architecture
 
-AniPing is a Linux desktop application built with Tauri 2, React, TypeScript, and Rust.
+AniPing is a desktop application for Linux and Windows (experimental) built with Tauri 2, React, TypeScript, and Rust.
 
 ## Runtime boundaries
 

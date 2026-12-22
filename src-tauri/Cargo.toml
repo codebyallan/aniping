@@ -1,7 +1,7 @@
 [package]
 name = "aniping"
 version = "0.1.8"
-description = "Desktop anime tracker for Linux"
+description = "Desktop anime tracker for Linux and Windows"
 authors = ["AniPing contributors"]
 edition = "2024"
 rust-version = "1.94"
