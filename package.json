@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.8",
   "type": "module",
-  "description": "A desktop anime tracker for Linux",
+  "description": "A desktop anime tracker for Linux and Windows",
   "license": "MIT",
   "packageManager": "pnpm@12.30.1",
   "scripts": {
