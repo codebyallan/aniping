@@ -1,6 +1,7 @@
+import { useSyncExternalStore } from "react";
 import { House, Search, Settings, Tv2, type LucideIcon } from "lucide-react";
 
-import { ui } from "@/i18n";
+import { getLanguage, subscribeToLanguage, ui } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { PageId } from "@/types/navigation";
 
@@ -10,18 +11,19 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-const NAV_ITEMS: readonly NavItem[] = [
-  { id: "home", label: ui.nav.home, icon: House },
-  { id: "search", label: ui.nav.search, icon: Search },
-  { id: "settings", label: ui.nav.settings, icon: Settings },
-];
-
 interface SidebarProps {
   currentPage: PageId;
   onNavigate: (page: PageId) => void;
 }
 
 export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
+  useSyncExternalStore(subscribeToLanguage, getLanguage, getLanguage);
+  const navItems: readonly NavItem[] = [
+    { id: "home", label: ui.nav.home, icon: House },
+    { id: "search", label: ui.nav.search, icon: Search },
+    { id: "settings", label: ui.nav.settings, icon: Settings },
+  ];
+
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#1d1427]/80">
       <div className="flex items-center gap-3 px-5 pt-6 pb-8">
@@ -37,7 +39,7 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
       </div>
 
       <nav aria-label={ui.nav.ariaLabel} className="flex flex-col gap-1.5 px-3">
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const active = item.id === currentPage;
           const Icon = item.icon;
           return (

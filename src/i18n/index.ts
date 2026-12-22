@@ -20,12 +20,27 @@ const dictionaries: Record<Language, UiStrings> = {
 };
 
 let currentLanguage: Language = "en-US";
+const languageListeners = new Set<() => void>();
 
 export function setLanguage(language: Language): void {
+  const changed = currentLanguage !== language;
   currentLanguage = language;
   if (typeof document !== "undefined") {
     document.documentElement.lang = language;
   }
+  if (!changed) {
+    return;
+  }
+  languageListeners.forEach((listener) => {
+    listener();
+  });
+}
+
+export function subscribeToLanguage(listener: () => void): () => void {
+  languageListeners.add(listener);
+  return () => {
+    languageListeners.delete(listener);
+  };
 }
 
 export function getLanguage(): Language {
