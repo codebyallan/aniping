@@ -1,11 +1,11 @@
 # Data model
 
-SQLite file: `animetrack.db`, in the Tauri application config directory
-(`~/.config/com.animetrack.desktop/animetrack.db` on Linux). The frontend loads it through the
-official SQL plugin as `sqlite:animetrack.db`; migrations run on first load.
+The SQLite database is stored in the Tauri application config directory using the existing
+database filename and application identifier. The frontend loads it through the official SQL
+plugin using the matching SQLite URL; migrations run on first load.
 
-The database filename and application identifier are retained for compatibility with existing
-installations, although the product is now named AniPing.
+The database filename and application identifier remain unchanged for compatibility with
+existing installations, although the product is now named AniPing.
 
 All values crossing the database boundary are validated with Zod. JSON columns are stored as
 text and parsed with a schema; they are never interpolated into SQL.
@@ -63,10 +63,16 @@ are stored; invalid entries are dropped.
 | `anime_id` | INTEGER NOT NULL | references `anime(id)` ON DELETE CASCADE |
 | `episode_number` | INTEGER NOT NULL | |
 | `notified_at` | INTEGER NOT NULL | Unix seconds |
-| `delivered` | INTEGER NOT NULL DEFAULT 1 | 0 when notifications were disabled |
+| `delivered` | INTEGER NOT NULL DEFAULT 1 | 1 only after OS success in new rows; legacy default retained |
+| `delivery_status` | TEXT NOT NULL | `pending`, `delivered`, `failed`, `skipped`, or legacy `unknown` |
 
-`UNIQUE(anime_id, episode_number)` is the duplicate guard. Rows are inserted before delivery
-with `INSERT OR IGNORE`; a changed row count of 1 is the permission to notify.
+`UNIQUE(anime_id, episode_number)` is the duplicate guard. New delivery attempts atomically
+claim a `pending` row before calling the OS. Success changes it to `delivered`; failure changes
+it to `failed`, which a later check can claim and retry. Notifications disabled by settings and
+intermediate episodes intentionally not sent are `skipped` and are never backfilled. Existing
+rows with the old flag `0` are migrated to `skipped`. Old rows with flag `1` become `unknown`
+because the old flag only recorded whether notifications were enabled, not whether delivery
+succeeded; they are not retried to avoid creating duplicates.
 
 ### `settings`
 
@@ -89,20 +95,21 @@ SQL in `src-tauri/migrations/*.sql` via `include_str!`.
 
 - `1` – initial schema, indexes.
 - `2` – index on `episode_notifications(anime_id, notified_at DESC)` for history lookups.
+- `3` – notification delivery status, marking old enabled rows as unknown and disabled rows as skipped.
 
-The plugin records applied versions in `_sqlx_migrations`. A migration test applies both
-migrations to an in-memory SQLite database and asserts the resulting tables, indexes and
+The plugin records applied versions in `_sqlx_migrations`. Migration tests apply all
+migrations to an in-memory SQLite database and assert the resulting tables, indexes and
 version rows.
 
 ## Backup format
 
 ```json
 {
-  "app": "animetrack",
-  "version": 1,
+  "app": "aniping",
+  "version": 2,
   "exportedAt": "2026-12-21T18:00:00.000Z",
   "anime": [ { "...": "anime row fields" } ],
-  "notifications": [ { "animeId": 21, "episodeNumber": 1180, "notifiedAt": 1798000000, "delivered": 1 } ],
+  "notifications": [ { "animeId": 21, "episodeNumber": 1180, "notifiedAt": 1798000000, "delivered": 1, "deliveryStatus": "delivered" } ],
   "settings": { "language": "en-US", "notifications_enabled": true, "check_interval_minutes": 60, "preferred_platforms": ["Crunchyroll"], "start_with_system": false }
 }
 ```
@@ -110,10 +117,12 @@ version rows.
 Rules:
 
 - Maximum file size 5 MiB, maximum 500 anime and 5000 notification rows.
-- `app` must be `animetrack`; `version` must be `1`. This legacy marker remains accepted so
-  backups created before the AniPing rebrand can still be imported.
+- Current exports use the `aniping` app marker. Versions `1` and `2` remain accepted, including
+  older marker values, so backups created before the AniPing rebrand can still be imported.
 - `settings.language` is `en-US` or `pt-BR`. If it is missing in a version 1 backup, it defaults
   to `en-US`.
+- `deliveryStatus` preserves notification retry state in version 2 exports; version 1 backups
+  without it remain valid and map `delivered: 1` to `unknown` and `delivered: 0` to `skipped`.
 - Every URL is re-validated as `https` without credentials; ids and episode numbers must be
   positive integers; strings have length limits.
 - Import replaces anime, notifications and settings inside one SQLite transaction. Any error

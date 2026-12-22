@@ -30,8 +30,14 @@ const backupNotificationSchema = z
     episodeNumber: z.number().int().positive(),
     notifiedAt: z.number().int().nonnegative(),
     delivered: z.union([z.literal(0), z.literal(1)]),
+    deliveryStatus: z.enum(["pending", "delivered", "failed", "skipped", "unknown"]).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ delivered, deliveryStatus }) =>
+      deliveryStatus === undefined || (deliveryStatus === "delivered") === (delivered === 1),
+    { path: ["deliveryStatus"], message: "Delivery status must match delivered flag" },
+  );
 
 const backupSettingsSchema = z
   .object({
@@ -49,8 +55,8 @@ const backupSettingsSchema = z
 
 export const backupSchema = z
   .object({
-    app: z.literal("animetrack"),
-    version: z.literal(1),
+    app: z.enum(["aniping", "animetrack"]),
+    version: z.union([z.literal(1), z.literal(2)]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
     notifications: z.array(backupNotificationSchema).max(MAX_BACKUP_NOTIFICATIONS),
@@ -58,6 +64,14 @@ export const backupSchema = z
   })
   .strict()
   .superRefine((backup, context) => {
+    if (backup.version === 1 && backup.app !== "animetrack") {
+      context.addIssue({
+        code: "custom",
+        path: ["app"],
+        message: "Legacy backups must use the legacy app marker",
+      });
+    }
+
     const animeIds = new Set<number>();
     for (const anime of backup.anime) {
       if (animeIds.has(anime.id)) {

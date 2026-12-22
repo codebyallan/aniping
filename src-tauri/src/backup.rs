@@ -20,8 +20,10 @@ pub const MAX_BACKUP_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_BACKUP_ANIME: usize = 500;
 pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
 
-const BACKUP_APP: &str = "animetrack";
-const BACKUP_VERSION: u32 = 1;
+const BACKUP_APP: &str = "aniping";
+const LEGACY_BACKUP_APP: &str = "animetrack";
+const OLDEST_BACKUP_VERSION: u32 = 1;
+const BACKUP_VERSION: u32 = 2;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 
 const STATUSES: [&str; 5] = [
@@ -57,7 +59,7 @@ const SELECT_ANIME_SQL: &str = "
 ";
 
 const SELECT_NOTIFICATIONS_SQL: &str = "
-  SELECT anime_id, episode_number, notified_at, delivered
+  SELECT anime_id, episode_number, notified_at, delivered, delivery_status
   FROM episode_notifications
   ORDER BY anime_id, episode_number
 ";
@@ -75,8 +77,9 @@ const INSERT_ANIME_SQL: &str = "
 ";
 
 const INSERT_NOTIFICATION_SQL: &str = "
-  INSERT INTO episode_notifications (anime_id, episode_number, notified_at, delivered)
-  VALUES ($1, $2, $3, $4)
+  INSERT INTO episode_notifications (
+    anime_id, episode_number, notified_at, delivered, delivery_status
+  ) VALUES ($1, $2, $3, $4, $5)
 ";
 
 const INSERT_SETTING_SQL: &str = "
@@ -142,6 +145,8 @@ pub struct BackupNotification {
     pub episode_number: i64,
     pub notified_at: i64,
     pub delivered: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery_status: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -159,10 +164,15 @@ impl BackupFile {
     /// Re-validates everything the frontend already checked. The Rust host never
     /// trusts imported JSON, even when it comes from our own WebView.
     pub fn validate(&self) -> Result<(), String> {
-        if self.app != BACKUP_APP {
+        let valid_app = match self.version {
+            1 => self.app == LEGACY_BACKUP_APP,
+            2 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
+            _ => false,
+        };
+        if !valid_app {
             return Err("Backup does not belong to AniPing".to_owned());
         }
-        if self.version != BACKUP_VERSION {
+        if !(OLDEST_BACKUP_VERSION..=BACKUP_VERSION).contains(&self.version) {
             return Err("Unsupported backup version".to_owned());
         }
         validate_text(&self.exported_at, 64, "exportedAt")?;
@@ -263,7 +273,32 @@ impl BackupNotification {
         if self.delivered > 1 {
             return Err("Notification delivered flag is invalid".to_owned());
         }
+        let delivery_status = self.delivery_status();
+        if !["pending", "delivered", "failed", "skipped", "unknown"]
+            .contains(&delivery_status)
+        {
+            return Err("Notification delivery status is invalid".to_owned());
+        }
+        if self.delivery_status.is_some()
+            && (delivery_status == "delivered") != (self.delivered == 1)
+        {
+            return Err("Notification delivery status does not match delivered flag".to_owned());
+        }
         Ok(())
+    }
+
+    fn delivery_status(&self) -> &str {
+        self.delivery_status
+            .as_deref()
+            .unwrap_or(if self.delivered == 1 {
+                "unknown"
+            } else {
+                "skipped"
+            })
+    }
+
+    fn delivered_flag(&self) -> u8 {
+        u8::from(self.delivery_status() == "delivered")
     }
 }
 
@@ -458,11 +493,13 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
     let mut notifications = Vec::with_capacity(notification_rows.len());
     for row in notification_rows {
         let delivered: i64 = row.try_get("delivered").map_err(row_error)?;
+        let delivery_status: String = row.try_get("delivery_status").map_err(row_error)?;
         notifications.push(BackupNotification {
             anime_id: row.try_get("anime_id").map_err(row_error)?,
             episode_number: row.try_get("episode_number").map_err(row_error)?,
             notified_at: row.try_get("notified_at").map_err(row_error)?,
             delivered: u8::from(delivered != 0),
+            delivery_status: Some(delivery_status),
         });
     }
 
@@ -598,7 +635,8 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .bind(notification.anime_id)
             .bind(notification.episode_number)
             .bind(notification.notified_at)
-            .bind(i64::from(notification.delivered))
+            .bind(i64::from(notification.delivered_flag()))
+            .bind(notification.delivery_status())
             .execute(&mut *transaction)
             .await
             .map_err(db_error)?;
@@ -786,13 +824,19 @@ mod tests {
         .execute(&pool)
         .await
         .expect("notification index");
+        sqlx::raw_sql(include_str!(
+            "../migrations/0003_notification_delivery_status.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("notification delivery status");
         pool
     }
 
     fn sample_backup() -> BackupFile {
         BackupFile {
-            app: "animetrack".to_owned(),
-            version: 1,
+            app: BACKUP_APP.to_owned(),
+            version: BACKUP_VERSION,
             exported_at: "2026-12-21T18:00:00Z".to_owned(),
             anime: vec![BackupAnime {
                 id: 21,
@@ -827,12 +871,29 @@ mod tests {
                 followed_at_episode: Some(1181),
                 updated_at: 1_700_000_000,
             }],
-            notifications: vec![BackupNotification {
-                anime_id: 21,
-                episode_number: 1181,
-                notified_at: 1_700_000_100,
-                delivered: 1,
-            }],
+            notifications: vec![
+                BackupNotification {
+                    anime_id: 21,
+                    episode_number: 1179,
+                    notified_at: 1_699_999_000,
+                    delivered: 0,
+                    delivery_status: Some("skipped".to_owned()),
+                },
+                BackupNotification {
+                    anime_id: 21,
+                    episode_number: 1180,
+                    notified_at: 1_700_000_000,
+                    delivered: 0,
+                    delivery_status: Some("failed".to_owned()),
+                },
+                BackupNotification {
+                    anime_id: 21,
+                    episode_number: 1181,
+                    notified_at: 1_700_000_100,
+                    delivered: 1,
+                    delivery_status: Some("delivered".to_owned()),
+                },
+            ],
             settings: BackupSettings {
                 language: "en-US".to_owned(),
                 notifications_enabled: true,
@@ -851,6 +912,8 @@ mod tests {
     #[test]
     fn defaults_legacy_backup_language_and_rejects_unknown_language() {
         let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["app"] = LEGACY_BACKUP_APP.into();
+        legacy["version"] = 1.into();
         legacy["settings"]
             .as_object_mut()
             .expect("settings object")
@@ -864,13 +927,35 @@ mod tests {
     }
 
     #[test]
+    fn imports_legacy_notification_rows_without_delivery_status() {
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["app"] = LEGACY_BACKUP_APP.into();
+        legacy["version"] = 1.into();
+        for notification in legacy["notifications"]
+            .as_array_mut()
+            .expect("notifications array")
+        {
+            notification
+                .as_object_mut()
+                .expect("notification object")
+                .remove("deliveryStatus");
+        }
+
+        let parsed: BackupFile = serde_json::from_value(legacy).expect("legacy backup");
+        parsed.validate().expect("legacy rows remain valid");
+        assert_eq!(parsed.notifications[0].delivery_status(), "skipped");
+        assert_eq!(parsed.notifications[0].delivered_flag(), 0);
+        assert_eq!(parsed.notifications[2].delivery_status(), "unknown");
+    }
+
+    #[test]
     fn rejects_wrong_app_version_urls_and_duplicates() {
         let mut backup = sample_backup();
         backup.app = "other".to_owned();
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 2;
+        backup.version = 3;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
@@ -905,7 +990,7 @@ mod tests {
         let oversized = "x".repeat(MAX_BACKUP_BYTES + 1);
         assert!(parse_backup_json(&oversized).is_err());
         assert!(parse_backup_json("{not-json").is_err());
-        assert!(parse_backup_json(r#"{"app":"animetrack"}"#).is_err());
+        assert!(parse_backup_json(r#"{"app":"aniping"}"#).is_err());
     }
 
     #[tokio::test]
@@ -919,6 +1004,32 @@ mod tests {
         assert_eq!(exported.anime, backup.anime);
         assert_eq!(exported.notifications, backup.notifications);
         assert_eq!(exported.settings, backup.settings);
+    }
+
+    #[tokio::test]
+    async fn importing_legacy_backup_does_not_assume_old_enabled_notifications_were_delivered() {
+        let pool = memory_pool().await;
+        let mut backup = sample_backup();
+        backup.version = 1;
+        for notification in &mut backup.notifications {
+            notification.delivery_status = None;
+        }
+
+        import_into_pool(&pool, &backup).await.expect("legacy import");
+        let exported = export_from_pool(&pool).await.expect("export migrated rows");
+
+        assert_eq!(
+            exported
+                .notifications
+                .iter()
+                .map(|notification| notification.delivery_status.as_deref())
+                .collect::<Vec<_>>(),
+            vec![Some("skipped"), Some("skipped"), Some("unknown")]
+        );
+        assert!(exported
+            .notifications
+            .iter()
+            .all(|notification| notification.delivered == 0));
     }
 
     #[tokio::test]

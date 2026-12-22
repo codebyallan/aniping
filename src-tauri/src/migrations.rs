@@ -18,6 +18,12 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0002_notification_history_index.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "track notification delivery status",
+            sql: include_str!("../migrations/0003_notification_delivery_status.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -84,7 +90,7 @@ mod tests {
                 .fetch_all(&pool)
                 .await
                 .expect("migration versions");
-        assert_eq!(versions, vec![1, 2]);
+        assert_eq!(versions, vec![1, 2, 3]);
 
         let mut tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -176,13 +182,64 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn delivery_status_migration_preserves_legacy_notification_meaning() {
+        let pool = memory_pool().await;
+        sqlx::raw_sql(include_str!("../migrations/0001_initial.sql"))
+            .execute(&pool)
+            .await
+            .expect("initial schema");
+        sqlx::raw_sql(include_str!(
+            "../migrations/0002_notification_history_index.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("notification index");
+        sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) \
+             VALUES (21, 'ONE PIECE', 'RELEASING', 'https://anilist.co/anime/21', 1000, 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert anime");
+        sqlx::query(
+            "INSERT INTO episode_notifications (anime_id, episode_number, notified_at, delivered) \
+             VALUES (21, 1101, 2000, 1), (21, 1102, 2001, 0)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert legacy notifications");
+
+        sqlx::raw_sql(include_str!(
+            "../migrations/0003_notification_delivery_status.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("delivery status migration");
+
+        let statuses: Vec<String> = sqlx::query_scalar(
+            "SELECT delivery_status FROM episode_notifications ORDER BY episode_number",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("read migrated statuses");
+        assert_eq!(statuses, vec!["unknown", "skipped"]);
+        let delivered: Vec<i64> = sqlx::query_scalar(
+            "SELECT delivered FROM episode_notifications ORDER BY episode_number",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("read migrated delivery flags");
+        assert_eq!(delivered, vec![0, 0]);
+    }
+
+    #[tokio::test]
     async fn data_and_migration_versions_survive_reconnect() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|duration| duration.as_nanos())
             .unwrap_or_default();
         let path = std::env::temp_dir().join(format!(
-            "animetrack-migration-test-{}-{unique}.db",
+            "aniping-migration-test-{}-{unique}.db",
             std::process::id()
         ));
 
@@ -226,7 +283,7 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .expect("count migrations");
-            assert_eq!(applied, 2, "migrations are recorded once");
+            assert_eq!(applied, 3, "migrations are recorded once");
             pool.close().await;
         }
 

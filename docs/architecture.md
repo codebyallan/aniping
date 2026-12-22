@@ -19,9 +19,11 @@ Rust runs the configured timer and emits an event to the WebView. The episode-ch
 loads followed anime, requests AniList metadata in batches, and validates responses before
 updating SQLite. A per-check in-flight guard prevents overlapping work.
 
-When a new episode is found, the service records its notification row before attempting delivery.
-The database's unique constraint on anime and episode is the final duplicate guard. Following an
-anime also stores an episode baseline so past episodes are not replayed.
+When a new episode is found, the service claims a pending notification row before attempting
+delivery. Successful delivery is recorded as delivered; failures remain retryable, while episodes
+intentionally skipped are never backfilled. The database's unique constraint on anime and episode
+is the final duplicate guard. Following an anime also stores an episode baseline so past episodes
+are not replayed.
 
 ## AniList requests
 

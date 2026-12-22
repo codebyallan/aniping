@@ -54,8 +54,8 @@ vi.mock("@/services/native", () => ({
 
 function makeBackup(): Backup {
   return {
-    app: "animetrack",
-    version: 1,
+    app: "aniping",
+    version: 2,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [{ ...makeAnime(), isFollowing: true }],
     notifications: [],

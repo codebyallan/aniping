@@ -5,6 +5,9 @@ import { latestAiredEpisode } from "@/services/episodes";
 import { notifyEpisode } from "@/services/native";
 import {
   claimEpisodeNotification,
+  listFailedEpisodeNotifications,
+  markEpisodeNotificationDelivered,
+  markEpisodeNotificationFailed,
   type ClaimNotificationInput,
 } from "@/services/repositories/notificationRepository";
 import { listFollowing, refreshAnime } from "@/services/repositories/animeRepository";
@@ -25,6 +28,9 @@ export interface EpisodeCheckDependencies {
   loadSettings: () => Promise<Settings>;
   refreshAnime: (metadata: AnimeMetadata, updatedAt: number) => Promise<void>;
   claimNotification: (input: ClaimNotificationInput) => Promise<boolean>;
+  listFailedNotifications: (animeId: number) => Promise<number[]>;
+  markNotificationDelivered: (animeId: number, episodeNumber: number) => Promise<void>;
+  markNotificationFailed: (animeId: number, episodeNumber: number) => Promise<void>;
   notify: (title: string, body: string) => Promise<void>;
   nowSeconds: () => number;
 }
@@ -37,9 +43,9 @@ export interface EpisodeCheckResult {
 
 /**
  * Checks every followed anime against fresh AniList metadata. New episodes are
- * recorded before delivery (D6), so a crash or a repeat check can never notify
- * the same episode twice, and episodes at or below the follow baseline are
- * never notified.
+ * claimed before delivery to prevent concurrent duplicates. Failed deliveries
+ * remain retryable, and episodes at or below the follow baseline are never
+ * notified.
  */
 export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<EpisodeCheckResult> {
   const following = await deps.listFollowing();
@@ -66,6 +72,25 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
     try {
       await deps.refreshAnime(fresh, now);
 
+      if (settings.notificationsEnabled) {
+        try {
+          const failedEpisodes = await deps.listFailedNotifications(stored.id);
+          for (const episodeNumber of failedEpisodes) {
+            const claimed = await deps.claimNotification({
+              animeId: stored.id,
+              episodeNumber,
+              notifiedAt: now,
+              deliveryStatus: "pending",
+            });
+            if (claimed && (await deliverNotification(deps, stored.id, fresh, episodeNumber))) {
+              notified += 1;
+            }
+          }
+        } catch (cause: unknown) {
+          console.error("Failed to retry episode notifications", stored.id, cause);
+        }
+      }
+
       const latest = latestAiredEpisode(fresh);
       const baseline = stored.followedAtEpisode;
       if (latest === null || baseline === null || latest <= baseline) {
@@ -78,7 +103,7 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
           animeId: stored.id,
           episodeNumber: episode,
           notifiedAt: now,
-          delivered: false,
+          deliveryStatus: "skipped",
         });
       }
 
@@ -86,7 +111,7 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
         animeId: stored.id,
         episodeNumber: latest,
         notifiedAt: now,
-        delivered: settings.notificationsEnabled,
+        deliveryStatus: settings.notificationsEnabled ? "pending" : "skipped",
       };
       const claimed = await deps.claimNotification(claim);
       if (!claimed) {
@@ -98,13 +123,8 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
         continue;
       }
 
-      try {
-        await deps.notify(primaryTitle(fresh), ui.notifications.newEpisodeBody(latest));
+      if (await deliverNotification(deps, stored.id, fresh, latest)) {
         notified += 1;
-      } catch (cause: unknown) {
-        // The row was already claimed, so a failed delivery is never retried
-        // as a duplicate notification.
-        console.error("Failed to deliver episode notification", cause);
       }
     } catch (cause: unknown) {
       console.error("Failed to check followed anime", stored.id, cause);
@@ -112,6 +132,32 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
   }
 
   return { checked: following.length, newEpisodes, notified };
+}
+
+async function deliverNotification(
+  deps: EpisodeCheckDependencies,
+  animeId: number,
+  anime: AnimeMetadata,
+  episodeNumber: number,
+): Promise<boolean> {
+  try {
+    await deps.notify(primaryTitle(anime), ui.notifications.newEpisodeBody(episodeNumber));
+  } catch (cause: unknown) {
+    console.error("Failed to deliver episode notification", cause);
+    try {
+      await deps.markNotificationFailed(animeId, episodeNumber);
+    } catch (stateError: unknown) {
+      console.error("Failed to record episode notification failure", stateError);
+    }
+    return false;
+  }
+
+  try {
+    await deps.markNotificationDelivered(animeId, episodeNumber);
+  } catch (cause: unknown) {
+    console.error("Failed to record successful episode notification", cause);
+  }
+  return true;
 }
 
 /** Production check using the shared AniList client, SQLite and Rust commands. */
@@ -122,6 +168,9 @@ export async function checkForNewEpisodes(): Promise<EpisodeCheckResult> {
     loadSettings,
     refreshAnime,
     claimNotification: claimEpisodeNotification,
+    listFailedNotifications: listFailedEpisodeNotifications,
+    markNotificationDelivered: markEpisodeNotificationDelivered,
+    markNotificationFailed: markEpisodeNotificationFailed,
     notify: notifyEpisode,
     nowSeconds: () => Math.floor(Date.now() / 1000),
   });

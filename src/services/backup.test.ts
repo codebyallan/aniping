@@ -24,11 +24,19 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 function makeBackup(): Backup {
   return {
-    app: "animetrack",
-    version: 1,
+    app: "aniping",
+    version: 2,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [{ ...makeAnime(), isFollowing: true }],
-    notifications: [{ animeId: 21, episodeNumber: 1181, notifiedAt: 1_700_000_000, delivered: 1 }],
+    notifications: [
+      {
+        animeId: 21,
+        episodeNumber: 1181,
+        notifiedAt: 1_700_000_000,
+        delivered: 1,
+        deliveryStatus: "delivered",
+      },
+    ],
     settings: {
       language: "en-US",
       notifications_enabled: true,
@@ -43,7 +51,7 @@ describe("backup validation", () => {
   it("parses a valid backup and maps its settings", () => {
     const backup = parseBackupText(JSON.stringify(makeBackup()));
 
-    expect(backup.app).toBe("animetrack");
+    expect(backup.app).toBe("aniping");
     expect(backup.anime).toHaveLength(1);
     expect(backupSettings(backup)).toEqual(DEFAULT_SETTINGS);
   });
@@ -73,11 +81,16 @@ describe("backup validation", () => {
     }
   });
 
-  it("requires the legacy app marker and version 1", () => {
+  it("accepts legacy version 1 and current version 2 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 2 }))).toThrow(
+    const legacy = { ...makeBackup(), app: "animetrack", version: 1 } as const;
+    expect(parseBackupText(JSON.stringify(legacy)).version).toBe(1);
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), app: "animetrack" })).app).toBe(
+      "animetrack",
+    );
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 3 }))).toThrow(
       BackupError,
     );
   });
@@ -138,6 +151,40 @@ describe("backup validation", () => {
 
     expect(backup.settings.language).toBe("en-US");
     expect(backupSettings(backup).language).toBe("en-US");
+  });
+
+  it("accepts old notification rows and validates delivery status in new backups", () => {
+    const legacy = makeBackup();
+    legacy.app = "animetrack";
+    legacy.version = 1;
+    const legacyNotification = legacy.notifications[0];
+    if (legacyNotification === undefined) {
+      throw new Error("Expected a notification");
+    }
+    const { deliveryStatus: _deliveryStatus, ...legacyRow } = legacyNotification;
+    legacy.notifications[0] = legacyRow;
+    expect(parseBackupText(JSON.stringify(legacy)).notifications[0]).not.toHaveProperty(
+      "deliveryStatus",
+    );
+
+    const unknownDelivery = makeBackup();
+    const legacyDelivery = unknownDelivery.notifications[0];
+    if (legacyDelivery === undefined) {
+      throw new Error("Expected a notification");
+    }
+    legacyDelivery.delivered = 0;
+    legacyDelivery.deliveryStatus = "unknown";
+    expect(parseBackupText(JSON.stringify(unknownDelivery)).notifications[0]?.deliveryStatus).toBe(
+      "unknown",
+    );
+
+    const inconsistent = makeBackup();
+    const notification = inconsistent.notifications[0];
+    if (notification === undefined) {
+      throw new Error("Expected a notification");
+    }
+    notification.deliveryStatus = "failed";
+    expect(() => parseBackupText(JSON.stringify(inconsistent))).toThrow(BackupError);
   });
 
   it("reads a valid backup file", async () => {

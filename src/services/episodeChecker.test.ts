@@ -30,6 +30,13 @@ function createDeps(overrides: Partial<EpisodeCheckDependencies> = {}): EpisodeC
     claimNotification: vi
       .fn<(input: ClaimNotificationInput) => Promise<boolean>>()
       .mockResolvedValue(true),
+    listFailedNotifications: resolved<number[]>([]),
+    markNotificationDelivered: vi
+      .fn<(animeId: number, episodeNumber: number) => Promise<void>>()
+      .mockResolvedValue(undefined),
+    markNotificationFailed: vi
+      .fn<(animeId: number, episodeNumber: number) => Promise<void>>()
+      .mockResolvedValue(undefined),
     notify: vi.fn<(title: string, body: string) => Promise<void>>().mockResolvedValue(undefined),
     nowSeconds: () => NOW,
     ...overrides,
@@ -80,9 +87,10 @@ describe("runEpisodeCheck", () => {
       animeId: 21,
       episodeNumber: 12,
       notifiedAt: NOW,
-      delivered: true,
+      deliveryStatus: "pending",
     });
     expect(deps.notify).toHaveBeenCalledWith("One Piece", ui.notifications.newEpisodeBody(12));
+    expect(deps.markNotificationDelivered).toHaveBeenCalledWith(21, 12);
   });
 
   it("does not notify episodes at or below the follow baseline", async () => {
@@ -131,7 +139,7 @@ describe("runEpisodeCheck", () => {
       animeId: 21,
       episodeNumber: 1,
       notifiedAt: NOW,
-      delivered: true,
+      deliveryStatus: "pending",
     });
     expect(deps.notify).toHaveBeenCalledWith("One Piece", ui.notifications.newEpisodeBody(1));
   });
@@ -161,9 +169,9 @@ describe("runEpisodeCheck", () => {
     await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 1 });
     const claims = vi.mocked(deps.claimNotification).mock.calls.map(([input]) => input);
     expect(claims).toEqual([
-      { animeId: 21, episodeNumber: 12, notifiedAt: NOW, delivered: false },
-      { animeId: 21, episodeNumber: 13, notifiedAt: NOW, delivered: false },
-      { animeId: 21, episodeNumber: 14, notifiedAt: NOW, delivered: true },
+      { animeId: 21, episodeNumber: 12, notifiedAt: NOW, deliveryStatus: "skipped" },
+      { animeId: 21, episodeNumber: 13, notifiedAt: NOW, deliveryStatus: "skipped" },
+      { animeId: 21, episodeNumber: 14, notifiedAt: NOW, deliveryStatus: "pending" },
     ]);
     expect(deps.notify).toHaveBeenCalledTimes(1);
     expect(deps.notify).toHaveBeenCalledWith("One Piece", ui.notifications.newEpisodeBody(14));
@@ -190,7 +198,7 @@ describe("runEpisodeCheck", () => {
       animeId: 21,
       episodeNumber: 12,
       notifiedAt: NOW,
-      delivered: false,
+      deliveryStatus: "skipped",
     });
     expect(notify).not.toHaveBeenCalled();
 
@@ -202,10 +210,26 @@ describe("runEpisodeCheck", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("does not retry a notification whose delivery failed", async () => {
+  it("retries failed deliveries, including episodes before the latest one", async () => {
     const stored = makeAnime({ followedAtEpisode: 11 });
     const fresh = makeAnimeMetadata({ nextEpisodeNumber: 13 });
-    const claimNotification = dedupeClaim();
+    const statuses = new Map<string, "pending" | "failed" | "delivered" | "skipped">();
+    const keyFor = (animeId: number, episodeNumber: number) => `${animeId}:${episodeNumber}`;
+    const claimNotification = vi
+      .fn<(input: ClaimNotificationInput) => Promise<boolean>>()
+      .mockImplementation((input) => {
+        const key = keyFor(input.animeId, input.episodeNumber);
+        const status = statuses.get(key);
+        if (status === undefined) {
+          statuses.set(key, input.deliveryStatus);
+          return Promise.resolve(true);
+        }
+        if (input.deliveryStatus === "pending" && status === "failed") {
+          statuses.set(key, "pending");
+          return Promise.resolve(true);
+        }
+        return Promise.resolve(false);
+      });
     const notify = vi
       .fn<(title: string, body: string) => Promise<void>>()
       .mockRejectedValueOnce(new Error("dbus unavailable"))
@@ -214,12 +238,43 @@ describe("runEpisodeCheck", () => {
       listFollowing: resolved([stored]),
       fetchMetadata: resolved([fresh]),
       claimNotification,
+      listFailedNotifications: vi
+        .fn<(animeId: number) => Promise<number[]>>()
+        .mockImplementation((animeId) =>
+          Promise.resolve(
+            [...statuses.entries()]
+              .filter(([key, status]) => key.startsWith(`${animeId}:`) && status === "failed")
+              .map(([key]) => Number(key.split(":")[1])),
+          ),
+        ),
+      markNotificationFailed: vi
+        .fn<(animeId: number, episodeNumber: number) => Promise<void>>()
+        .mockImplementation((animeId, episodeNumber) => {
+          statuses.set(keyFor(animeId, episodeNumber), "failed");
+          return Promise.resolve();
+        }),
+      markNotificationDelivered: vi
+        .fn<(animeId: number, episodeNumber: number) => Promise<void>>()
+        .mockImplementation((animeId, episodeNumber) => {
+          statuses.set(keyFor(animeId, episodeNumber), "delivered");
+          return Promise.resolve();
+        }),
       notify,
     });
 
     await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 0 });
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
-    expect(notify).toHaveBeenCalledTimes(1);
+    expect(statuses.get(keyFor(21, 12))).toBe("failed");
+    expect(deps.markNotificationFailed).toHaveBeenCalledWith(21, 12);
+    expect(deps.markNotificationDelivered).not.toHaveBeenCalled();
+
+    const laterEpisode = makeAnimeMetadata({ nextEpisodeNumber: 14 });
+    vi.mocked(deps.fetchMetadata).mockResolvedValue([laterEpisode]);
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 2 });
+    expect(notify).toHaveBeenCalledTimes(3);
+    expect(notify).toHaveBeenNthCalledWith(2, "One Piece", ui.notifications.newEpisodeBody(12));
+    expect(notify).toHaveBeenNthCalledWith(3, "One Piece", ui.notifications.newEpisodeBody(13));
+    expect(statuses.get(keyFor(21, 12))).toBe("delivered");
+    expect(deps.markNotificationDelivered).toHaveBeenCalledWith(21, 12);
   });
 
   it("keeps processing other anime when one row fails to refresh", async () => {
@@ -246,7 +301,7 @@ describe("runEpisodeCheck", () => {
       animeId: 2,
       episodeNumber: 12,
       notifiedAt: NOW,
-      delivered: true,
+      deliveryStatus: "pending",
     });
     expect(deps.notify).toHaveBeenCalledWith("Second", ui.notifications.newEpisodeBody(12));
   });
