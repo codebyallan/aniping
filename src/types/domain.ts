@@ -29,7 +29,7 @@ export const streamingEpisodeSchema = z.object({
 export type StreamingEpisode = z.infer<typeof streamingEpisodeSchema>;
 
 export const streamingPlatformLinkSchema = z.object({
-  site: z.string().min(1).max(120),
+  site: z.string().trim().min(1).max(120),
   url: httpsUrlSchema,
   language: z.string().max(80).nullable(),
 });

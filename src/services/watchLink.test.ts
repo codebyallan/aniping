@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseStreamingEpisodeNumber, resolveWatchLink } from "@/services/watchLink";
+import { orderPlatformLinks, parseStreamingEpisodeNumber, resolveWatchLink } from "@/services/watchLink";
 import { makeAnime } from "@/test/fixtures";
 
 const SERIES_URL = "https://anilist.co/anime/21";
@@ -221,5 +221,30 @@ describe("resolveWatchLink", () => {
       source: "streaming",
       site: null,
     });
+  });
+
+});
+
+describe("orderPlatformLinks", () => {
+  it("matches preferred names case-insensitively, handles aliases, and keeps other platforms", () => {
+    const links = [
+      { site: "Crunchyroll", url: CRUNCHYROLL_12, language: null },
+      {
+        site: "Amazon Prime Video",
+        url: "https://www.primevideo.com/detail/example",
+        language: "English",
+      },
+      { site: "HBO Max", url: "https://www.max.com/shows/example", language: null },
+      { site: "Netflix", url: "https://www.netflix.com/title/example", language: "Portuguese" },
+      { site: "Disney Plus", url: "https://www.disneyplus.com/series/example", language: null },
+      { site: "Prime Video", url: "https://www.primevideo.com/detail/duplicate", language: null },
+      { site: "Other Platform", url: "https://example.com/series", language: null },
+    ];
+
+    expect(
+      orderPlatformLinks(links, ["Disney+", "netflix", "Max", "Prime Video", "Crunchyroll"]).map(
+        ({ site }) => site,
+      ),
+    ).toEqual(["Disney Plus", "Netflix", "HBO Max", "Amazon Prime Video", "Crunchyroll", "Other Platform"]);
   });
 });

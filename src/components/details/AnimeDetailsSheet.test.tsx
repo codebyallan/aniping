@@ -82,7 +82,7 @@ describe("AnimeDetailsSheet", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("shows the series fallback label and opens the AniList page", async () => {
+  it("explains when AniList has no platform links and keeps AniList as a secondary action", async () => {
     const anime = makeAnime({
       status: "FINISHED",
       nextEpisodeNumber: null,
@@ -93,11 +93,10 @@ describe("AnimeDetailsSheet", () => {
     renderSheet(anime);
     const user = userEvent.setup();
 
-    const button = screen.getByRole("button", { name: ui.details.openPlatform });
-    expect(screen.getByText(ui.details.watchSourceSeries)).toBeInTheDocument();
+    expect(screen.getByText(ui.details.noPlatformLinks)).toBeInTheDocument();
     expect(screen.getByText(ui.anime.latestEpisode(12))).toBeInTheDocument();
 
-    await user.click(button);
+    await user.click(screen.getByRole("button", { name: ui.details.viewOnAniList }));
     expect(openMock).toHaveBeenCalledWith("https://anilist.co/anime/21");
   });
 
@@ -124,8 +123,10 @@ describe("AnimeDetailsSheet", () => {
     const user = userEvent.setup();
 
     expect(screen.getByText(ui.details.watchSourceManual)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: ui.details.watchEpisode }));
+    await user.click(screen.getByRole("button", { name: ui.details.openManualLink }));
     expect(openMock).toHaveBeenCalledWith("https://example.com/manual");
+    await user.click(screen.getByRole("button", { name: ui.details.watchEpisode }));
+    expect(openMock).toHaveBeenLastCalledWith("https://www.netflix.com/watch/example-12");
 
     const input = screen.getByLabelText(ui.details.manualLinkLabel);
     expect(input).toHaveValue("https://example.com/manual");
@@ -143,6 +144,65 @@ describe("AnimeDetailsSheet", () => {
 
     await user.click(screen.getByRole("button", { name: ui.details.manualLinkRemove }));
     expect(onSaveManualLink).toHaveBeenLastCalledWith(21, null);
+  });
+
+  it("orders manual, episode, preferred series pages, other pages, and AniList with link language", () => {
+    const anime = makeAnime({
+      manualWatchUrl: "https://example.com/manual",
+      nextEpisodeNumber: 13,
+      streamingEpisodes: sampleStreamingEpisodes,
+      platformLinks: [
+        {
+          site: "Crunchyroll",
+          url: "https://www.crunchyroll.com/series/one-piece",
+          language: "English",
+        },
+        {
+          site: "Prime Video",
+          url: "https://www.primevideo.com/detail/one-piece",
+          language: null,
+        },
+        {
+          site: "Netflix",
+          url: "https://www.netflix.com/title/one-piece",
+          language: "Português",
+        },
+      ],
+    });
+    renderSheet(anime);
+    const section = screen.getByRole("region", { name: ui.details.watchLinksLabel });
+    const labels = within(section)
+      .getAllByRole("button")
+      .map((button) => button.textContent ?? "");
+
+    expect(labels).toEqual([
+      ui.details.openManualLink,
+      ui.details.watchEpisode,
+      ui.details.openPlatformSeries("Netflix"),
+      ui.details.openPlatformSeries("Crunchyroll"),
+      ui.details.openPlatformSeries("Prime Video"),
+      ui.details.viewOnAniList,
+    ]);
+    expect(
+      within(section).getByText(ui.details.linkLanguage("Português")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: ui.details.openPlatformSeries("Netflix") }),
+    ).not.toHaveTextContent(/episode|episódio/i);
+  });
+
+  it("opens the platform series URL exactly as provided by AniList", async () => {
+    const url = "https://www.primevideo.com/detail/series-id";
+    renderSheet(
+      makeAnime({
+        platformLinks: [{ site: "Prime Video", url, language: null }],
+      }),
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.details.openPlatformSeries("Prime Video") }));
+
+    expect(openMock).toHaveBeenCalledWith(url);
   });
 
   it("follows an anime that is not followed and hides the manual link editor", async () => {

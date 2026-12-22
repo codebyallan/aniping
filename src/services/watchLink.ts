@@ -1,6 +1,6 @@
 import { latestAiredEpisode } from "@/services/episodes";
 import { httpsUrlSchema, isSafeHttpsUrl } from "@/services/url";
-import type { Anime } from "@/types/domain";
+import type { Anime, StreamingPlatformLink } from "@/types/domain";
 
 export type WatchSource = "manual" | "streaming" | "series";
 
@@ -33,28 +33,59 @@ export function parseStreamingEpisodeNumber(title: string): number | null {
   return parsed > 0 ? parsed : null;
 }
 
+export function normalizePlatformName(site: string): string {
+  const normalized = site
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/\+/g, "plus")
+    .replace(/[^a-z0-9]/g, "");
+
+  if (normalized === "amazonprimevideo" || normalized === "amazonvideo") {
+    return "primevideo";
+  }
+  if (normalized === "hbomax") {
+    return "max";
+  }
+  return normalized;
+}
+
 function platformRank(site: string, preferredPlatforms: readonly string[]): number {
-  const index = preferredPlatforms.indexOf(site);
+  const index = preferredPlatforms.findIndex(
+    (preferred) => normalizePlatformName(preferred) === normalizePlatformName(site),
+  );
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 }
 
-/**
- * Resolves where the "watch" button should go (D7). Order:
- *
- * 1. Saved manual https link.
- * 2. AniList streaming episode matching the latest aired episode, ordered by
- *    the preferred platforms setting. Non-https links are rejected, never
- *    upgraded.
- * 3. AniList series page.
- *
- * No URL is ever constructed or guessed. Returns null only when even the
- * stored series page is not a valid https URL (e.g. a corrupted row).
- */
-export function resolveWatchLink(anime: WatchAnime, preferredPlatforms: readonly string[]): WatchLink | null {
-  if (anime.manualWatchUrl !== null && isSafeHttpsUrl(anime.manualWatchUrl)) {
-    return { url: anime.manualWatchUrl, source: "manual", site: null };
-  }
+export function orderPlatformLinks(
+  links: readonly StreamingPlatformLink[],
+  preferredPlatforms: readonly string[],
+): StreamingPlatformLink[] {
+  const byPlatform = new Map<string, { link: StreamingPlatformLink; index: number }>();
+  links.forEach((link, index) => {
+    const key = normalizePlatformName(link.site);
+    if (!byPlatform.has(key)) {
+      byPlatform.set(key, { link, index });
+    }
+  });
 
+  return [...byPlatform.values()]
+    .sort(
+      (first, second) =>
+        platformRank(first.link.site, preferredPlatforms) - platformRank(second.link.site, preferredPlatforms) ||
+        first.index - second.index,
+    )
+    .map(({ link }) => link);
+}
+
+/**
+ * Resolves the AniList streaming episode for the latest episode that has aired.
+ * Non-https links are rejected, never upgraded.
+ */
+export function resolveLatestEpisodeLink(
+  anime: WatchAnime,
+  preferredPlatforms: readonly string[],
+): WatchLink | null {
   const latest = latestAiredEpisode(anime);
   if (latest !== null && latest > 0) {
     const preferred = preferredPlatforms.slice(0, 50);
@@ -78,6 +109,22 @@ export function resolveWatchLink(anime: WatchAnime, preferredPlatforms: readonly
         site: best.episode.site.trim().length > 0 ? best.episode.site.trim() : null,
       };
     }
+  }
+  return null;
+}
+
+/**
+ * Resolves the primary watch target for callers that need a single fallback.
+ * No URL is constructed or guessed.
+ */
+export function resolveWatchLink(anime: WatchAnime, preferredPlatforms: readonly string[]): WatchLink | null {
+  if (anime.manualWatchUrl !== null && isSafeHttpsUrl(anime.manualWatchUrl)) {
+    return { url: anime.manualWatchUrl, source: "manual", site: null };
+  }
+
+  const latestEpisodeLink = resolveLatestEpisodeLink(anime, preferredPlatforms);
+  if (latestEpisodeLink !== null) {
+    return latestEpisodeLink;
   }
 
   const seriesUrl = httpsUrlSchema.safeParse(anime.siteUrl);

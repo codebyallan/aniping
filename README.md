@@ -8,7 +8,8 @@ episodes air, and open available streaming links.
 - Search AniList and follow anime locally.
 - See upcoming episodes and live countdowns.
 - Receive one native notification per new episode.
-- Choose preferred streaming platforms or save a manual watch link.
+- Open AniList-listed streaming platform series pages and latest aired episode links when provided.
+- Choose preferred platforms or save a manual watch link.
 - Configure the check interval, notifications, language, and startup behavior.
 - Export and import a validated JSON backup.
 - Use a theme-matched title bar with native window controls.
