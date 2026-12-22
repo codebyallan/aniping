@@ -3,6 +3,7 @@
     "enableGTKAppId": true
   },
   "bundle": {
+    "targets": ["deb", "rpm", "appimage", "pacman"],
     "linux": {
       "deb": {
         "desktopTemplate": "desktop-template.hbs",

@@ -814,33 +814,38 @@ pub async fn import_backup(app: AppHandle, backup_json: String) -> Result<(), St
 }
 
 #[cfg(unix)]
-fn write_private_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
-    use std::io::Write;
+fn open_private_file(path: &std::path::Path) -> std::io::Result<fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
 
-    let mut file = fs::OpenOptions::new()
+    fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(path)
-        .map_err(|error| {
-            eprintln!("Failed to create backup file: {error}");
-            "Could not write the backup file".to_owned()
-        })?;
+}
+
+#[cfg(not(unix))]
+fn open_private_file(path: &std::path::Path) -> std::io::Result<fs::File> {
+    // Windows relies on per-user %APPDATA% ACLs; keep create_new to avoid clobbering.
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+}
+
+fn write_private_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+
+    let mut file = open_private_file(path).map_err(|error| {
+        eprintln!("Failed to create backup file: {error}");
+        "Could not write the backup file".to_owned()
+    })?;
     file.write_all(bytes).map_err(|error| {
         let _ = fs::remove_file(path);
         eprintln!("Failed to write backup file: {error}");
         "Could not write the backup file".to_owned()
     })?;
     Ok(())
-}
-
-#[cfg(not(unix))]
-fn write_private_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
-    fs::write(path, bytes).map_err(|error| {
-        eprintln!("Failed to write backup file: {error}");
-        "Could not write the backup file".to_owned()
-    })
 }
 
 #[cfg(unix)]
@@ -859,7 +864,8 @@ mod tests {
     use super::{
         BACKUP_APP, BACKUP_VERSION, BackupAnime, BackupFile, BackupNotification,
         BackupPlatformLink, BackupSettings, BackupStreamingEpisode, LEGACY_BACKUP_APP,
-        MAX_BACKUP_BYTES, export_from_pool, import_into_pool, parse_backup_json,
+        MAX_BACKUP_BYTES, backup_filename, export_from_pool, import_into_pool, parse_backup_json,
+        write_private_file,
     };
     use sqlx::SqlitePool;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -1243,5 +1249,46 @@ mod tests {
             .await
             .expect("count anime");
         assert_eq!(count, 1, "partial import must be rolled back");
+    }
+
+    #[test]
+    fn backup_filename_avoids_windows_reserved_characters() {
+        let name = backup_filename().expect("backup filename");
+        assert!(name.starts_with("aniping-backup-"));
+        assert!(name.ends_with(".json"));
+        for reserved in ['<', '>', ':', '"', '/', '\\', '|', '?', '*'] {
+            assert!(
+                !name.contains(reserved),
+                "filename {name} must not contain {reserved}"
+            );
+        }
+    }
+
+    #[test]
+    fn write_private_file_creates_new_file_and_refuses_overwrite() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock is after unix epoch")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "aniping-private-file-{}-{unique}.json",
+            std::process::id()
+        ));
+
+        write_private_file(&path, b"initial").expect("write new file");
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read new file"),
+            "initial"
+        );
+        assert!(
+            write_private_file(&path, b"overwrite").is_err(),
+            "existing file must not be overwritten"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read original content"),
+            "initial"
+        );
+
+        let _ = std::fs::remove_file(&path);
     }
 }

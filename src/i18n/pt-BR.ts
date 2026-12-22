@@ -13,7 +13,7 @@ export const ptBR = {
     settings: "Configurações",
   },
   sidebar: {
-    footer: "Desktop Linux • v0.1.8",
+    footer: "Desktop • v0.1.8",
     collapse: "Recolher menu",
     expand: "Expandir menu",
   },
@@ -213,7 +213,7 @@ export const ptBR = {
     },
     system: {
       title: "Sistema",
-      description: "Integração com a sessão do Linux.",
+      description: "Integração com a sessão do sistema.",
       startWithSystemLabel: "Iniciar com o sistema",
       startWithSystemDescription:
         "Abre o AniPing na bandeja ao entrar na sessão, sem mostrar a janela.",

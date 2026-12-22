@@ -15,7 +15,7 @@ export const enUS = {
     settings: "Settings",
   },
   sidebar: {
-    footer: "Linux Desktop • v0.1.8",
+    footer: "Desktop • v0.1.8",
     collapse: "Collapse menu",
     expand: "Expand menu",
   },
@@ -214,7 +214,7 @@ export const enUS = {
     },
     system: {
       title: "System",
-      description: "Linux desktop integration.",
+      description: "Desktop integration.",
       startWithSystemLabel: "Start with system",
       startWithSystemDescription: "Start AniPing in the tray when you sign in, without opening a window.",
       autostartError: "Could not update the startup setting.",
