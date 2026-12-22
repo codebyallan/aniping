@@ -2,7 +2,7 @@ import { Clock, Tv2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { ui } from "@/i18n";
-import { primaryTitle, secondaryTitle, statusBadgeVariant } from "@/lib/anime";
+import { primaryTitle, secondaryTitle } from "@/lib/anime";
 import { countdownValue } from "@/lib/countdown";
 import { latestAiredEpisode } from "@/services/episodes";
 import { getCountdown } from "@/services/countdown";
@@ -48,7 +48,7 @@ export function FollowingCard({ anime, nowMs, onOpenDetails }: FollowingCardProp
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent" />
-        <Badge variant={statusBadgeVariant(anime.status)} className="absolute top-2 left-2">
+        <Badge variant="cover" className="absolute top-2 left-2">
           {ui.anime.status[anime.status]}
         </Badge>
       </div>

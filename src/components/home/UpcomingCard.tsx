@@ -43,7 +43,7 @@ export function UpcomingCard({ anime, nowMs, onOpenDetails }: UpcomingCardProps)
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
-        <Badge variant="default" className="absolute top-3 left-3 bg-[#261B30]/90">
+        <Badge variant="cover" className="absolute top-3 left-3">
           {ui.anime.status[anime.status]}
         </Badge>
       </div>
