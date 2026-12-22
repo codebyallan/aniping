@@ -51,19 +51,56 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test
 
-      - run: pnpm tauri build --bundles deb,rpm
+      - name: Build Linux bundles
+        env:
+          NO_STRIP: true
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: pnpm tauri build --bundles deb,rpm,appimage,pacman
 
       - uses: actions/upload-artifact@v7
         with:
           name: aniping-linux
+          include-hidden-files: true
           path: |
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/pacman/*.tar.gz
+            src-tauri/target/release/bundle/pacman/PKGBUILD
+            src-tauri/target/release/bundle/pacman/.SRCINFO
+          if-no-files-found: error
+
+  arch-package:
+    needs: build
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:base-devel
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: aniping-linux
+          path: packages
+
+      - name: Build pacman package
+        run: |
+          printf '\nOPTIONS+=(!strip !debug)\n' >> /etc/makepkg.conf
+          useradd -m builder
+          mkdir -p /tmp/arch-build
+          cp -a packages/pacman/. /tmp/arch-build/
+          chown -R builder:builder /tmp/arch-build
+          su -s /bin/bash builder -c "cd /tmp/arch-build && makepkg --nodeps --noconfirm --skippgpcheck"
+          mkdir -p dist-arch
+          cp /tmp/arch-build/*.pkg.tar.zst dist-arch/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aniping-arch
+          path: dist-arch/*.pkg.tar.zst
           if-no-files-found: error
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, arch-package]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -75,6 +112,11 @@ jobs:
           name: aniping-linux
           path: packages
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: aniping-arch
+          path: packages/arch
+
       - name: Extract release notes from CHANGELOG.md
         run: |
           awk -v v="[${GITHUB_REF_NAME#v}]" '/^## /{p=index($0,v)>0; next} p' CHANGELOG.md > notes.md
@@ -84,7 +126,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" packages/deb/*.deb packages/rpm/*.rpm \
+          gh release create "$GITHUB_REF_NAME" \
+            packages/deb/*.deb \
+            packages/rpm/*.rpm \
+            packages/appimage/*.AppImage \
+            packages/arch/*.pkg.tar.zst \
+            packages/pacman/*.tar.gz \
+            packages/pacman/PKGBUILD \
+            packages/pacman/.SRCINFO \
             --title "AniPing $GITHUB_REF_NAME" \
             --notes-file notes.md \
             --verify-tag

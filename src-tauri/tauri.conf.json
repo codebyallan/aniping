@@ -33,7 +33,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "rpm"],
+    "targets": ["deb", "rpm", "appimage", "pacman"],
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
     "category": "Video",
     "shortDescription": "Track anime and get notified when new episodes air.",
     "longDescription": "AniPing is a Linux desktop app for following anime, getting new episode notifications, and finding where to watch.",

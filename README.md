@@ -30,6 +30,20 @@ episodes air, and open available streaming links.
 The app uses English (US) by default. Brazilian Portuguese is available in **Settings → Language**.
 Your selection is saved locally and included in backups.
 
+## Releases
+
+Download prebuilt Linux packages from the [latest GitHub release](https://github.com/codebyallan/aniping/releases/latest).
+
+| Format | Distributions | Install |
+| --- | --- | --- |
+| `.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS | `sudo apt install ./AniPing_*.deb` |
+| `.rpm` | Fedora, RHEL, Nobara, openSUSE | `sudo dnf install ./AniPing-*.rpm` |
+| `.pkg.tar.zst` | Arch Linux, Manjaro, EndeavourOS, CachyOS | `sudo pacman -U ./aniping-bin-*.pkg.tar.zst` |
+| `.AppImage` | Universal Linux | `chmod +x AniPing_*.AppImage && ./AniPing_*.AppImage` |
+
+Each release also includes `PKGBUILD`, `.SRCINFO`, and the corresponding `.tar.gz` archive for
+Arch-based systems if you prefer to build the package locally with `makepkg -si`.
+
 ## Requirements
 
 - Linux with a GTK 3 desktop and WebKitGTK 4.1.
@@ -39,7 +53,8 @@ Your selection is saved locally and included in backups.
 
 Package names vary by distribution. For example, Fedora-based systems generally use GTK 3,
 WebKitGTK 4.1, and AppIndicator development packages; Debian-based systems use the corresponding
-`libgtk-3-dev`, `libwebkit2gtk-4.1-dev`, and Ayatana AppIndicator development packages.
+`libgtk-3-dev`, `libwebkit2gtk-4.1-dev`, and Ayatana AppIndicator development packages;
+Arch-based systems use `gtk3`, `webkit2gtk-4.1`, and `libayatana-appindicator`.
 
 ## Development
 
@@ -64,7 +79,15 @@ Build Linux packages:
 pnpm tauri build
 ```
 
-The Tauri bundler writes packages under `src-tauri/target/release/bundle/`.
+The Tauri bundler writes packages under `src-tauri/target/release/bundle/`:
+
+- `deb/` — `.deb` (Debian, Ubuntu, Linux Mint, Pop!_OS)
+- `rpm/` — `.rpm` (Fedora, RHEL, Nobara, openSUSE)
+- `appimage/` — `.AppImage` (universal portable Linux binary)
+- `pacman/` — `PKGBUILD`, `.SRCINFO`, and `.tar.gz` (Arch Linux, Manjaro, EndeavourOS, CachyOS)
+
+On Arch Linux, release builds also include a ready-to-install `.pkg.tar.zst` package built from the
+generated `PKGBUILD`.
 
 ## Data and privacy
 

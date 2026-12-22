@@ -15,6 +15,21 @@
         "files": {
           "/usr/share/applications/aniping.desktop": "aniping.desktop"
         }
+      },
+      "pacman": {
+        "pkgname": "aniping-bin",
+        "depends": [
+          "gtk3",
+          "webkit2gtk-4.1",
+          "libsoup3",
+          "hicolor-icon-theme",
+          "desktop-file-utils",
+          "libayatana-appindicator"
+        ],
+        "desktopTemplate": "desktop-template.hbs",
+        "files": {
+          "/usr/share/applications/aniping.desktop": "aniping.desktop"
+        }
       }
     }
   }
