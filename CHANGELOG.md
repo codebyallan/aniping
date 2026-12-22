@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.0] - 2026-12-22
+
+### Fixed
+
+- Disable the WebKitGTK DMA-BUF renderer on Linux to fix a small jump in the Home carousels.
+
 ## [0.1.9] - 2026-12-22
 
 ### Added

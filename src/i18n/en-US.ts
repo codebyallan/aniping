@@ -15,7 +15,7 @@ export const enUS = {
     settings: "Settings",
   },
   sidebar: {
-    footer: "Desktop • v0.1.9",
+    footer: "Desktop • v0.2.0",
     collapse: "Collapse menu",
     expand: "Expand menu",
   },
