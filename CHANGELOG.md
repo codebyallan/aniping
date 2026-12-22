@@ -2,12 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.1.8] - 2026-12-22
+
+### Added
+
+- Add Arch Linux (`.pkg.tar.zst`, `PKGBUILD`, `.SRCINFO`) and AppImage release builds alongside `.deb` and `.rpm`, and document installation options in the README.
 
 ### Changed
 
 - Turn the sidebar TV logo into the only collapse/expand button with a 150ms hover and focus-visible icon crossfade, tooltip in both states, fixed logo position, and collapsed navigation items moved up to fill the removed button's space.
 - Update sidebar toggle labels to `"Recolher menu"` / `"Expandir menu"` (`pt-BR`) and `"Collapse menu"` / `"Expand menu"` (`en-US`).
+- Update the sidebar footer version label in `en-US` and `pt-BR`.
 
 ## [0.1.7] - 2026-12-22
 
