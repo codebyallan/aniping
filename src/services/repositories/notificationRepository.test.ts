@@ -3,10 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, type SqlExecutor } from "@/services/db";
 import {
   claimEpisodeNotification,
+  countUnreadEpisodeNotifications,
+  hideAllDeliveredEpisodeNotifications,
+  listDeliveredEpisodeNotifications,
   listFailedEpisodeNotifications,
+  markEpisodeNotificationRead,
   markEpisodeNotificationDelivered,
   markEpisodeNotificationFailed,
+  setEpisodeNotificationHidden,
 } from "@/services/repositories/notificationRepository";
+import { makeAnime, makeAnimeRow } from "@/test/fixtures";
 
 vi.mock("@/services/db", () => ({ getDb: vi.fn() }));
 
@@ -80,6 +86,24 @@ describe("claimEpisodeNotification", () => {
     expect(execute).toHaveBeenCalledTimes(2);
   });
 
+  it("does not claim an already delivered episode again after it was hidden", async () => {
+    const { execute } = mockExecutor();
+    execute.mockResolvedValueOnce({ rowsAffected: 0 }).mockResolvedValueOnce({ rowsAffected: 0 });
+
+    await expect(
+      claimEpisodeNotification({
+        animeId: 21,
+        episodeNumber: 1182,
+        notifiedAt: 1_700_000_200,
+        deliveryStatus: "pending",
+      }),
+    ).resolves.toBe(false);
+
+    expect(execute.mock.calls[0]?.[0]).toContain("INSERT OR IGNORE INTO episode_notifications");
+    expect(execute.mock.calls[0]?.[0]).not.toContain("DELETE");
+    expect(execute.mock.calls[1]?.[0]).toContain("delivery_status = 'failed'");
+  });
+
   it("rejects invalid identifiers before touching the database", async () => {
     const { execute } = mockExecutor();
 
@@ -101,6 +125,79 @@ describe("claimEpisodeNotification", () => {
     ).rejects.toThrow();
 
     expect(execute).not.toHaveBeenCalled();
+  });
+});
+
+describe("delivered notification state", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("lists delivered visible rows newest first and retains unfollowed anime", async () => {
+    const { select } = mockExecutor();
+    select.mockResolvedValue([
+      {
+        ...makeAnimeRow({ is_following: 0 }),
+        anime_id: 21,
+        episode_number: 12,
+        notified_at: 200,
+        is_read: 0,
+        is_hidden: 0,
+      },
+    ]);
+
+    await expect(listDeliveredEpisodeNotifications()).resolves.toEqual([
+      {
+        animeId: 21,
+        episodeNumber: 12,
+        notifiedAt: 200,
+        isRead: false,
+        anime: makeAnime(),
+      },
+    ]);
+    expect(select.mock.calls[0]?.[0]).toContain("n.delivery_status = 'delivered'");
+    expect(select.mock.calls[0]?.[0]).toContain("n.is_hidden = 0");
+    expect(select.mock.calls[0]?.[0]).toContain("ORDER BY n.notified_at DESC, n.id DESC");
+    expect(select.mock.calls[0]?.[0]).not.toContain("is_following = 1");
+  });
+
+  it("counts only visible delivered unread notifications", async () => {
+    const { select } = mockExecutor();
+    select.mockResolvedValue([{ unread_count: 3 }]);
+
+    await expect(countUnreadEpisodeNotifications()).resolves.toBe(3);
+    expect(select.mock.calls[0]?.[0]).toContain("delivery_status = 'delivered'");
+    expect(select.mock.calls[0]?.[0]).toContain("is_read = 0");
+    expect(select.mock.calls[0]?.[0]).toContain("is_hidden = 0");
+  });
+
+  it("marks an item read, hides/restores it, and clears all without deleting records", async () => {
+    const { execute } = mockExecutor();
+    execute.mockResolvedValue({ rowsAffected: 1 });
+
+    await markEpisodeNotificationRead(21, 12);
+    await setEpisodeNotificationHidden(21, 12, true);
+    await setEpisodeNotificationHidden(21, 12, false);
+    await hideAllDeliveredEpisodeNotifications();
+
+    expect(execute.mock.calls[0]?.[0]).toContain("SET is_read = 1");
+    expect(execute.mock.calls[1]?.[0]).toContain("SET is_hidden = $3");
+    expect(execute.mock.calls[1]?.[1]).toEqual([21, 12, 1]);
+    expect(execute.mock.calls[2]?.[1]).toEqual([21, 12, 0]);
+    expect(execute.mock.calls[3]?.[0]).toContain("SET is_hidden = 1");
+    expect(execute.mock.calls.every(([query]) => !query.includes("DELETE"))).toBe(true);
+  });
+
+  it("reports a read or visibility update for a missing delivered record", async () => {
+    const { execute } = mockExecutor();
+    execute.mockResolvedValue({ rowsAffected: 0 });
+
+    await expect(markEpisodeNotificationRead(21, 12)).rejects.toThrow(
+      "Could not mark episode notification as read",
+    );
+    await expect(setEpisodeNotificationHidden(21, 12, true)).rejects.toThrow(
+      "Could not update episode notification visibility",
+    );
   });
 });
 

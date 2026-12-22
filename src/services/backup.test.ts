@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 3,
+    version: 4,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -47,6 +47,8 @@ function makeBackup(): Backup {
         notifiedAt: 1_700_000_000,
         delivered: 1,
         deliveryStatus: "delivered",
+        isRead: false,
+        isHidden: false,
       },
     ],
     settings: {
@@ -93,7 +95,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 and 2 and current version 3 backups", () => {
+  it("accepts legacy versions 1 through 3 and current version 4 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -102,7 +104,8 @@ describe("backup validation", () => {
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), app: "animetrack", version: 2 })).app).toBe(
       "animetrack",
     );
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 4 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 3 })).version).toBe(3);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 5 }))).toThrow(
       BackupError,
     );
   });
@@ -189,18 +192,25 @@ describe("backup validation", () => {
   });
 
   it("accepts old notification rows and validates delivery status in new backups", () => {
-    const legacy = makeBackup();
-    legacy.app = "animetrack";
-    legacy.version = 1;
-    const legacyNotification = legacy.notifications[0];
-    if (legacyNotification === undefined) {
+    const currentNotification = makeBackup().notifications[0];
+    if (currentNotification === undefined) {
       throw new Error("Expected a notification");
     }
-    const { deliveryStatus: _deliveryStatus, ...legacyRow } = legacyNotification;
-    legacy.notifications[0] = legacyRow;
-    expect(parseBackupText(JSON.stringify(legacy)).notifications[0]).not.toHaveProperty(
-      "deliveryStatus",
-    );
+    const {
+      deliveryStatus: _deliveryStatus,
+      isRead: _isRead,
+      isHidden: _isHidden,
+      ...legacyRow
+    } = currentNotification;
+    const legacy = {
+      ...makeBackup(),
+      app: "animetrack",
+      version: 1,
+      notifications: [legacyRow],
+    };
+    const parsedLegacy = parseBackupText(JSON.stringify(legacy)).notifications[0];
+    expect(parsedLegacy).not.toHaveProperty("deliveryStatus");
+    expect(parsedLegacy).toMatchObject({ isRead: false, isHidden: false });
 
     const unknownDelivery = makeBackup();
     const legacyDelivery = unknownDelivery.notifications[0];
@@ -220,6 +230,31 @@ describe("backup validation", () => {
     }
     notification.deliveryStatus = "failed";
     expect(() => parseBackupText(JSON.stringify(inconsistent))).toThrow(BackupError);
+  });
+
+  it("preserves read and hidden state in current backups while defaulting it for older backups", () => {
+    const current = makeBackup();
+    const currentNotification = current.notifications[0];
+    if (currentNotification === undefined) {
+      throw new Error("Expected a notification");
+    }
+    currentNotification.isRead = true;
+    currentNotification.isHidden = true;
+    expect(parseBackupText(JSON.stringify(current)).notifications[0]).toMatchObject({
+      isRead: true,
+      isHidden: true,
+    });
+
+    const legacyBaseNotification = makeBackup().notifications[0];
+    if (legacyBaseNotification === undefined) {
+      throw new Error("Expected a notification");
+    }
+    const { isRead: _isRead, isHidden: _isHidden, ...legacyNotification } = legacyBaseNotification;
+    const legacy = { ...makeBackup(), version: 3, notifications: [legacyNotification] };
+    expect(parseBackupText(JSON.stringify(legacy)).notifications[0]).toMatchObject({
+      isRead: false,
+      isHidden: false,
+    });
   });
 
   it("reads a valid backup file", async () => {

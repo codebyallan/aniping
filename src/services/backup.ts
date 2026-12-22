@@ -32,6 +32,8 @@ const backupNotificationSchema = z
     notifiedAt: z.number().int().nonnegative(),
     delivered: z.union([z.literal(0), z.literal(1)]),
     deliveryStatus: z.enum(["pending", "delivered", "failed", "skipped", "unknown"]).optional(),
+    isRead: z.boolean().default(false),
+    isHidden: z.boolean().default(false),
   })
   .strict()
   .refine(
@@ -57,7 +59,7 @@ const backupSettingsSchema = z
 export const backupSchema = z
   .object({
     app: z.enum(["aniping", "animetrack"]),
-    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
     notifications: z.array(backupNotificationSchema).max(MAX_BACKUP_NOTIFICATIONS),

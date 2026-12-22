@@ -23,7 +23,7 @@ pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 3;
+const BACKUP_VERSION: u32 = 4;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 
 const STATUSES: [&str; 5] = [
@@ -59,7 +59,7 @@ const SELECT_ANIME_SQL: &str = "
 ";
 
 const SELECT_NOTIFICATIONS_SQL: &str = "
-  SELECT anime_id, episode_number, notified_at, delivered, delivery_status
+  SELECT anime_id, episode_number, notified_at, delivered, delivery_status, is_read, is_hidden
   FROM episode_notifications
   ORDER BY anime_id, episode_number
 ";
@@ -78,8 +78,8 @@ const INSERT_ANIME_SQL: &str = "
 
 const INSERT_NOTIFICATION_SQL: &str = "
   INSERT INTO episode_notifications (
-    anime_id, episode_number, notified_at, delivered, delivery_status
-  ) VALUES ($1, $2, $3, $4, $5)
+    anime_id, episode_number, notified_at, delivered, delivery_status, is_read, is_hidden
+  ) VALUES ($1, $2, $3, $4, $5, $6, $7)
 ";
 
 const INSERT_SETTING_SQL: &str = "
@@ -157,6 +157,10 @@ pub struct BackupNotification {
     pub delivered: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery_status: Option<String>,
+    #[serde(default)]
+    pub is_read: bool,
+    #[serde(default)]
+    pub is_hidden: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -178,6 +182,7 @@ impl BackupFile {
             1 => self.app == LEGACY_BACKUP_APP,
             2 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
             3 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
+            4 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
             _ => false,
         };
         if !valid_app {
@@ -527,6 +532,8 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
             notified_at: row.try_get("notified_at").map_err(row_error)?,
             delivered: u8::from(delivered != 0),
             delivery_status: Some(delivery_status),
+            is_read: row.try_get::<i64, _>("is_read").map_err(row_error)? != 0,
+            is_hidden: row.try_get::<i64, _>("is_hidden").map_err(row_error)? != 0,
         });
     }
 
@@ -667,6 +674,8 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .bind(notification.notified_at)
             .bind(i64::from(notification.delivered_flag()))
             .bind(notification.delivery_status())
+            .bind(i64::from(notification.is_read))
+            .bind(i64::from(notification.is_hidden))
             .execute(&mut *transaction)
             .await
             .map_err(db_error)?;
@@ -865,6 +874,12 @@ mod tests {
             .execute(&pool)
             .await
             .expect("platform links");
+        sqlx::raw_sql(include_str!(
+            "../migrations/0005_notification_read_hidden_state.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("notification read and hidden state");
         pool
     }
 
@@ -918,6 +933,8 @@ mod tests {
                     notified_at: 1_699_999_000,
                     delivered: 0,
                     delivery_status: Some("skipped".to_owned()),
+                    is_read: false,
+                    is_hidden: false,
                 },
                 BackupNotification {
                     anime_id: 21,
@@ -925,6 +942,8 @@ mod tests {
                     notified_at: 1_700_000_000,
                     delivered: 0,
                     delivery_status: Some("failed".to_owned()),
+                    is_read: false,
+                    is_hidden: false,
                 },
                 BackupNotification {
                     anime_id: 21,
@@ -932,6 +951,8 @@ mod tests {
                     notified_at: 1_700_000_100,
                     delivered: 1,
                     delivery_status: Some("delivered".to_owned()),
+                    is_read: true,
+                    is_hidden: true,
                 },
             ],
             settings: BackupSettings {
@@ -979,10 +1000,10 @@ mod tests {
             .as_array_mut()
             .expect("notifications array")
         {
-            notification
-                .as_object_mut()
-                .expect("notification object")
-                .remove("deliveryStatus");
+            let object = notification.as_object_mut().expect("notification object");
+            object.remove("deliveryStatus");
+            object.remove("isRead");
+            object.remove("isHidden");
         }
 
         let parsed: BackupFile = serde_json::from_value(legacy).expect("legacy backup");
@@ -990,6 +1011,12 @@ mod tests {
         assert_eq!(parsed.notifications[0].delivery_status(), "skipped");
         assert_eq!(parsed.notifications[0].delivered_flag(), 0);
         assert_eq!(parsed.notifications[2].delivery_status(), "unknown");
+        assert!(
+            parsed
+                .notifications
+                .iter()
+                .all(|notification| !notification.is_read && !notification.is_hidden)
+        );
         assert!(parsed.anime[0].platform_links.is_empty());
     }
 
@@ -1014,7 +1041,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 4;
+        backup.version = 5;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
@@ -1084,10 +1111,10 @@ mod tests {
             .as_array_mut()
             .expect("notifications array")
         {
-            notification
-                .as_object_mut()
-                .expect("notification object")
-                .remove("deliveryStatus");
+            let object = notification.as_object_mut().expect("notification object");
+            object.remove("deliveryStatus");
+            object.remove("isRead");
+            object.remove("isHidden");
         }
         let backup: BackupFile = serde_json::from_value(legacy).expect("legacy backup");
 
@@ -1110,6 +1137,12 @@ mod tests {
                 .notifications
                 .iter()
                 .all(|notification| notification.delivered == 0)
+        );
+        assert!(
+            exported
+                .notifications
+                .iter()
+                .all(|notification| !notification.is_read && !notification.is_hidden)
         );
     }
 

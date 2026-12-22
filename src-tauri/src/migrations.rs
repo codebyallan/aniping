@@ -30,6 +30,12 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0004_add_platform_links.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 5,
+            description: "persist notification read and hidden state",
+            sql: include_str!("../migrations/0005_notification_read_hidden_state.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -96,7 +102,7 @@ mod tests {
                 .fetch_all(&pool)
                 .await
                 .expect("migration versions");
-        assert_eq!(versions, vec![1, 2, 3, 4]);
+        assert_eq!(versions, vec![1, 2, 3, 4, 5]);
 
         let mut tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -147,6 +153,13 @@ mod tests {
         .expect("first claim");
         assert_eq!(first.rows_affected(), 1);
 
+        sqlx::query(
+            "UPDATE episode_notifications SET is_hidden = 1 WHERE anime_id = 21 AND episode_number = 1101",
+        )
+        .execute(&pool)
+        .await
+        .expect("hide notification");
+
         let duplicate = sqlx::query(
             "INSERT OR IGNORE INTO episode_notifications (anime_id, episode_number, notified_at, delivered) VALUES (21, 1101, 2001, 1)",
         )
@@ -156,8 +169,14 @@ mod tests {
         assert_eq!(
             duplicate.rows_affected(),
             0,
-            "same episode must not be claimed twice"
+            "hiding a notification must not allow the same episode to be claimed again"
         );
+        let history_count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM episode_notifications WHERE anime_id = 21 AND episode_number = 1101")
+                .fetch_one(&pool)
+                .await
+                .expect("hidden notification history remains");
+        assert_eq!(history_count, 1);
 
         let invalid_id = sqlx::query(
             "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) VALUES (0, 'x', 'FINISHED', 'https://anilist.co/anime/0', 1, 1)",
@@ -272,6 +291,50 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn notification_state_migration_defaults_existing_rows_to_unread_and_visible() {
+        let pool = memory_pool().await;
+        for migration in [
+            include_str!("../migrations/0001_initial.sql"),
+            include_str!("../migrations/0002_notification_history_index.sql"),
+            include_str!("../migrations/0003_notification_delivery_status.sql"),
+            include_str!("../migrations/0004_add_platform_links.sql"),
+        ] {
+            sqlx::raw_sql(migration)
+                .execute(&pool)
+                .await
+                .expect("legacy migrations");
+        }
+        sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) \
+             VALUES (21, 'ONE PIECE', 'RELEASING', 'https://anilist.co/anime/21', 1000, 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert anime");
+        sqlx::query(
+            "INSERT INTO episode_notifications (anime_id, episode_number, notified_at, delivered, delivery_status) \
+             VALUES (21, 1, 2000, 1, 'delivered')",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert notification");
+
+        sqlx::raw_sql(include_str!(
+            "../migrations/0005_notification_read_hidden_state.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("notification state migration");
+
+        let state: (i64, i64) =
+            sqlx::query_as("SELECT is_read, is_hidden FROM episode_notifications")
+                .fetch_one(&pool)
+                .await
+                .expect("read default state");
+        assert_eq!(state, (0, 0));
+    }
+
+    #[tokio::test]
     async fn data_and_migration_versions_survive_reconnect() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -322,7 +385,7 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .expect("count migrations");
-            assert_eq!(applied, 4, "migrations are recorded once");
+            assert_eq!(applied, 5, "migrations are recorded once");
             pool.close().await;
         }
 
