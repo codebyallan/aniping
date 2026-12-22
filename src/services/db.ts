@@ -1,7 +1,7 @@
 import Database from "@tauri-apps/plugin-sql";
 
 /** Must match `DATABASE_URL` in `src-tauri/src/migrations.rs`. */
-export const DATABASE_URL = "sqlite:animetrack.db";
+export const DATABASE_URL = "sqlite:aniping.db";
 
 export interface ExecuteResult {
   rowsAffected: number;

@@ -1,7 +1,7 @@
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 /// Connection string used by both the frontend SQL client and the Rust commands.
-pub const DATABASE_URL: &str = "sqlite:animetrack.db";
+pub const DATABASE_URL: &str = "sqlite:aniping.db";
 
 /// Ordered schema migrations. SQL lives in `src-tauri/migrations/`.
 pub fn migrations() -> Vec<Migration> {

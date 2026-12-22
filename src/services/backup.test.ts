@@ -305,8 +305,8 @@ describe("backup native commands", () => {
   });
 
   it("returns the exported path and validates the command result", async () => {
-    invokeMock.mockResolvedValueOnce("/home/user/.config/com.animetrack.desktop/backups/a.json");
-    await expect(exportBackup()).resolves.toContain("animetrack.desktop/backups/a.json");
+    invokeMock.mockResolvedValueOnce("/home/user/.config/com.aniping.desktop/backups/a.json");
+    await expect(exportBackup()).resolves.toContain("aniping.desktop/backups/a.json");
 
     invokeMock.mockResolvedValueOnce(42);
     await expect(exportBackup()).rejects.toThrow();

@@ -5,6 +5,10 @@ mod text_guard;
 mod tray;
 mod url_guard;
 
+use std::ffi::OsStr;
+use std::fs;
+use std::io;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -16,6 +20,65 @@ use tauri_plugin_opener::OpenerExt;
 use crate::migrations::{DATABASE_URL, migrations};
 use crate::scheduler::CheckScheduler;
 use crate::tray::TrayItems;
+
+const LEGACY_APP_CONFIG_DIRECTORY: &str = "com.animetrack.desktop";
+
+fn migrate_legacy_app_config(legacy_directory: &Path, current_directory: &Path) -> io::Result<()> {
+    if !legacy_directory.exists() {
+        return Ok(());
+    }
+
+    fs::create_dir_all(current_directory)?;
+    for entry in fs::read_dir(legacy_directory)? {
+        let entry = entry?;
+        let old_name = entry.file_name();
+        let new_name = match old_name.to_str() {
+            Some("animetrack.db") => OsStr::new("aniping.db"),
+            Some("animetrack.db-shm") => OsStr::new("aniping.db-shm"),
+            Some("animetrack.db-wal") => OsStr::new("aniping.db-wal"),
+            Some("animetrack.db-journal") => OsStr::new("aniping.db-journal"),
+            _ => &old_name,
+        };
+        let destination = current_directory.join(new_name);
+        move_legacy_path(&entry.path(), &destination)?;
+    }
+
+    let remaining = fs::read_dir(legacy_directory)?.collect::<Result<Vec<_>, _>>()?;
+    if remaining.is_empty() {
+        fs::remove_dir(legacy_directory)?;
+    } else {
+        eprintln!(
+            "Legacy AniPing data remains at {} because destination files already exist",
+            legacy_directory.display()
+        );
+    }
+    Ok(())
+}
+
+fn move_legacy_path(source: &Path, destination: &Path) -> io::Result<()> {
+    if !destination.exists() {
+        return fs::rename(source, destination);
+    }
+
+    if source.is_dir() && destination.is_dir() {
+        for entry in fs::read_dir(source)? {
+            let entry = entry?;
+            move_legacy_path(&entry.path(), &destination.join(entry.file_name()))?;
+        }
+        let remaining = fs::read_dir(source)?.collect::<Result<Vec<_>, _>>()?;
+        if remaining.is_empty() {
+            fs::remove_dir(source)?;
+        }
+        return Ok(());
+    }
+
+    eprintln!(
+        "Preserving legacy AniPing data at {} because {} already exists",
+        source.display(),
+        destination.display()
+    );
+    Ok(())
+}
 
 /// Opens an external link in the system browser after validating that it is a
 /// safe `https` URL. The WebView never gets direct opener permissions.
@@ -157,6 +220,10 @@ pub fn run() {
             backup::open_backup_directory
         ])
         .setup(move |app| {
+            let legacy_directory = app.path().config_dir()?.join(LEGACY_APP_CONFIG_DIRECTORY);
+            let current_directory = app.path().app_config_dir()?;
+            migrate_legacy_app_config(&legacy_directory, &current_directory)?;
+
             let scheduler = CheckScheduler::start(app.handle().clone());
             app.manage(scheduler);
 
@@ -201,5 +268,71 @@ pub fn run() {
     if let Err(error) = builder.run(tauri::generate_context!()) {
         eprintln!("AniPing failed to start: {error}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use super::migrate_legacy_app_config;
+
+    fn temporary_directory() -> PathBuf {
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock is after unix epoch")
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "aniping-config-migration-{}-{timestamp}",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn moves_old_database_and_backups_to_the_new_app_directory() {
+        let root = temporary_directory();
+        let legacy = root.join("com.animetrack.desktop");
+        let current = root.join("com.aniping.desktop");
+        fs::create_dir_all(legacy.join("backups")).expect("create legacy app data");
+        fs::write(legacy.join("animetrack.db"), "database").expect("write old database");
+        fs::write(legacy.join("backups/backup.json"), "backup").expect("write old backup");
+
+        migrate_legacy_app_config(&legacy, &current).expect("migrate app data");
+
+        assert_eq!(
+            fs::read_to_string(current.join("aniping.db")).expect("read migrated database"),
+            "database"
+        );
+        assert_eq!(
+            fs::read_to_string(current.join("backups/backup.json")).expect("read migrated backup"),
+            "backup"
+        );
+        assert!(!legacy.exists());
+        fs::remove_dir_all(root).expect("remove temporary app data");
+    }
+
+    #[test]
+    fn preserves_legacy_files_when_the_new_directory_has_conflicts() {
+        let root = temporary_directory();
+        let legacy = root.join("com.animetrack.desktop");
+        let current = root.join("com.aniping.desktop");
+        fs::create_dir_all(&legacy).expect("create legacy app data");
+        fs::create_dir_all(&current).expect("create current app data");
+        fs::write(legacy.join("animetrack.db"), "old database").expect("write old database");
+        fs::write(current.join("aniping.db"), "current database").expect("write current database");
+
+        migrate_legacy_app_config(&legacy, &current).expect("migrate app data");
+
+        assert_eq!(
+            fs::read_to_string(current.join("aniping.db")).expect("read current database"),
+            "current database"
+        );
+        assert_eq!(
+            fs::read_to_string(legacy.join("animetrack.db")).expect("read legacy database"),
+            "old database"
+        );
+        fs::remove_dir_all(root).expect("remove temporary app data");
     }
 }

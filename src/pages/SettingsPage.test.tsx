@@ -99,7 +99,7 @@ describe("SettingsPage", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    exportMock.mockResolvedValue("/home/user/.config/com.animetrack.desktop/backups/backup.json");
+    exportMock.mockResolvedValue("/home/user/.config/com.aniping.desktop/backups/backup.json");
     importMock.mockResolvedValue(undefined);
     openFolderMock.mockResolvedValue(undefined);
     readMock.mockResolvedValue(makeBackup());
@@ -163,7 +163,7 @@ describe("SettingsPage", () => {
 
   it("exports a backup and shows the returned path", async () => {
     const user = userEvent.setup();
-    const exportedPath = "/home/user/.config/com.animetrack.desktop/backups/backup.json";
+    const exportedPath = "/home/user/.config/com.aniping.desktop/backups/backup.json";
     exportMock.mockResolvedValueOnce(exportedPath);
     const { controller } = makeController();
     render(<SettingsPage controller={controller} onImported={vi.fn().mockResolvedValue(undefined)} />);
