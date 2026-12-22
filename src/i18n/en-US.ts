@@ -16,6 +16,8 @@ export const enUS = {
   },
   sidebar: {
     footer: "Linux Desktop • v0.1.5",
+    collapse: "Collapse sidebar",
+    expand: "Expand sidebar",
   },
   common: {
     close: "Close",
