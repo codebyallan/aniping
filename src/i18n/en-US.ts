@@ -115,6 +115,12 @@ export const enUS = {
     watchSourceStreaming: (site: string) => `Episode available on ${site}`,
     watchSourceStreamingUnknown: "Episode available on a streaming partner",
     noPlatformLinks: "AniList lists no streaming platform links.",
+    noPlatformsEnabled: "Enable platforms in Settings to see streaming links.",
+    noSelectedPlatformLinks: "AniList lists platforms, but none are enabled in Settings.",
+    showOtherPlatforms: "Show other platforms",
+    hideOtherPlatforms: "Hide other platforms",
+    showOtherPlatformsDescription: "This only changes this view and does not change Settings.",
+    platformSettingsUnavailable: "Platform settings are not available yet.",
     openingLink: "Could not open the link in your browser.",
     followAction: (title: string) => `Follow ${title}`,
     unfollowAction: (title: string) => `Unfollow ${title}`,
@@ -189,7 +195,8 @@ export const enUS = {
     platforms: {
       title: "Preferred platforms",
       description:
-        "When an episode is available on multiple platforms, the first platform in this list is preferred.",
+        "Only checked platforms are shown. When an episode is available on multiple checked platforms, the first in this list is preferred.",
+      otherPlatforms: "Other platforms",
       listLabel: "Platform priority",
       toggle: (platform: string) => `Prefer ${platform}`,
       moveUp: (platform: string) => `Increase ${platform} priority`,

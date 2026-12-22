@@ -49,6 +49,7 @@ export function useSettings(): SettingsController {
 
   const refresh = useCallback(async (): Promise<void> => {
     const requestId = ++requestIdRef.current;
+    setLoading(true);
     try {
       const loaded = await loadSettings();
       if (!mountedRef.current || requestId !== requestIdRef.current) {

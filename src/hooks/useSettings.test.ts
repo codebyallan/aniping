@@ -54,6 +54,33 @@ describe("useSettings", () => {
     expect(trayLanguageMock).toHaveBeenCalledWith("pt-BR");
   });
 
+  it("marks settings as loading while refreshing to avoid using stale preferences", async () => {
+    const { result } = renderHook(() => useSettings());
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    let resolveReload: (settings: Settings) => void = () => undefined;
+    loadMock.mockReturnValueOnce(
+      new Promise<Settings>((resolve) => {
+        resolveReload = resolve;
+      }),
+    );
+    let refreshPromise!: Promise<void>;
+    act(() => {
+      refreshPromise = result.current.refresh();
+    });
+
+    expect(result.current.loading).toBe(true);
+    await act(async () => {
+      resolveReload({ ...stored, preferredPlatforms: ["Crunchyroll"] });
+      await refreshPromise;
+    });
+
+    expect(result.current.loading).toBe(false);
+    expect(result.current.settings.preferredPlatforms).toEqual(["Crunchyroll"]);
+  });
+
   it("persists the selected language and updates the tray", async () => {
     const { result } = renderHook(() => useSettings());
     await waitFor(() => {

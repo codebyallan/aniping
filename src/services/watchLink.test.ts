@@ -90,7 +90,7 @@ describe("resolveWatchLink", () => {
     });
   });
 
-  it("keeps original order for platforms that are not preferred or tied", () => {
+  it("keeps original order for ties and falls back when no platform is checked", () => {
     const anime = makeAnime({
       nextEpisodeNumber: 13,
       streamingEpisodes: [
@@ -99,7 +99,7 @@ describe("resolveWatchLink", () => {
       ],
     });
 
-    expect(resolveWatchLink(anime, [])?.url).toBe(CRUNCHYROLL_12);
+    expect(resolveWatchLink(anime, [])?.url).toBe(SERIES_URL);
     expect(resolveWatchLink(anime, ["Unknown Site", "Crunchyroll"])?.url).toBe(CRUNCHYROLL_12);
 
     const tied = makeAnime({
@@ -110,6 +110,23 @@ describe("resolveWatchLink", () => {
       ],
     });
     expect(resolveWatchLink(tied, ["Crunchyroll"])?.url).toBe(CRUNCHYROLL_12);
+  });
+
+  it("never selects an automatic link from an unchecked platform", () => {
+    const anime = makeAnime({
+      nextEpisodeNumber: 13,
+      streamingEpisodes: [
+        { title: "Episode 12", url: NETFLIX_12, site: "Netflix" },
+        { title: "Episode 12", url: CRUNCHYROLL_12, site: "Crunchyroll" },
+      ],
+    });
+
+    expect(resolveWatchLink(anime, ["Crunchyroll"])).toEqual({
+      url: CRUNCHYROLL_12,
+      source: "streaming",
+      site: "Crunchyroll",
+    });
+    expect(resolveWatchLink(anime, [])).toMatchObject({ source: "series", url: SERIES_URL });
   });
 
   it("rejects http streaming links instead of upgrading them", () => {
@@ -216,7 +233,7 @@ describe("resolveWatchLink", () => {
       streamingEpisodes: [{ title: "Episode 12 - Finale", url: CRUNCHYROLL_12, site: "  " }],
     });
 
-    expect(resolveWatchLink(anime, [])).toEqual({
+    expect(resolveWatchLink(anime, ["Other platforms"])).toEqual({
       url: CRUNCHYROLL_12,
       source: "streaming",
       site: null,
@@ -242,9 +259,30 @@ describe("orderPlatformLinks", () => {
     ];
 
     expect(
-      orderPlatformLinks(links, ["Disney+", "netflix", "Max", "Prime Video", "Crunchyroll"]).map(
-        ({ site }) => site,
-      ),
-    ).toEqual(["Disney Plus", "Netflix", "HBO Max", "Amazon Prime Video", "Crunchyroll", "Other Platform"]);
+      orderPlatformLinks(
+        links,
+        ["Disney+", "netflix", "Max", "Prime Video", "Crunchyroll", "Other platforms"],
+      ).map(({ site }) => site),
+    ).toEqual([
+      "Disney Plus",
+      "Netflix",
+      "HBO Max",
+      "Amazon Prime Video",
+      "Crunchyroll",
+      "Other Platform",
+    ]);
+  });
+
+  it("filters unchecked known and unknown platforms unless explicitly requested", () => {
+    const links = [
+      { site: "Netflix", url: NETFLIX_12, language: null },
+      { site: "New Service", url: "https://example.com/series", language: null },
+    ];
+
+    expect(orderPlatformLinks(links, ["Netflix"]).map(({ site }) => site)).toEqual(["Netflix"]);
+    expect(orderPlatformLinks(links, ["Netflix", "Other platforms"]).map(({ site }) => site)).toEqual([
+      "Netflix",
+      "New Service",
+    ]);
   });
 });

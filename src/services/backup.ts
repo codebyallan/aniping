@@ -6,6 +6,7 @@ import { httpsUrlSchema } from "@/services/url";
 import { animeMetadataSchema, streamingPlatformLinkSchema } from "@/types/domain";
 import {
   checkIntervalSchema,
+  OTHER_PLATFORMS,
   preferredPlatformsSchema,
   type Settings,
 } from "@/types/settings";
@@ -59,7 +60,7 @@ const backupSettingsSchema = z
 export const backupSchema = z
   .object({
     app: z.enum(["aniping", "animetrack"]),
-    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
     notifications: z.array(backupNotificationSchema).max(MAX_BACKUP_NOTIFICATIONS),
@@ -163,11 +164,19 @@ export function parseBackupText(raw: string): Backup {
 
 /** Returns the settings represented by a validated backup. */
 export function backupSettings(backup: Backup): Settings {
+  const preferredPlatforms = [...backup.settings.preferred_platforms];
+  if (
+    backup.version < 5 &&
+    preferredPlatforms.length > 0 &&
+    !preferredPlatforms.includes(OTHER_PLATFORMS)
+  ) {
+    preferredPlatforms.push(OTHER_PLATFORMS);
+  }
   return {
     language: backup.settings.language,
     notificationsEnabled: backup.settings.notifications_enabled,
     checkIntervalMinutes: backup.settings.check_interval_minutes,
-    preferredPlatforms: backup.settings.preferred_platforms,
+    preferredPlatforms,
     startWithSystem: backup.settings.start_with_system,
   };
 }

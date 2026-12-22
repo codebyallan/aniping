@@ -113,6 +113,12 @@ export const ptBR = {
     watchSourceStreaming: (site: string) => `Episódio disponível em ${site}`,
     watchSourceStreamingUnknown: "Episódio disponível em plataforma parceira",
     noPlatformLinks: "O AniList não lista links de plataformas de streaming.",
+    noPlatformsEnabled: "Ative plataformas em Configurações para ver links de streaming.",
+    noSelectedPlatformLinks: "O AniList lista plataformas, mas nenhuma está ativada em Configurações.",
+    showOtherPlatforms: "Mostrar outras plataformas",
+    hideOtherPlatforms: "Ocultar outras plataformas",
+    showOtherPlatformsDescription: "Isso altera apenas esta tela e não muda as Configurações.",
+    platformSettingsUnavailable: "As configurações de plataformas ainda não estão disponíveis.",
     openingLink: "Não foi possível abrir o link no navegador.",
     followAction: (title: string) => `Acompanhar ${title}`,
     unfollowAction: (title: string) => `Deixar de acompanhar ${title}`,
@@ -188,7 +194,8 @@ export const ptBR = {
     platforms: {
       title: "Plataformas preferidas",
       description:
-        "Quando um episódio estiver disponível em mais de uma plataforma, o link da primeira da lista será usado.",
+        "Somente as plataformas marcadas são exibidas. Se um episódio estiver em mais de uma delas, a primeira da lista terá prioridade.",
+      otherPlatforms: "Outras plataformas",
       listLabel: "Prioridade das plataformas",
       toggle: (platform: string) => `Preferir ${platform}`,
       moveUp: (platform: string) => `Aumentar prioridade de ${platform}`,

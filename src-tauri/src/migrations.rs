@@ -36,6 +36,12 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0005_notification_read_hidden_state.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "enable unknown streaming platforms by default",
+            sql: include_str!("../migrations/0006_add_other_platform_default.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -102,7 +108,7 @@ mod tests {
                 .fetch_all(&pool)
                 .await
                 .expect("migration versions");
-        assert_eq!(versions, vec![1, 2, 3, 4, 5]);
+        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6]);
 
         let mut tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -335,6 +341,63 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn other_platform_migration_preserves_empty_and_existing_preferences() {
+        let pool = memory_pool().await;
+        sqlx::raw_sql(include_str!("../migrations/0001_initial.sql"))
+            .execute(&pool)
+            .await
+            .expect("initial schema");
+        for (key, value) in [
+            ("preferred_platforms", r#"["Crunchyroll"]"#),
+            ("empty_platforms", "[]"),
+            ("already_migrated", r#"["Netflix","Other platforms"]"#),
+            ("invalid_platforms", "not-json"),
+        ] {
+            sqlx::query("INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, 1)")
+                .bind(key)
+                .bind(value)
+                .execute(&pool)
+                .await
+                .expect("insert legacy setting");
+        }
+
+        sqlx::raw_sql(include_str!(
+            "../migrations/0006_add_other_platform_default.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("other platform migration");
+
+        let migrated: String =
+            sqlx::query_scalar("SELECT value FROM settings WHERE key = 'preferred_platforms'")
+                .fetch_one(&pool)
+                .await
+                .expect("read migrated platform settings");
+        assert_eq!(migrated, r#"["Crunchyroll","Other platforms"]"#);
+
+        let empty: String =
+            sqlx::query_scalar("SELECT value FROM settings WHERE key = 'empty_platforms'")
+                .fetch_one(&pool)
+                .await
+                .expect("read empty setting");
+        assert_eq!(empty, "[]");
+
+        let existing: String =
+            sqlx::query_scalar("SELECT value FROM settings WHERE key = 'already_migrated'")
+                .fetch_one(&pool)
+                .await
+                .expect("read existing setting");
+        assert_eq!(existing, r#"["Netflix","Other platforms"]"#);
+
+        let invalid: String =
+            sqlx::query_scalar("SELECT value FROM settings WHERE key = 'invalid_platforms'")
+                .fetch_one(&pool)
+                .await
+                .expect("read invalid setting");
+        assert_eq!(invalid, "not-json");
+    }
+
+    #[tokio::test]
     async fn data_and_migration_versions_survive_reconnect() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -385,7 +448,7 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .expect("count migrations");
-            assert_eq!(applied, 5, "migrations are recorded once");
+            assert_eq!(applied, 6, "migrations are recorded once");
             pool.close().await;
         }
 

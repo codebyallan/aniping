@@ -20,6 +20,7 @@ interface AnimeDetailsSheetProps {
   anime: Anime;
   isFollowed: boolean;
   preferredPlatforms: readonly string[];
+  platformSettingsAvailable: boolean;
   onClose: () => void;
   onFollow: (anime: Anime) => Promise<void>;
   onUnfollow: (id: number) => Promise<void>;
@@ -31,6 +32,7 @@ export function AnimeDetailsSheet({
   anime,
   isFollowed,
   preferredPlatforms,
+  platformSettingsAvailable,
   onClose,
   onFollow,
   onUnfollow,
@@ -159,7 +161,12 @@ export function AnimeDetailsSheet({
             ) : null}
 
             <div className="mt-5">
-              <WatchAction anime={anime} preferredPlatforms={preferredPlatforms} />
+              <WatchAction
+                key={`${String(anime.id)}:${preferredPlatforms.join("\u0000")}`}
+                anime={anime}
+                preferredPlatforms={preferredPlatforms}
+                platformSettingsAvailable={platformSettingsAvailable}
+              />
             </div>
 
             <Button

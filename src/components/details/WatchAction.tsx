@@ -12,16 +12,27 @@ import type { Anime } from "@/types/domain";
 interface WatchActionProps {
   anime: Anime;
   preferredPlatforms: readonly string[];
+  platformSettingsAvailable: boolean;
 }
 
-export function WatchAction({ anime, preferredPlatforms }: WatchActionProps) {
+export function WatchAction({
+  anime,
+  preferredPlatforms,
+  platformSettingsAvailable,
+}: WatchActionProps) {
+  const [showOtherPlatforms, setShowOtherPlatforms] = useState(false);
   const latestEpisodeLink = useMemo(
-    () => resolveLatestEpisodeLink(anime, preferredPlatforms),
-    [anime, preferredPlatforms],
+    () => (platformSettingsAvailable ? resolveLatestEpisodeLink(anime, preferredPlatforms) : null),
+    [anime, platformSettingsAvailable, preferredPlatforms],
   );
   const platformLinks = useMemo(
-    () => orderPlatformLinks(anime.platformLinks, preferredPlatforms),
-    [anime.platformLinks, preferredPlatforms],
+    () =>
+      platformSettingsAvailable
+        ? orderPlatformLinks(anime.platformLinks, preferredPlatforms, {
+            includeUnchecked: showOtherPlatforms,
+          })
+        : [],
+    [anime.platformLinks, platformSettingsAvailable, preferredPlatforms, showOtherPlatforms],
   );
   const [openingUrl, setOpeningUrl] = useState<string | null>(null);
 
@@ -80,7 +91,11 @@ export function WatchAction({ anime, preferredPlatforms }: WatchActionProps) {
         </div>
       ) : null}
 
-      {platformLinks.length > 0 ? (
+      {!platformSettingsAvailable ? (
+        <p className="text-sm text-muted-foreground">{ui.details.platformSettingsUnavailable}</p>
+      ) : preferredPlatforms.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{ui.details.noPlatformsEnabled}</p>
+      ) : platformLinks.length > 0 ? (
         platformLinks.map((link) => (
           <div key={normalizePlatformName(link.site)}>
             {renderOpenButton(link.url, ui.details.openPlatformSeries(link.site), true)}
@@ -89,9 +104,36 @@ export function WatchAction({ anime, preferredPlatforms }: WatchActionProps) {
             ) : null}
           </div>
         ))
+      ) : anime.platformLinks.length > 0 ? (
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">{ui.details.noSelectedPlatformLinks}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full justify-start"
+            onClick={() => setShowOtherPlatforms(true)}
+          >
+            {ui.details.showOtherPlatforms}
+          </Button>
+          <p className="text-xs text-muted-foreground">{ui.details.showOtherPlatformsDescription}</p>
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground">{ui.details.noPlatformLinks}</p>
       )}
+
+      {platformSettingsAvailable && preferredPlatforms.length > 0 && showOtherPlatforms ? (
+        <div className="space-y-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full justify-start"
+            onClick={() => setShowOtherPlatforms(false)}
+          >
+            {ui.details.hideOtherPlatforms}
+          </Button>
+          <p className="text-xs text-muted-foreground">{ui.details.showOtherPlatformsDescription}</p>
+        </div>
+      ) : null}
 
       {aniListUrl !== null ? renderOpenButton(aniListUrl, ui.details.viewOnAniList, true) : null}
     </section>

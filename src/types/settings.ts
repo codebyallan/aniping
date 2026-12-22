@@ -4,8 +4,10 @@ import { LANGUAGE_OPTIONS } from "@/i18n";
 
 /**
  * Platform names as they appear in AniList `streamingEpisodes.site`.
- * The list is curated; unknown sites still resolve, just without preference priority.
+ * AniList sites outside this list are controlled by the Other platforms option.
  */
+export const OTHER_PLATFORMS = "Other platforms";
+
 export const PLATFORM_OPTIONS = [
   "Crunchyroll",
   "Netflix",
@@ -17,6 +19,7 @@ export const PLATFORM_OPTIONS = [
   "YouTube",
   "Bilibili",
   "Anime Onegai",
+  OTHER_PLATFORMS,
 ] as const;
 export const platformSchema = z.enum(PLATFORM_OPTIONS);
 export type Platform = z.infer<typeof platformSchema>;
@@ -46,6 +49,6 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "en-US",
   notificationsEnabled: true,
   checkIntervalMinutes: 60,
-  preferredPlatforms: ["Crunchyroll", "Netflix"],
+  preferredPlatforms: ["Crunchyroll", "Netflix", OTHER_PLATFORMS],
   startWithSystem: false,
 };

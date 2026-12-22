@@ -12,7 +12,7 @@ import {
   type Backup,
 } from "@/services/backup";
 import { makeAnime } from "@/test/fixtures";
-import { DEFAULT_SETTINGS } from "@/types/settings";
+import { DEFAULT_SETTINGS, OTHER_PLATFORMS } from "@/types/settings";
 
 const invokeMock = vi.hoisted(() =>
   vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>(),
@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 4,
+    version: 5,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -55,7 +55,7 @@ function makeBackup(): Backup {
       language: "en-US",
       notifications_enabled: true,
       check_interval_minutes: 60,
-      preferred_platforms: ["Crunchyroll", "Netflix"],
+      preferred_platforms: ["Crunchyroll", "Netflix", OTHER_PLATFORMS],
       start_with_system: false,
     },
   };
@@ -95,7 +95,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 3 and current version 4 backups", () => {
+  it("accepts legacy versions 1 through 4 and current version 5 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -105,9 +105,21 @@ describe("backup validation", () => {
       "animetrack",
     );
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 3 })).version).toBe(3);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 5 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 4 })).version).toBe(4);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 6 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("enables other platforms when importing an older backup without that option", () => {
+    const legacy = makeBackup();
+    legacy.version = 4;
+    legacy.settings.preferred_platforms = ["Netflix"];
+
+    expect(backupSettings(parseBackupText(JSON.stringify(legacy))).preferredPlatforms).toEqual([
+      "Netflix",
+      OTHER_PLATFORMS,
+    ]);
   });
 
   it("defaults links when importing an old backup and preserves links in a new one", () => {

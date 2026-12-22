@@ -138,7 +138,7 @@ describe("SettingsPage", () => {
     await user.click(screen.getByRole("switch", { name: ui.settings.platforms.toggle("Netflix") }));
     expect(update).toHaveBeenCalledWith({
       key: "preferredPlatforms",
-      value: ["Crunchyroll"],
+      value: ["Crunchyroll", "Other platforms"],
     });
 
     await user.click(
@@ -146,7 +146,7 @@ describe("SettingsPage", () => {
     );
     expect(update).toHaveBeenLastCalledWith({
       key: "preferredPlatforms",
-      value: ["Netflix", "Crunchyroll"],
+      value: ["Netflix", "Crunchyroll", "Other platforms"],
     });
   });
 

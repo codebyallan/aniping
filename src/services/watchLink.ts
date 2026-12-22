@@ -1,6 +1,7 @@
 import { latestAiredEpisode } from "@/services/episodes";
 import { httpsUrlSchema, isSafeHttpsUrl } from "@/services/url";
 import type { Anime, StreamingPlatformLink } from "@/types/domain";
+import { OTHER_PLATFORMS, PLATFORM_OPTIONS } from "@/types/settings";
 
 export type WatchSource = "manual" | "streaming" | "series";
 
@@ -54,15 +55,41 @@ function platformRank(site: string, preferredPlatforms: readonly string[]): numb
   const index = preferredPlatforms.findIndex(
     (preferred) => normalizePlatformName(preferred) === normalizePlatformName(site),
   );
-  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  if (index !== -1) {
+    return index;
+  }
+
+  return isKnownPlatform(site) || !preferredPlatforms.includes(OTHER_PLATFORMS)
+    ? Number.MAX_SAFE_INTEGER
+    : preferredPlatforms.indexOf(OTHER_PLATFORMS);
+}
+
+function isKnownPlatform(site: string): boolean {
+  const normalized = normalizePlatformName(site);
+  return PLATFORM_OPTIONS.some(
+    (platform) => platform !== OTHER_PLATFORMS && normalizePlatformName(platform) === normalized,
+  );
+}
+
+function isPlatformEnabled(site: string, preferredPlatforms: readonly string[]): boolean {
+  const normalized = normalizePlatformName(site);
+  if (preferredPlatforms.some((platform) => normalizePlatformName(platform) === normalized)) {
+    return true;
+  }
+
+  return !isKnownPlatform(site) && preferredPlatforms.includes(OTHER_PLATFORMS);
 }
 
 export function orderPlatformLinks(
   links: readonly StreamingPlatformLink[],
   preferredPlatforms: readonly string[],
+  options: { includeUnchecked?: boolean } = {},
 ): StreamingPlatformLink[] {
   const byPlatform = new Map<string, { link: StreamingPlatformLink; index: number }>();
   links.forEach((link, index) => {
+    if (!options.includeUnchecked && !isPlatformEnabled(link.site, preferredPlatforms)) {
+      return;
+    }
     const key = normalizePlatformName(link.site);
     if (!byPlatform.has(key)) {
       byPlatform.set(key, { link, index });
@@ -93,7 +120,9 @@ export function resolveLatestEpisodeLink(
       .map((episode, index) => ({ episode, index }))
       .filter(
         ({ episode }) =>
-          isSafeHttpsUrl(episode.url) && parseStreamingEpisodeNumber(episode.title) === latest,
+          isSafeHttpsUrl(episode.url) &&
+          parseStreamingEpisodeNumber(episode.title) === latest &&
+          isPlatformEnabled(episode.site, preferred),
       )
       .sort(
         (first, second) =>

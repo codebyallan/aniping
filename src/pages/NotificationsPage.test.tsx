@@ -39,12 +39,16 @@ function createController(
   };
 }
 
-function renderPage(controller = createController(), onOpenDetails = vi.fn()) {
+function renderPage(
+  controller = createController(),
+  onOpenDetails = vi.fn(),
+  preferredPlatforms: readonly string[] = ["Netflix", "Crunchyroll"],
+) {
   render(
     <>
       <NotificationsPage
         controller={controller}
-        preferredPlatforms={["Netflix", "Crunchyroll"]}
+        preferredPlatforms={preferredPlatforms}
         onOpenDetails={onOpenDetails}
       />
       <Toaster />
@@ -77,6 +81,38 @@ describe("NotificationsPage", () => {
     await waitFor(() => {
       expect(controller.markRead).toHaveBeenCalledWith(21, 1181);
       expect(openExternalUrl).toHaveBeenCalledWith("https://example.com/watch");
+    });
+  });
+
+  it("does not use an unchecked platform for a notification watch action", async () => {
+    const anime = makeAnime({
+      nextEpisodeNumber: 13,
+      streamingEpisodes: [
+        {
+          title: "Episode 12",
+          url: "https://www.netflix.com/watch/episode-12",
+          site: "Netflix",
+        },
+      ],
+    });
+    const controller = createController({
+      notifications: [
+        {
+          animeId: 21,
+          episodeNumber: 1181,
+          notifiedAt: 1_700_000_000,
+          isRead: false,
+          anime,
+        },
+      ],
+    });
+    renderPage(controller, vi.fn(), ["Crunchyroll"]);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.notifications.openWatchLink("One Piece") }));
+
+    await waitFor(() => {
+      expect(openExternalUrl).toHaveBeenCalledWith("https://anilist.co/anime/21");
     });
   });
 

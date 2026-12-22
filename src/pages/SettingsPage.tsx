@@ -31,6 +31,7 @@ import {
 import { isAutostartEnabled, notifyEpisode, setAutostart } from "@/services/native";
 import {
   CHECK_INTERVAL_OPTIONS,
+  OTHER_PLATFORMS,
   PLATFORM_OPTIONS,
   checkIntervalSchema,
   languageSchema,
@@ -372,6 +373,8 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
                 {PLATFORM_OPTIONS.map((platform) => {
                   const index = settings.preferredPlatforms.indexOf(platform);
                   const selected = index >= 0;
+                  const platformLabel =
+                    platform === OTHER_PLATFORMS ? ui.settings.platforms.otherPlatforms : platform;
                   return (
                     <li
                       key={platform}
@@ -380,13 +383,13 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
                       <Switch
                         checked={selected}
                         disabled={savingKey === "preferredPlatforms"}
-                        aria-label={ui.settings.platforms.toggle(platform)}
+                        aria-label={ui.settings.platforms.toggle(platformLabel)}
                         onCheckedChange={(checked) => {
                           void handlePlatformToggle(platform, checked);
                         }}
                       />
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                        {platform}
+                        {platformLabel}
                       </span>
                       {selected ? (
                         <>
@@ -397,7 +400,7 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={ui.settings.platforms.moveUp(platform)}
+                            aria-label={ui.settings.platforms.moveUp(platformLabel)}
                             disabled={index === 0 || savingKey === "preferredPlatforms"}
                             onClick={() => {
                               void movePlatform(platform, -1);
@@ -409,7 +412,7 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={ui.settings.platforms.moveDown(platform)}
+                            aria-label={ui.settings.platforms.moveDown(platformLabel)}
                             disabled={
                               index === settings.preferredPlatforms.length - 1 ||
                               savingKey === "preferredPlatforms"

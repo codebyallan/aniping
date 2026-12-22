@@ -20,14 +20,14 @@ function renderSheet(anime: Anime, overrides: Partial<Parameters<typeof AnimeDet
     anime,
     isFollowed: true,
     preferredPlatforms: ["Netflix", "Crunchyroll"],
+    platformSettingsAvailable: true,
     onClose: vi.fn(),
     onFollow: vi.fn().mockResolvedValue(undefined),
     onUnfollow: vi.fn().mockResolvedValue(undefined),
     onSaveManualLink: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
-  render(<AnimeDetailsSheet {...props} />);
-  return props;
+  return { ...props, ...render(<AnimeDetailsSheet {...props} />) };
 }
 
 describe("AnimeDetailsSheet", () => {
@@ -113,6 +113,94 @@ describe("AnimeDetailsSheet", () => {
     expect(openMock).toHaveBeenCalledWith("https://www.netflix.com/watch/example-12");
   });
 
+  it("uses the latest episode link from a checked platform after reopening with updated settings", async () => {
+    const anime = makeAnime({
+      nextEpisodeNumber: 13,
+      streamingEpisodes: sampleStreamingEpisodes,
+      platformLinks: [
+        { site: "Netflix", url: "https://www.netflix.com/title/one-piece", language: null },
+        { site: "Crunchyroll", url: "https://www.crunchyroll.com/series/one-piece", language: null },
+      ],
+    });
+    const firstRender = renderSheet(anime);
+    const user = userEvent.setup();
+
+    expect(screen.getByRole("button", { name: ui.details.openPlatformSeries("Netflix") })).toBeInTheDocument();
+    firstRender.unmount();
+
+    renderSheet(anime, { preferredPlatforms: ["Crunchyroll"] });
+
+    expect(screen.queryByRole("button", { name: ui.details.openPlatformSeries("Netflix") })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.details.openPlatformSeries("Crunchyroll") })).toBeInTheDocument();
+    expect(screen.getByText(ui.details.watchSourceStreaming("Crunchyroll"))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: ui.details.watchEpisode }));
+    expect(openMock).toHaveBeenCalledWith("https://www.crunchyroll.com/watch/example-12");
+  });
+
+  it("shows only manual and AniList links when no platform is checked", () => {
+    renderSheet(
+      makeAnime({
+        manualWatchUrl: "https://example.com/manual",
+        nextEpisodeNumber: 13,
+        streamingEpisodes: sampleStreamingEpisodes,
+        platformLinks: [
+          { site: "Netflix", url: "https://www.netflix.com/title/one-piece", language: null },
+        ],
+      }),
+      { preferredPlatforms: [] },
+    );
+
+    const section = screen.getByRole("region", { name: ui.details.watchLinksLabel });
+    expect(within(section).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      ui.details.openManualLink,
+      ui.details.viewOnAniList,
+    ]);
+    expect(within(section).getByText(ui.details.noPlatformsEnabled)).toBeInTheDocument();
+  });
+
+  it("shows AniList's unknown platforms under the enabled Other platforms option", () => {
+    const anime = makeAnime({
+      platformLinks: [
+        { site: "New Streaming Service", url: "https://example.com/series", language: null },
+      ],
+    });
+
+    const enabled = renderSheet(anime, { preferredPlatforms: ["Other platforms"] });
+    expect(
+      screen.getByRole("button", { name: ui.details.openPlatformSeries("New Streaming Service") }),
+    ).toBeInTheDocument();
+    enabled.unmount();
+
+    renderSheet(anime, { preferredPlatforms: ["Netflix"] });
+    expect(
+      screen.queryByRole("button", { name: ui.details.openPlatformSeries("New Streaming Service") }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.details.showOtherPlatforms })).toBeInTheDocument();
+  });
+
+  it("shows other platform series links on demand without changing automatic episode selection", async () => {
+    const anime = makeAnime({
+      nextEpisodeNumber: 13,
+      streamingEpisodes: [
+        {
+          title: "Episode 12 - Finale",
+          url: "https://www.hidive.com/stream/example-12",
+          site: "HIDIVE",
+        },
+      ],
+      platformLinks: [
+        { site: "HIDIVE", url: "https://www.hidive.com/series/one-piece", language: null },
+      ],
+    });
+    renderSheet(anime, { preferredPlatforms: ["Netflix"] });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.details.showOtherPlatforms }));
+    expect(screen.getByRole("button", { name: ui.details.openPlatformSeries("HIDIVE") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.watchEpisode })).not.toBeInTheDocument();
+    expect(screen.getByText(ui.details.showOtherPlatformsDescription)).toBeInTheDocument();
+  });
+
   it("uses the saved manual link first and lets the user edit or remove it", async () => {
     const anime = makeAnime({
       manualWatchUrl: "https://example.com/manual",
@@ -146,7 +234,7 @@ describe("AnimeDetailsSheet", () => {
     expect(onSaveManualLink).toHaveBeenLastCalledWith(21, null);
   });
 
-  it("orders manual, episode, preferred series pages, other pages, and AniList with link language", () => {
+  it("orders manual, episode, checked series pages, and AniList with link language", () => {
     const anime = makeAnime({
       manualWatchUrl: "https://example.com/manual",
       nextEpisodeNumber: 13,
@@ -180,7 +268,6 @@ describe("AnimeDetailsSheet", () => {
       ui.details.watchEpisode,
       ui.details.openPlatformSeries("Netflix"),
       ui.details.openPlatformSeries("Crunchyroll"),
-      ui.details.openPlatformSeries("Prime Video"),
       ui.details.viewOnAniList,
     ]);
     expect(
@@ -197,6 +284,7 @@ describe("AnimeDetailsSheet", () => {
       makeAnime({
         platformLinks: [{ site: "Prime Video", url, language: null }],
       }),
+      { preferredPlatforms: ["Prime Video"] },
     );
     const user = userEvent.setup();
 

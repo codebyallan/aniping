@@ -23,7 +23,7 @@ pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 4;
+const BACKUP_VERSION: u32 = 5;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 
 const STATUSES: [&str; 5] = [
@@ -36,7 +36,7 @@ const STATUSES: [&str; 5] = [
 const FORMATS: [&str; 10] = [
     "TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC", "MANGA", "NOVEL", "ONE_SHOT",
 ];
-const PLATFORMS: [&str; 10] = [
+const PLATFORMS: [&str; 11] = [
     "Crunchyroll",
     "Netflix",
     "Prime Video",
@@ -47,6 +47,7 @@ const PLATFORMS: [&str; 10] = [
     "YouTube",
     "Bilibili",
     "Anime Onegai",
+    "Other platforms",
 ];
 
 const SELECT_ANIME_SQL: &str = "
@@ -183,6 +184,7 @@ impl BackupFile {
             2 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
             3 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
             4 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
+            5 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
             _ => false,
         };
         if !valid_app {
@@ -569,7 +571,11 @@ async fn export_settings(pool: &SqlitePool) -> Result<BackupSettings, String> {
     let preferred_platforms = parse_setting(
         &values,
         "preferred_platforms",
-        vec!["Crunchyroll".to_owned(), "Netflix".to_owned()],
+        vec![
+            "Crunchyroll".to_owned(),
+            "Netflix".to_owned(),
+            "Other platforms".to_owned(),
+        ],
     );
     let start_with_system = parse_setting(&values, "start_with_system", false);
 
@@ -593,11 +599,7 @@ async fn export_settings(pool: &SqlitePool) -> Result<BackupSettings, String> {
         },
         notifications_enabled,
         check_interval_minutes: i64::try_from(valid_interval).unwrap_or(60),
-        preferred_platforms: if valid_platforms.is_empty() {
-            vec!["Crunchyroll".to_owned(), "Netflix".to_owned()]
-        } else {
-            valid_platforms
-        },
+        preferred_platforms: valid_platforms,
         start_with_system,
     })
 }
@@ -615,6 +617,15 @@ fn parse_setting<T: DeserializeOwned>(
 
 async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), String> {
     let mut transaction = pool.begin().await.map_err(db_error)?;
+    let mut preferred_platforms = backup.settings.preferred_platforms.clone();
+    if backup.version < BACKUP_VERSION
+        && !preferred_platforms.is_empty()
+        && !preferred_platforms
+            .iter()
+            .any(|platform| platform == "Other platforms")
+    {
+        preferred_platforms.push("Other platforms".to_owned());
+    }
 
     sqlx::query("DELETE FROM episode_notifications")
         .execute(&mut *transaction)
@@ -699,7 +710,7 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
         ),
         (
             "preferred_platforms",
-            serde_json::to_string(&backup.settings.preferred_platforms)
+            serde_json::to_string(&preferred_platforms)
                 .map_err(|_| "Could not encode settings".to_owned())?,
         ),
         (
@@ -880,6 +891,12 @@ mod tests {
         .execute(&pool)
         .await
         .expect("notification read and hidden state");
+        sqlx::raw_sql(include_str!(
+            "../migrations/0006_add_other_platform_default.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("other platform default");
         pool
     }
 
@@ -959,7 +976,11 @@ mod tests {
                 language: "en-US".to_owned(),
                 notifications_enabled: true,
                 check_interval_minutes: 60,
-                preferred_platforms: vec!["Crunchyroll".to_owned(), "Netflix".to_owned()],
+                preferred_platforms: vec![
+                    "Crunchyroll".to_owned(),
+                    "Netflix".to_owned(),
+                    "Other platforms".to_owned(),
+                ],
                 start_with_system: false,
             },
         }
@@ -1041,7 +1062,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 5;
+        backup.version = 6;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
@@ -1131,6 +1152,12 @@ mod tests {
                 .map(|notification| notification.delivery_status.as_deref())
                 .collect::<Vec<_>>(),
             vec![Some("skipped"), Some("skipped"), Some("unknown")]
+        );
+        assert!(
+            exported
+                .settings
+                .preferred_platforms
+                .contains(&"Other platforms".to_owned())
         );
         assert!(
             exported

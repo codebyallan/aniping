@@ -40,6 +40,10 @@ function App() {
   const followingController = useFollowing();
   const notificationsController = useNotifications();
   const settingsController = useSettings();
+  const platformSettingsAvailable = !settingsController.loading && !settingsController.error;
+  const preferredPlatforms = platformSettingsAvailable
+    ? settingsController.settings.preferredPlatforms
+    : [];
   useEpisodeChecker({
     onChecked: () => {
       void Promise.all([followingController.refresh(), notificationsController.refresh()]);
@@ -99,7 +103,7 @@ function App() {
               {page === "notifications" ? (
                 <NotificationsPage
                   controller={notificationsController}
-                  preferredPlatforms={settingsController.settings.preferredPlatforms}
+                  preferredPlatforms={preferredPlatforms}
                   onOpenDetails={setSelectedAnime}
                 />
               ) : null}
@@ -125,7 +129,8 @@ function App() {
           <AnimeDetailsSheet
             anime={displayedAnime}
             isFollowed={followedIds.has(displayedAnime.id)}
-            preferredPlatforms={settingsController.settings.preferredPlatforms}
+            preferredPlatforms={preferredPlatforms}
+            platformSettingsAvailable={platformSettingsAvailable}
             onClose={() => {
               setSelectedAnime(null);
             }}
