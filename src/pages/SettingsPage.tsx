@@ -517,7 +517,7 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
                   accept=".json,application/json"
                   disabled={importBusy}
                   aria-label={ui.settings.backup.importFileLabel}
-                  className="mt-1.5 max-w-md cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-primary/15 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary"
+                  className="mt-1.5 max-w-md cursor-pointer file:mr-3 file:align-middle file:rounded-md file:border-0 file:bg-primary/15 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-primary file:hover:bg-primary/25"
                   onChange={(event) => {
                     void handleFileChange(event);
                   }}
