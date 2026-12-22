@@ -34,6 +34,90 @@ interface DragState {
 }
 
 const DRAG_THRESHOLD = 6;
+const MIN_PAGE_SCROLL = 280;
+const PAGE_SCROLL_RATIO = 0.85;
+const MIN_SCROLL_DURATION_MS = 220;
+const MAX_SCROLL_DURATION_MS = 380;
+const SCROLL_DURATION_PER_PX = 0.45;
+const SNAP_EPSILON = 1;
+
+function easeOutCubic(progress: number): number {
+  return 1 - (1 - progress) ** 3;
+}
+
+function getCardSnapPositions(track: HTMLElement): number[] {
+  const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+  if (maxScroll <= 0) {
+    return [0];
+  }
+
+  const trackRect = track.getBoundingClientRect();
+  const styles = window.getComputedStyle(track);
+  const scrollPaddingLeft =
+    Number.parseFloat(styles.scrollPaddingLeft) || Number.parseFloat(styles.paddingLeft) || 0;
+  const positions: number[] = [];
+
+  for (const child of Array.from(track.children)) {
+    if (!(child instanceof HTMLElement)) {
+      continue;
+    }
+    const raw = Math.round(child.getBoundingClientRect().left - trackRect.left + track.scrollLeft - scrollPaddingLeft);
+    const clamped = Math.max(0, Math.min(maxScroll, raw));
+    const prev = positions.at(-1);
+    if (prev === undefined || clamped - prev > SNAP_EPSILON) {
+      positions.push(clamped);
+    }
+  }
+
+  // Fallback for layout-less environments (e.g. jsdom) where every child reports 0.
+  const last = positions.at(-1);
+  if (positions.length <= 1 || last === undefined) {
+    return [];
+  }
+
+  if (maxScroll - last > SNAP_EPSILON) {
+    positions.push(maxScroll);
+  }
+  return positions;
+}
+
+function getPageScrollTarget(track: HTMLElement, currentScrollLeft: number, direction: 1 | -1): number {
+  const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+  const pageAmount = Math.max(MIN_PAGE_SCROLL, Math.round(track.clientWidth * PAGE_SCROLL_RATIO));
+  const ideal = Math.max(0, Math.min(maxScroll, currentScrollLeft + direction * pageAmount));
+  const positions = getCardSnapPositions(track);
+
+  if (positions.length === 0) {
+    return ideal;
+  }
+
+  if (direction === 1) {
+    const forward = positions.filter((pos) => pos > currentScrollLeft + SNAP_EPSILON);
+    const firstForward = forward[0];
+    if (firstForward === undefined) {
+      return maxScroll;
+    }
+    let best: number | null = null;
+    for (const pos of forward) {
+      if (pos <= ideal + SNAP_EPSILON) {
+        best = pos;
+      }
+    }
+    return best ?? firstForward;
+  }
+
+  const backward = positions.filter((pos) => pos < currentScrollLeft - SNAP_EPSILON);
+  const lastBackward = backward.at(-1);
+  if (lastBackward === undefined) {
+    return 0;
+  }
+  for (const pos of backward) {
+    if (pos >= ideal - SNAP_EPSILON) {
+      return pos;
+    }
+  }
+  return lastBackward;
+}
 
 /**
  * Horizontally scrolling carousel with native scroll-snap, arrow buttons and
@@ -54,12 +138,25 @@ export function Carousel({
   const trackId = useId();
   const trackRef = useRef<HTMLUListElement>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
+  const animFrameRef = useRef<number | null>(null);
+  const animTargetRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
   const suppressClickTimerRef = useRef<number | null>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const isEmpty = itemCount === 0;
+
+  const cancelScrollAnimation = useCallback(() => {
+    if (animFrameRef.current !== null) {
+      window.cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    animTargetRef.current = null;
+    if (trackRef.current) {
+      trackRef.current.style.scrollSnapType = "";
+    }
+  }, []);
 
   const updateArrows = useCallback(() => {
     const track = trackRef.current;
@@ -96,21 +193,70 @@ export function Carousel({
     };
   }, [isEmpty, itemCount, updateArrows]);
 
-  const scrollByPage = useCallback((direction: 1 | -1) => {
-    const track = trackRef.current;
-    if (!track) {
-      return;
-    }
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const amount = Math.max(280, Math.round(track.clientWidth * 0.85));
-    track.scrollBy({ left: direction * amount, behavior: reducedMotion ? "auto" : "smooth" });
-  }, []);
+  const scrollByPage = useCallback(
+    (direction: 1 | -1) => {
+      const track = trackRef.current;
+      if (!track) {
+        return;
+      }
+
+      const origin = animTargetRef.current ?? track.scrollLeft;
+      const target = getPageScrollTarget(track, origin, direction);
+      const start = track.scrollLeft;
+      const distance = target - start;
+
+      cancelScrollAnimation();
+
+      if (Math.abs(distance) <= SNAP_EPSILON) {
+        track.scrollLeft = target;
+        updateArrows();
+        return;
+      }
+
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reducedMotion) {
+        track.scrollLeft = target;
+        updateArrows();
+        return;
+      }
+
+      const duration = Math.min(
+        MAX_SCROLL_DURATION_MS,
+        Math.max(MIN_SCROLL_DURATION_MS, Math.abs(distance) * SCROLL_DURATION_PER_PX),
+      );
+      let startTime: number | null = null;
+      animTargetRef.current = target;
+      // Disable snap synchronously while animating so WebKitGTK does not fight or correct the landing offset.
+      track.style.scrollSnapType = "none";
+
+      const step = (timestamp: number) => {
+        startTime ??= timestamp;
+        const progress = Math.min(1, (timestamp - startTime) / duration);
+        if (progress >= 1) {
+          track.scrollLeft = target;
+          track.style.scrollSnapType = "";
+          animFrameRef.current = null;
+          animTargetRef.current = null;
+          updateArrows();
+          return;
+        }
+        track.scrollLeft = start + distance * easeOutCubic(progress);
+        updateArrows();
+        animFrameRef.current = window.requestAnimationFrame(step);
+      };
+
+      animFrameRef.current = window.requestAnimationFrame(step);
+    },
+    [cancelScrollAnimation, updateArrows],
+  );
 
   const handleMouseDown = useCallback(
     (event: ReactMouseEvent<HTMLUListElement>) => {
       if (event.button !== 0) {
         return;
       }
+
+      cancelScrollAnimation();
 
       const track = trackRef.current;
       if (!track || track.scrollWidth <= track.clientWidth) {
@@ -167,7 +313,7 @@ export function Carousel({
       window.addEventListener("mousemove", handleMove);
       window.addEventListener("mouseup", handleUp);
     },
-    [updateArrows],
+    [cancelScrollAnimation, updateArrows],
   );
 
   const handleClickCapture = useCallback((event: ReactMouseEvent<HTMLUListElement>) => {
@@ -199,12 +345,13 @@ export function Carousel({
 
   useEffect(
     () => () => {
+      cancelScrollAnimation();
       dragCleanupRef.current?.();
       if (suppressClickTimerRef.current !== null) {
         window.clearTimeout(suppressClickTimerRef.current);
       }
     },
-    [],
+    [cancelScrollAnimation],
   );
 
   return (
@@ -265,6 +412,8 @@ export function Carousel({
           aria-label={ariaLabel}
           tabIndex={0}
           onScroll={updateArrows}
+          onWheel={cancelScrollAnimation}
+          onTouchStart={cancelScrollAnimation}
           onKeyDown={handleKeyDown}
           onMouseDown={handleMouseDown}
           onClickCapture={handleClickCapture}
@@ -272,7 +421,7 @@ export function Carousel({
             event.preventDefault();
           }}
           className={cn(
-            "no-scrollbar flex snap-x snap-mandatory cursor-grab gap-4 overflow-x-auto rounded-2xl p-1 pb-2 outline-none",
+            "no-scrollbar flex snap-x snap-mandatory cursor-grab gap-4 overflow-x-auto scroll-px-1 rounded-2xl p-1 pb-2 outline-none",
             isDragging && "cursor-grabbing select-none snap-none",
             "focus-visible:ring-2 focus-visible:ring-ring/70",
           )}
