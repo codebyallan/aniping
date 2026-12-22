@@ -1,6 +1,6 @@
 [package]
 name = "aniping"
-version = "0.1.0"
+version = "0.1.1"
 description = "Desktop anime tracker for Linux"
 authors = ["AniPing contributors"]
 edition = "2024"

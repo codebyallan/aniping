@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.1] - 2026-12-21
+
+### Fixed
+
+- Sidebar navigation labels now update when the app language changes.
+- Sidebar tagline is fully visible and wraps when needed.
+- Backup import file chooser button is vertically aligned.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added
