@@ -7,6 +7,17 @@ import { ui } from "@/i18n";
 import { listFollowing } from "@/services/repositories/animeRepository";
 import { makeAnime } from "@/test/fixtures";
 
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({
+    isMaximized: vi.fn().mockResolvedValue(false),
+    onResized: vi.fn().mockResolvedValue(vi.fn()),
+    minimize: vi.fn().mockResolvedValue(undefined),
+    toggleMaximize: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+    startDragging: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
 vi.mock("@/services/repositories/animeRepository", () => ({
   listFollowing: vi.fn().mockResolvedValue([]),
   followAnime: vi.fn(),

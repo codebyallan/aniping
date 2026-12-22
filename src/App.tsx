@@ -2,9 +2,11 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Toaster } from "sonner";
 
 import { Sidebar } from "@/components/layout/Sidebar";
+import { WindowTitleBar } from "@/components/layout/WindowTitleBar";
 import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
 import { useFollowing } from "@/hooks/useFollowing";
 import { useSettings } from "@/hooks/useSettings";
+import { useWindowControls } from "@/hooks/useWindowControls";
 import { ui } from "@/i18n";
 import type { Anime } from "@/types/domain";
 import type { PageId } from "@/types/navigation";
@@ -29,6 +31,7 @@ const SettingsPage = lazy(async () => {
 function App() {
   const [page, setPage] = useState<PageId>("home");
   const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
+  const windowControls = useWindowControls();
   const followingController = useFollowing();
   const settingsController = useSettings();
   useEpisodeChecker({
@@ -48,43 +51,53 @@ function App() {
     : null;
 
   return (
-    <div className="app-backdrop flex h-screen w-screen overflow-hidden text-foreground">
-      <Sidebar currentPage={page} onNavigate={setPage} />
-      <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
-          <Suspense fallback={<div role="status">{ui.common.loading}</div>}>
-            {page === "home" ? (
-              <HomePage
-                following={followingController.following}
-                loading={followingController.loading}
-                error={followingController.error}
-                onRetry={() => {
-                  void followingController.retry();
-                }}
-                onBrowse={() => {
-                  setPage("search");
-                }}
-                onOpenDetails={setSelectedAnime}
-              />
-            ) : null}
-            {page === "search" ? (
-              <SearchPage
-                followedIds={followedIds}
-                onFollow={followingController.follow}
-                onUnfollow={followingController.unfollow}
-              />
-            ) : null}
-            {page === "settings" ? (
-              <SettingsPage
-                controller={settingsController}
-                onImported={async () => {
-                  await Promise.all([settingsController.refresh(), followingController.refresh()]);
-                }}
-              />
-            ) : null}
-          </Suspense>
-        </div>
-      </main>
+    <div className="app-backdrop flex h-screen w-screen flex-col overflow-hidden text-foreground">
+      <WindowTitleBar
+        title={ui.app.name}
+        isMaximized={windowControls.isMaximized}
+        onMinimize={windowControls.minimize}
+        onToggleMaximize={windowControls.toggleMaximize}
+        onClose={windowControls.close}
+        onStartDragging={windowControls.startDragging}
+      />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar currentPage={page} onNavigate={setPage} />
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
+            <Suspense fallback={<div role="status">{ui.common.loading}</div>}>
+              {page === "home" ? (
+                <HomePage
+                  following={followingController.following}
+                  loading={followingController.loading}
+                  error={followingController.error}
+                  onRetry={() => {
+                    void followingController.retry();
+                  }}
+                  onBrowse={() => {
+                    setPage("search");
+                  }}
+                  onOpenDetails={setSelectedAnime}
+                />
+              ) : null}
+              {page === "search" ? (
+                <SearchPage
+                  followedIds={followedIds}
+                  onFollow={followingController.follow}
+                  onUnfollow={followingController.unfollow}
+                />
+              ) : null}
+              {page === "settings" ? (
+                <SettingsPage
+                  controller={settingsController}
+                  onImported={async () => {
+                    await Promise.all([settingsController.refresh(), followingController.refresh()]);
+                  }}
+                />
+              ) : null}
+            </Suspense>
+          </div>
+        </main>
+      </div>
 
       {displayedAnime !== null ? (
         <Suspense fallback={null}>

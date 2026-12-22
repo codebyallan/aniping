@@ -10,7 +10,12 @@ const SheetTrigger = SheetPrimitive.Trigger;
 const SheetClose = SheetPrimitive.Close;
 
 function SheetOverlay({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
-  return <SheetPrimitive.Overlay className={cn("sheet-overlay fixed inset-0 z-50 bg-black/65", className)} {...props} />;
+  return (
+    <SheetPrimitive.Overlay
+      className={cn("sheet-overlay fixed inset-x-0 top-9 bottom-0 z-50 bg-black/65", className)}
+      {...props}
+    />
+  );
 }
 
 function SheetContent({
@@ -24,7 +29,7 @@ function SheetContent({
       <SheetOverlay />
       <SheetPrimitive.Content
         className={cn(
-          "sheet-content fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-[560px] flex-col border-l border-white/[0.08] bg-[#1f1629] shadow-[-24px_0_60px_-20px_rgba(0,0,0,0.8)] outline-none",
+          "sheet-content fixed top-9 right-0 bottom-0 z-50 flex h-auto w-full max-w-[560px] flex-col border-l border-white/[0.08] bg-[#1f1629] shadow-[-24px_0_60px_-20px_rgba(0,0,0,0.8)] outline-none",
           className,
         )}
         {...props}

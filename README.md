@@ -11,6 +11,7 @@ episodes air, and open available streaming links.
 - Choose preferred streaming platforms or save a manual watch link.
 - Configure the check interval, notifications, language, and startup behavior.
 - Export and import a validated JSON backup.
+- Use a theme-matched title bar with native window controls.
 - Keep AniPing running in the system tray when the window is closed.
 
 The app uses English (US) by default. Brazilian Portuguese is available in **Settings → Language**.

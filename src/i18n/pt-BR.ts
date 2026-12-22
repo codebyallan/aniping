@@ -27,6 +27,12 @@ export const ptBR = {
     unexpectedError: "Não foi possível concluir a ação. Tente novamente.",
     openFolder: "Abrir pasta",
   },
+  windowControls: {
+    minimize: "Minimizar",
+    maximize: "Maximizar",
+    restore: "Restaurar",
+    close: "Fechar",
+  },
   pages: {
     home: {
       title: "Início",

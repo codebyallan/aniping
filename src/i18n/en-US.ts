@@ -30,6 +30,12 @@ export const enUS = {
     unexpectedError: "The action could not be completed. Please try again.",
     openFolder: "Open folder",
   },
+  windowControls: {
+    minimize: "Minimize",
+    maximize: "Maximize",
+    restore: "Restore",
+    close: "Close",
+  },
   pages: {
     home: {
       title: "Home",
