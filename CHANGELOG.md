@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+## [0.1.0] - 2026-12-21
+
+### Added
+
+- AniList search and local following of anime.
+- Upcoming episodes with live countdowns.
+- Native notification for each new episode.
+- Preferred streaming platforms and manual watch links.
+- Settings for check interval, notifications, language and startup.
+- Validated JSON backup export and import.
+- System tray support.
+- Linux packages in `.deb` and `.rpm` formats.
