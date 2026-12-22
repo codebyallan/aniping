@@ -101,17 +101,33 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
           collapsed ? "w-[72px]" : "w-60",
         )}
       >
-        <div
-          className={cn(
-            "flex items-center gap-3",
-            collapsed ? "flex-col justify-center px-3 pt-5 pb-6" : "px-4 pt-6 pb-8",
-          )}
-        >
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#f78bbb] to-[#d94a8c] text-primary-foreground shadow-[0_10px_28px_-10px_rgba(240,108,168,0.9)]">
-            <Tv2 className="size-5" aria-hidden="true" />
-          </div>
+        <div className="flex items-start gap-3 px-4 pt-6 pb-8">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={toggleLabel}
+                aria-expanded={!collapsed}
+                aria-controls={navId}
+                onClick={toggleCollapsed}
+                className="group relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-gradient-to-br from-[#f78bbb] to-[#d94a8c] text-primary-foreground shadow-[0_10px_28px_-10px_rgba(240,108,168,0.9)] outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+              >
+                <span className="relative size-5" aria-hidden="true">
+                  <Tv2
+                    className="absolute inset-0 size-5 transition-opacity duration-150 ease-out group-hover:opacity-0 group-focus-visible:opacity-0 motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
+                  <ToggleIcon
+                    className="absolute inset-0 size-5 opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side={collapsed ? "right" : "bottom"}>{toggleLabel}</TooltipContent>
+          </Tooltip>
           {!collapsed ? (
-            <div className="min-w-0 flex-1">
+            <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center">
               <p className="truncate text-[15px] leading-tight font-bold tracking-tight text-foreground">
                 {ui.app.name}
               </p>
@@ -120,24 +136,6 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
               </p>
             </div>
           ) : null}
-          <Tooltip disabled={!collapsed}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label={toggleLabel}
-                aria-expanded={!collapsed}
-                aria-controls={navId}
-                onClick={toggleCollapsed}
-                className={cn(
-                  "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors duration-150 hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
-                  collapsed && "size-9",
-                )}
-              >
-                <ToggleIcon className="size-4" aria-hidden="true" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right">{toggleLabel}</TooltipContent>
-          </Tooltip>
         </div>
 
         <nav id={navId} aria-label={ui.nav.ariaLabel} className="flex flex-col gap-1.5 px-3">

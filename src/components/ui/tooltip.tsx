@@ -24,7 +24,10 @@ function TooltipProvider({ children }: TooltipProviderProps) {
 
 interface TooltipPosition {
   top: number;
+  bottom: number;
   left: number;
+  right: number;
+  height: number;
 }
 
 interface TooltipContextValue {
@@ -71,8 +74,11 @@ function Tooltip({ children, disabled = false }: TooltipProps) {
       }
       const rect = element.getBoundingClientRect();
       setPosition({
-        top: rect.top + rect.height / 2,
-        left: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        right: rect.right,
+        height: rect.height,
       });
       setOpen(true);
     },
@@ -144,7 +150,7 @@ function TooltipTrigger({ asChild = false, children, className }: TooltipTrigger
 
 interface TooltipContentProps {
   children: ReactNode;
-  side?: "right";
+  side?: "right" | "bottom";
   sideOffset?: number;
   className?: string;
 }
@@ -156,18 +162,27 @@ function TooltipContent({ children, side = "right", sideOffset = 10, className }
     return null;
   }
 
+  const style =
+    side === "bottom"
+      ? {
+          top: position.bottom + sideOffset,
+          left: position.left,
+        }
+      : {
+          top: position.top + position.height / 2,
+          left: position.right + sideOffset,
+        };
+
   return createPortal(
     <div
       id={contentId}
       role="tooltip"
       data-side={side}
       data-state="open"
-      style={{
-        top: position.top,
-        left: position.left + sideOffset,
-      }}
+      style={style}
       className={cn(
-        "pointer-events-none fixed z-[80] -translate-y-1/2 whitespace-nowrap rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-xl",
+        "pointer-events-none fixed z-[80] whitespace-nowrap rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-xl",
+        side === "right" && "-translate-y-1/2",
         className,
       )}
     >

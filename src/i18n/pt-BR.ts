@@ -14,8 +14,8 @@ export const ptBR = {
   },
   sidebar: {
     footer: "Desktop Linux • v0.1.7",
-    collapse: "Recolher barra lateral",
-    expand: "Expandir barra lateral",
+    collapse: "Recolher menu",
+    expand: "Expandir menu",
   },
   common: {
     close: "Fechar",

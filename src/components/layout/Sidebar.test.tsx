@@ -27,7 +27,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notificações/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Configurações" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Recolher barra lateral" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Recolher menu" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
@@ -40,13 +40,13 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Collapse menu" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
   });
 
-  it("collapses and expands with the header toggle button and persists the state", async () => {
+  it("collapses and expands with the logo toggle button and persists the state", async () => {
     const user = userEvent.setup();
     render(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={3} />);
 
@@ -54,14 +54,29 @@ describe("Sidebar", () => {
     expect(aside).toHaveAttribute("data-state", "expanded");
     expect(screen.getByText(ui.app.tagline)).toBeInTheDocument();
     expect(screen.getByText(ui.sidebar.footer)).toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(5);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
+    expect(collapseButton).toHaveAttribute("aria-controls", screen.getByRole("navigation").id);
+    const expandedHeaderClass = collapseButton.parentElement?.className;
+    expect(collapseButton.querySelectorAll("svg")).toHaveLength(2);
+    expect(collapseButton.querySelector("svg.lucide-tv-minimal, svg.lucide-tv2, svg.lucide-tv-2")).not.toBeNull();
+    expect(collapseButton.querySelector("svg.lucide-panel-left-close")).not.toBeNull();
+    for (const icon of collapseButton.querySelectorAll("svg")) {
+      expect(icon).toHaveClass("duration-150", "motion-reduce:transition-none");
+    }
+
+    await user.hover(collapseButton);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.sidebar.collapse);
+    expect(screen.getByRole("tooltip")).toHaveAttribute("data-side", "bottom");
+    await user.unhover(collapseButton);
 
     await user.click(collapseButton);
 
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
+    expect(screen.getAllByRole("button")).toHaveLength(5);
     expect(screen.queryByText(ui.app.tagline)).not.toBeInTheDocument();
     expect(screen.queryByText(ui.sidebar.footer)).not.toBeInTheDocument();
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(3) })).toBeVisible();
@@ -72,6 +87,9 @@ describe("Sidebar", () => {
 
     const expandButton = screen.getByRole("button", { name: ui.sidebar.expand });
     expect(expandButton).toHaveAttribute("aria-expanded", "false");
+    expect(expandButton.parentElement?.className).toBe(expandedHeaderClass);
+    expect(expandButton.querySelectorAll("svg")).toHaveLength(2);
+    expect(expandButton.querySelector("svg.lucide-panel-left-open")).not.toBeNull();
 
     await user.click(expandButton);
 
@@ -79,6 +97,42 @@ describe("Sidebar", () => {
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("false");
     expect(screen.getByText(ui.app.tagline)).toBeInTheDocument();
     expect(screen.getByText(ui.sidebar.footer)).toBeInTheDocument();
+  });
+
+  it("shows crossfade and reduced-motion classes and supports focus tooltip on the logo button", () => {
+    setLanguage("pt-BR");
+    render(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={0} />);
+
+    const toggleButton = screen.getByRole("button", { name: "Recolher menu" });
+    const [tvIcon, actionIcon] = Array.from(toggleButton.querySelectorAll("svg"));
+    expect(toggleButton).toHaveClass(
+      "cursor-pointer",
+      "focus-visible:ring-2",
+      "focus-visible:ring-ring",
+      "motion-reduce:transition-none",
+    );
+    expect(tvIcon).toHaveClass(
+      "transition-opacity",
+      "duration-150",
+      "group-hover:opacity-0",
+      "group-focus-visible:opacity-0",
+      "motion-reduce:transition-none",
+    );
+    expect(actionIcon).toHaveClass(
+      "opacity-0",
+      "transition-opacity",
+      "duration-150",
+      "group-hover:opacity-100",
+      "group-focus-visible:opacity-100",
+      "motion-reduce:transition-none",
+    );
+
+    fireEvent.focus(toggleButton);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Recolher menu");
+    expect(toggleButton).toHaveAttribute("aria-describedby", screen.getByRole("tooltip").id);
+
+    fireEvent.keyDown(toggleButton, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
   it("toggles with Ctrl+B and ignores modified or repeated shortcuts", () => {
@@ -109,13 +163,17 @@ describe("Sidebar", () => {
 
     const aside = screen.getByRole("complementary");
     expect(aside).toHaveAttribute("data-state", "collapsed");
-    expect(screen.getByRole("button", { name: ui.sidebar.expand })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    const expandButton = screen.getByRole("button", { name: ui.sidebar.expand });
+    expect(expandButton).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText(ui.app.tagline)).not.toBeInTheDocument();
     expect(screen.queryByText(ui.sidebar.footer)).not.toBeInTheDocument();
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(2) })).toBeVisible();
+
+    await user.hover(expandButton);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.sidebar.expand);
+    expect(screen.getByRole("tooltip")).toHaveAttribute("data-side", "right");
+    await user.unhover(expandButton);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
     const searchButton = screen.getByRole("button", { name: ui.nav.search });
     await user.hover(searchButton);

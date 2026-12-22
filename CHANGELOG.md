@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- Turn the sidebar TV logo into the only collapse/expand button with a 150ms hover and focus-visible icon crossfade, tooltip in both states, fixed logo position, and collapsed navigation items moved up to fill the removed button's space.
+- Update sidebar toggle labels to `"Recolher menu"` / `"Expandir menu"` (`pt-BR`) and `"Collapse menu"` / `"Expand menu"` (`en-US`).
+
 ## [0.1.7] - 2026-12-22
 
 ### Added
