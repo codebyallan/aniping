@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.6] - 2026-12-22
+
+### Added
+
+- Add mouse-wheel and drag navigation to Home anime rows without showing scrollbars.
+
+### Fixed
+
+- Improve status badge contrast over cover artwork.
+- Unify Upcoming and Following card layouts, including fixed row heights and reserved subtitle space.
+- Move app data to AniPing-named paths and migrate existing database and backup files.
+
 ## [0.1.5] - 2026-12-22
 
 ### Added
