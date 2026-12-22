@@ -91,6 +91,7 @@ function App() {
                     setPage("search");
                   }}
                   onOpenDetails={setSelectedAnime}
+                  onToggleFavorite={followingController.setFavorite}
                 />
               ) : null}
               {page === "search" ? (
@@ -136,6 +137,7 @@ function App() {
             }}
             onFollow={followingController.follow}
             onUnfollow={followingController.unfollow}
+            onToggleFavorite={followingController.setFavorite}
             onSaveManualLink={followingController.saveManualLink}
           />
         </Suspense>

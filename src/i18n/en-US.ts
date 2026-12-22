@@ -140,6 +140,13 @@ export const enUS = {
     manualLinkInvalid: "Enter a valid https URL without a username or password.",
     manualLinkSaveError: "Could not save the manual link.",
   },
+  favorites: {
+    add: "Add to favorites",
+    remove: "Remove from favorites",
+    addFor: (title: string) => `Add ${title} to favorites`,
+    removeFor: (title: string) => `Remove ${title} from favorites`,
+    updateError: "Could not update favorite status.",
+  },
   notifications: {
     newEpisodeBody: (episode: number) => `Episode ${String(episode)} is now available.`,
     testTitle: "AniPing",

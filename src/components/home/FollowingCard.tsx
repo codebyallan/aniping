@@ -1,5 +1,6 @@
 import { Clock, Tv2 } from "lucide-react";
 
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { Badge } from "@/components/ui/badge";
 import { ui } from "@/i18n";
 import { primaryTitle, secondaryTitle } from "@/lib/anime";
@@ -12,10 +13,11 @@ interface FollowingCardProps {
   anime: Anime;
   nowMs: number;
   onOpenDetails: (anime: Anime) => void;
+  onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
 }
 
 /** Poster card for the "Acompanhando" carousel, including finished series. */
-export function FollowingCard({ anime, nowMs, onOpenDetails }: FollowingCardProps) {
+export function FollowingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }: FollowingCardProps) {
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
   const latest = latestAiredEpisode(anime);
@@ -31,7 +33,7 @@ export function FollowingCard({ anime, nowMs, onOpenDetails }: FollowingCardProp
   }
 
   return (
-    <article className="relative flex h-[296px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25 focus-within:border-primary/40">
+    <article className="group relative flex h-[296px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25 focus-within:border-primary/40">
       <div className="relative h-[176px] w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
         {anime.coverUrl !== null ? (
           <img
@@ -81,6 +83,13 @@ export function FollowingCard({ anime, nowMs, onOpenDetails }: FollowingCardProp
           onOpenDetails(anime);
         }}
         className="absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      <FavoriteButton
+        title={title}
+        isFavorite={anime.isFavorite}
+        revealOnHover
+        className="absolute top-2 right-2 z-20"
+        onToggle={(nextFavorite) => onToggleFavorite(anime.id, nextFavorite)}
       />
     </article>
   );

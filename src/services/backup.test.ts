@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 5,
+    version: 6,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -38,6 +38,7 @@ function makeBackup(): Backup {
           },
         ],
         isFollowing: true,
+        isFavorite: false,
       },
     ],
     notifications: [
@@ -95,7 +96,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 4 and current version 5 backups", () => {
+  it("accepts legacy versions 1 through 5 and current version 6 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -106,9 +107,30 @@ describe("backup validation", () => {
     );
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 3 })).version).toBe(3);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 4 })).version).toBe(4);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 6 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 5 })).version).toBe(5);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 7 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("defaults favorites when importing old backups, preserves them in new ones, and rejects unfollowed favorites", () => {
+    const backup = makeBackup();
+    const anime = backup.anime[0];
+    if (anime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    const { isFavorite: _isFavorite, ...legacyAnime } = anime;
+    const legacy = parseBackupText(
+      JSON.stringify({ ...backup, version: 5, anime: [legacyAnime] }),
+    );
+    expect(legacy.anime[0]?.isFavorite).toBe(false);
+
+    anime.isFavorite = true;
+    const current = parseBackupText(JSON.stringify(backup));
+    expect(current.anime[0]?.isFavorite).toBe(true);
+
+    anime.isFollowing = false;
+    expect(() => parseBackupText(JSON.stringify(backup))).toThrow(BackupError);
   });
 
   it("enables other platforms when importing an older backup without that option", () => {
@@ -119,6 +141,13 @@ describe("backup validation", () => {
     expect(backupSettings(parseBackupText(JSON.stringify(legacy))).preferredPlatforms).toEqual([
       "Netflix",
       OTHER_PLATFORMS,
+    ]);
+
+    const versionFive = makeBackup();
+    versionFive.version = 5;
+    versionFive.settings.preferred_platforms = ["Netflix"];
+    expect(backupSettings(parseBackupText(JSON.stringify(versionFive))).preferredPlatforms).toEqual([
+      "Netflix",
     ]);
   });
 

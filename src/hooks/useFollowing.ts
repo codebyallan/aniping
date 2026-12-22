@@ -4,6 +4,7 @@ import { followBaselineEpisode } from "@/services/episodes";
 import {
   followAnime,
   listFollowing,
+  setAnimeFavorite,
   setManualWatchUrl,
   unfollowAnime,
 } from "@/services/repositories/animeRepository";
@@ -17,6 +18,7 @@ export interface FollowingController {
   retry: () => Promise<void>;
   follow: (anime: AnimeMetadata) => Promise<void>;
   unfollow: (id: number) => Promise<void>;
+  setFavorite: (id: number, isFavorite: boolean) => Promise<void>;
   saveManualLink: (id: number, url: string | null) => Promise<void>;
 }
 
@@ -106,6 +108,14 @@ export function useFollowing(): FollowingController {
     [refresh],
   );
 
+  const setFavorite = useCallback(
+    async (id: number, isFavorite: boolean): Promise<void> => {
+      await setAnimeFavorite(id, isFavorite, nowSeconds());
+      await refresh();
+    },
+    [refresh],
+  );
+
   const saveManualLink = useCallback(
     async (id: number, url: string | null): Promise<void> => {
       await setManualWatchUrl(id, url, nowSeconds());
@@ -114,5 +124,5 @@ export function useFollowing(): FollowingController {
     [refresh],
   );
 
-  return { following, loading, error, refresh, retry, follow, unfollow, saveManualLink };
+  return { following, loading, error, refresh, retry, follow, unfollow, setFavorite, saveManualLink };
 }

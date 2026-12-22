@@ -151,11 +151,18 @@ function TooltipTrigger({ asChild = false, children, className }: TooltipTrigger
 interface TooltipContentProps {
   children: ReactNode;
   side?: "right" | "bottom";
+  align?: "start" | "end";
   sideOffset?: number;
   className?: string;
 }
 
-function TooltipContent({ children, side = "right", sideOffset = 10, className }: TooltipContentProps) {
+function TooltipContent({
+  children,
+  side = "right",
+  align = "start",
+  sideOffset = 10,
+  className,
+}: TooltipContentProps) {
   const { open, disabled, contentId, position } = useTooltipContext();
 
   if (!open || disabled || position === null || typeof document === "undefined") {
@@ -166,7 +173,7 @@ function TooltipContent({ children, side = "right", sideOffset = 10, className }
     side === "bottom"
       ? {
           top: position.bottom + sideOffset,
-          left: position.left,
+          left: align === "end" ? position.right : position.left,
         }
       : {
           top: position.top + position.height / 2,
@@ -183,6 +190,7 @@ function TooltipContent({ children, side = "right", sideOffset = 10, className }
       className={cn(
         "pointer-events-none fixed z-[80] whitespace-nowrap rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-xl",
         side === "right" && "-translate-y-1/2",
+        side === "bottom" && align === "end" && "-translate-x-full",
         className,
       )}
     >

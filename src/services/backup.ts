@@ -20,6 +20,7 @@ const backupAnimeSchema = animeMetadataSchema
     platformLinks: z.array(streamingPlatformLinkSchema).max(100).default([]),
     manualWatchUrl: httpsUrlSchema.nullable(),
     isFollowing: z.boolean(),
+    isFavorite: z.boolean().default(false),
     followedAt: z.number().int().nonnegative(),
     followedAtEpisode: z.number().int().nonnegative().nullable(),
     updatedAt: z.number().int().nonnegative(),
@@ -60,7 +61,14 @@ const backupSettingsSchema = z
 export const backupSchema = z
   .object({
     app: z.enum(["aniping", "animetrack"]),
-    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+    version: z.union([
+      z.literal(1),
+      z.literal(2),
+      z.literal(3),
+      z.literal(4),
+      z.literal(5),
+      z.literal(6),
+    ]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
     notifications: z.array(backupNotificationSchema).max(MAX_BACKUP_NOTIFICATIONS),
@@ -83,6 +91,14 @@ export const backupSchema = z
           code: "custom",
           path: ["anime"],
           message: "Anime ids must be unique",
+        });
+        return;
+      }
+      if (anime.isFavorite && !anime.isFollowing) {
+        context.addIssue({
+          code: "custom",
+          path: ["anime"],
+          message: "Unfollowed anime cannot be favorited",
         });
         return;
       }

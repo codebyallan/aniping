@@ -66,6 +66,12 @@ describe("animeRowSchema", () => {
 
   it("rejects invalid follow and notification flags", () => {
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), is_following: 2 }).success).toBe(false);
+    expect(animeRowSchema.safeParse({ ...makeAnimeRow(), is_favorite: 2 }).success).toBe(false);
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), followed_at: -1 }).success).toBe(false);
+  });
+
+  it("maps the favorite flag to a boolean", () => {
+    expect(mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ is_favorite: 0 }))).isFavorite).toBe(false);
+    expect(mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ is_favorite: 1 }))).isFavorite).toBe(true);
   });
 });

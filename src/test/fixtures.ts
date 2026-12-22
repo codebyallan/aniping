@@ -44,6 +44,7 @@ export function makeAnime(overrides: Partial<Anime> = {}): Anime {
   return {
     ...makeAnimeMetadata(),
     manualWatchUrl: null,
+    isFavorite: false,
     followedAt: 1_700_000_000,
     followedAtEpisode: 1181,
     updatedAt: 1_700_000_000,
@@ -76,6 +77,7 @@ export function makeAnimeRow(overrides: Partial<AnimeRowInput> = {}): AnimeRowIn
     platform_links: JSON.stringify(anime.platformLinks),
     manual_watch_url: anime.manualWatchUrl,
     is_following: 1,
+    is_favorite: anime.isFavorite ? 1 : 0,
     followed_at: anime.followedAt,
     followed_at_episode: anime.followedAtEpisode,
     updated_at: anime.updatedAt,

@@ -23,7 +23,8 @@ pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 5;
+const BACKUP_VERSION: u32 = 6;
+const OTHER_PLATFORM_DEFAULT_VERSION: u32 = 5;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 
 const STATUSES: [&str; 5] = [
@@ -54,7 +55,7 @@ const SELECT_ANIME_SQL: &str = "
   SELECT id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-    manual_watch_url, is_following, followed_at, followed_at_episode, updated_at
+    manual_watch_url, is_following, is_favorite, followed_at, followed_at_episode, updated_at
   FROM anime
   ORDER BY id
 ";
@@ -70,10 +71,10 @@ const INSERT_ANIME_SQL: &str = "
     id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-    manual_watch_url, is_following, followed_at, followed_at_episode, updated_at
+    manual_watch_url, is_following, is_favorite, followed_at, followed_at_episode, updated_at
   ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-    $21, $22, $23, $24, $25
+    $21, $22, $23, $24, $25, $26
   )
 ";
 
@@ -128,6 +129,8 @@ pub struct BackupAnime {
     pub platform_links: Vec<BackupPlatformLink>,
     pub manual_watch_url: Option<String>,
     pub is_following: bool,
+    #[serde(default)]
+    pub is_favorite: bool,
     pub followed_at: i64,
     pub followed_at_episode: Option<i64>,
     pub updated_at: i64,
@@ -181,10 +184,7 @@ impl BackupFile {
     pub fn validate(&self) -> Result<(), String> {
         let valid_app = match self.version {
             1 => self.app == LEGACY_BACKUP_APP,
-            2 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
-            3 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
-            4 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
-            5 => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
+            2..=BACKUP_VERSION => self.app == BACKUP_APP || self.app == LEGACY_BACKUP_APP,
             _ => false,
         };
         if !valid_app {
@@ -270,6 +270,9 @@ impl BackupAnime {
             link.validate()?;
         }
         validate_optional_url(self.manual_watch_url.as_deref(), "manualWatchUrl")?;
+        if self.is_favorite && !self.is_following {
+            return Err("Unfollowed anime cannot be favorited".to_owned());
+        }
         validate_nonnegative(self.followed_at, "followedAt")?;
         validate_optional_nonnegative(self.followed_at_episode, "followedAtEpisode")?;
         validate_nonnegative(self.updated_at, "updatedAt")?;
@@ -490,6 +493,7 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
         let platform_links: Vec<BackupPlatformLink> = serde_json::from_str(&platform_links_raw)
             .map_err(|_| "Stored platform links are invalid".to_owned())?;
         let is_following: i64 = row.try_get("is_following").map_err(row_error)?;
+        let is_favorite: i64 = row.try_get("is_favorite").map_err(row_error)?;
 
         anime.push(BackupAnime {
             id: row.try_get("id").map_err(row_error)?,
@@ -514,6 +518,7 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
             platform_links,
             manual_watch_url: row.try_get("manual_watch_url").map_err(row_error)?,
             is_following: is_following != 0,
+            is_favorite: is_favorite != 0 && is_following != 0,
             followed_at: row.try_get("followed_at").map_err(row_error)?,
             followed_at_episode: row.try_get("followed_at_episode").map_err(row_error)?,
             updated_at: row.try_get("updated_at").map_err(row_error)?,
@@ -618,7 +623,7 @@ fn parse_setting<T: DeserializeOwned>(
 async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), String> {
     let mut transaction = pool.begin().await.map_err(db_error)?;
     let mut preferred_platforms = backup.settings.preferred_platforms.clone();
-    if backup.version < BACKUP_VERSION
+    if backup.version < OTHER_PLATFORM_DEFAULT_VERSION
         && !preferred_platforms.is_empty()
         && !preferred_platforms
             .iter()
@@ -670,6 +675,7 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .bind(platform_links)
             .bind(anime.manual_watch_url.as_deref())
             .bind(i64::from(anime.is_following))
+            .bind(i64::from(anime.is_favorite && anime.is_following))
             .bind(anime.followed_at)
             .bind(anime.followed_at_episode)
             .bind(anime.updated_at)
@@ -897,6 +903,10 @@ mod tests {
         .execute(&pool)
         .await
         .expect("other platform default");
+        sqlx::raw_sql(include_str!("../migrations/0007_add_favorite_anime.sql"))
+            .execute(&pool)
+            .await
+            .expect("favorite anime");
         pool
     }
 
@@ -939,6 +949,7 @@ mod tests {
                 }],
                 manual_watch_url: None,
                 is_following: true,
+                is_favorite: true,
                 followed_at: 1_700_000_000,
                 followed_at_episode: Some(1181),
                 updated_at: 1_700_000_000,
@@ -1013,10 +1024,9 @@ mod tests {
         let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
         legacy["app"] = LEGACY_BACKUP_APP.into();
         legacy["version"] = 1.into();
-        legacy["anime"][0]
-            .as_object_mut()
-            .expect("anime object")
-            .remove("platformLinks");
+        let anime = legacy["anime"][0].as_object_mut().expect("anime object");
+        anime.remove("platformLinks");
+        anime.remove("isFavorite");
         for notification in legacy["notifications"]
             .as_array_mut()
             .expect("notifications array")
@@ -1039,20 +1049,46 @@ mod tests {
                 .all(|notification| !notification.is_read && !notification.is_hidden)
         );
         assert!(parsed.anime[0].platform_links.is_empty());
+        assert!(!parsed.anime[0].is_favorite);
     }
 
     #[test]
     fn imports_version_two_backups_without_platform_links() {
         let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
         legacy["version"] = 2.into();
-        legacy["anime"][0]
-            .as_object_mut()
-            .expect("anime object")
-            .remove("platformLinks");
+        let anime = legacy["anime"][0].as_object_mut().expect("anime object");
+        anime.remove("platformLinks");
+        anime.remove("isFavorite");
 
         let parsed: BackupFile = serde_json::from_value(legacy).expect("version two backup");
         parsed.validate().expect("version two backup remains valid");
         assert!(parsed.anime[0].platform_links.is_empty());
+        assert!(!parsed.anime[0].is_favorite);
+    }
+
+    #[tokio::test]
+    async fn imports_version_five_backup_without_favorites_and_preserves_platform_choices() {
+        let pool = memory_pool().await;
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["version"] = 5.into();
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("isFavorite");
+        legacy["settings"]["preferred_platforms"] = serde_json::json!(["Netflix"]);
+
+        let parsed: BackupFile = serde_json::from_value(legacy).expect("version five backup");
+        parsed
+            .validate()
+            .expect("version five backup remains valid");
+        assert!(!parsed.anime[0].is_favorite);
+
+        import_into_pool(&pool, &parsed)
+            .await
+            .expect("import version five backup");
+        let exported = export_from_pool(&pool).await.expect("export");
+        assert!(!exported.anime[0].is_favorite);
+        assert_eq!(exported.settings.preferred_platforms, vec!["Netflix"]);
     }
 
     #[test]
@@ -1062,7 +1098,12 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 6;
+        backup.version = 7;
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.anime[0].is_following = false;
+        backup.anime[0].is_favorite = true;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
@@ -1124,10 +1165,9 @@ mod tests {
         let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
         legacy["app"] = LEGACY_BACKUP_APP.into();
         legacy["version"] = 1.into();
-        legacy["anime"][0]
-            .as_object_mut()
-            .expect("anime object")
-            .remove("platformLinks");
+        let anime = legacy["anime"][0].as_object_mut().expect("anime object");
+        anime.remove("platformLinks");
+        anime.remove("isFavorite");
         for notification in legacy["notifications"]
             .as_array_mut()
             .expect("notifications array")
@@ -1144,6 +1184,7 @@ mod tests {
             .expect("legacy import");
         let exported = export_from_pool(&pool).await.expect("export migrated rows");
         assert!(exported.anime[0].platform_links.is_empty());
+        assert!(!exported.anime[0].is_favorite);
 
         assert_eq!(
             exported

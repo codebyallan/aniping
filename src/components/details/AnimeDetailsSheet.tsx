@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { ManualLinkEditor } from "@/components/details/ManualLinkEditor";
 import { WatchAction } from "@/components/details/WatchAction";
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -24,6 +25,7 @@ interface AnimeDetailsSheetProps {
   onClose: () => void;
   onFollow: (anime: Anime) => Promise<void>;
   onUnfollow: (id: number) => Promise<void>;
+  onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
   onSaveManualLink: (id: number, url: string | null) => Promise<void>;
 }
 
@@ -36,6 +38,7 @@ export function AnimeDetailsSheet({
   onClose,
   onFollow,
   onUnfollow,
+  onToggleFavorite,
   onSaveManualLink,
 }: AnimeDetailsSheetProps) {
   const nowMs = useNow();
@@ -93,6 +96,14 @@ export function AnimeDetailsSheet({
       }}
     >
       <SheetContent className="p-0">
+        {isFollowed ? (
+          <FavoriteButton
+            title={title}
+            isFavorite={anime.isFavorite}
+            className="absolute top-4 right-[60px] z-10 size-9"
+            onToggle={(nextFavorite) => onToggleFavorite(anime.id, nextFavorite)}
+          />
+        ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="relative h-40 w-full shrink-0 overflow-hidden bg-gradient-to-br from-[#3a2748] to-[#241830]">
             {anime.bannerUrl !== null ? (

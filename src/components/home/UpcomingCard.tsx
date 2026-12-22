@@ -1,5 +1,6 @@
 import { Clock, Tv2 } from "lucide-react";
 
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { Badge } from "@/components/ui/badge";
 import { ui } from "@/i18n";
 import { primaryTitle, secondaryTitle } from "@/lib/anime";
@@ -14,10 +15,11 @@ interface UpcomingCardProps {
   anime: UpcomingAnime;
   nowMs: number;
   onOpenDetails: (anime: Anime) => void;
+  onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
 }
 
 /** Large card for the "Próximos episódios" carousel with a live countdown. */
-export function UpcomingCard({ anime, nowMs, onOpenDetails }: UpcomingCardProps) {
+export function UpcomingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }: UpcomingCardProps) {
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
   const countdown = getCountdown(anime.nextEpisodeAiringAt, nowMs);
@@ -26,7 +28,7 @@ export function UpcomingCard({ anime, nowMs, onOpenDetails }: UpcomingCardProps)
     anime.nextEpisodeNumber !== null ? ui.anime.nextEpisode(anime.nextEpisodeNumber) : ui.anime.status[anime.status];
 
   return (
-    <article className="relative flex h-[310px] w-[318px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25 focus-within:border-primary/40">
+    <article className="group relative flex h-[310px] w-[318px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25 focus-within:border-primary/40">
       <div className="relative h-[136px] w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
         {imageUrl !== null ? (
           <img
@@ -80,6 +82,13 @@ export function UpcomingCard({ anime, nowMs, onOpenDetails }: UpcomingCardProps)
           onOpenDetails(anime);
         }}
         className="absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      <FavoriteButton
+        title={title}
+        isFavorite={anime.isFavorite}
+        revealOnHover
+        className="absolute top-2 right-2 z-20"
+        onToggle={(nextFavorite) => onToggleFavorite(anime.id, nextFavorite)}
       />
     </article>
   );

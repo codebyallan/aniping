@@ -20,6 +20,15 @@ describe("localization", () => {
 
     expect(getLocale()).toBe("pt-BR");
     expect(ui.nav.home).toBe("Início");
+    expect(ui.favorites.add).toBe("Adicionar aos favoritos");
+    expect(ui.favorites.remove).toBe("Remover dos favoritos");
     expect(document.documentElement.lang).toBe("pt-BR");
+  });
+
+  it("exposes favorite labels in English", () => {
+    setLanguage("en-US");
+
+    expect(ui.favorites.add).toBe("Add to favorites");
+    expect(ui.favorites.remove).toBe("Remove from favorites");
   });
 });

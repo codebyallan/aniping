@@ -23,6 +23,7 @@ vi.mock("@/services/repositories/animeRepository", () => ({
   listFollowing: vi.fn().mockResolvedValue([]),
   followAnime: vi.fn(),
   unfollowAnime: vi.fn(),
+  setAnimeFavorite: vi.fn(),
   setManualWatchUrl: vi.fn(),
   getAnimeById: vi.fn(),
   refreshAnime: vi.fn(),

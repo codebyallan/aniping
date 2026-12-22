@@ -138,6 +138,13 @@ export const ptBR = {
     manualLinkInvalid: "Informe um endereço https válido, sem usuário ou senha.",
     manualLinkSaveError: "Não foi possível salvar o link manual.",
   },
+  favorites: {
+    add: "Adicionar aos favoritos",
+    remove: "Remover dos favoritos",
+    addFor: (title: string) => `Adicionar ${title} aos favoritos`,
+    removeFor: (title: string) => `Remover ${title} dos favoritos`,
+    updateError: "Não foi possível atualizar o status de favorito.",
+  },
   notifications: {
     newEpisodeBody: (episode: number) => `O episódio ${String(episode)} já está disponível.`,
     testTitle: "AniPing",

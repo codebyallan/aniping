@@ -19,6 +19,7 @@ interface HomePageProps {
   onRetry: () => void;
   onBrowse: () => void;
   onOpenDetails: (anime: Anime) => void;
+  onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
 }
 
 const UPCOMING_SKELETONS = ["u1", "u2", "u3"];
@@ -57,8 +58,24 @@ function HomeSkeleton() {
   );
 }
 
-export function HomePage({ following, loading, error, onRetry, onBrowse, onOpenDetails }: HomePageProps) {
+export function HomePage({
+  following,
+  loading,
+  error,
+  onRetry,
+  onBrowse,
+  onOpenDetails,
+  onToggleFavorite,
+}: HomePageProps) {
   const nowMs = useNow();
+
+  const orderedFollowing = useMemo(
+    () => [
+      ...following.filter((anime) => anime.isFavorite),
+      ...following.filter((anime) => !anime.isFavorite),
+    ],
+    [following],
+  );
 
   const upcoming = useMemo<UpcomingAnime[]>(
     () =>
@@ -116,7 +133,12 @@ export function HomePage({ following, loading, error, onRetry, onBrowse, onOpenD
           >
             {upcoming.map((anime) => (
               <li key={anime.id} className="snap-start">
-                <UpcomingCard anime={anime} nowMs={nowMs} onOpenDetails={onOpenDetails} />
+                <UpcomingCard
+                  anime={anime}
+                  nowMs={nowMs}
+                  onOpenDetails={onOpenDetails}
+                  onToggleFavorite={onToggleFavorite}
+                />
               </li>
             ))}
           </Carousel>
@@ -144,9 +166,14 @@ export function HomePage({ following, loading, error, onRetry, onBrowse, onOpenD
               />
             }
           >
-            {following.map((anime) => (
+            {orderedFollowing.map((anime) => (
               <li key={anime.id} className="snap-start">
-                <FollowingCard anime={anime} nowMs={nowMs} onOpenDetails={onOpenDetails} />
+                <FollowingCard
+                  anime={anime}
+                  nowMs={nowMs}
+                  onOpenDetails={onOpenDetails}
+                  onToggleFavorite={onToggleFavorite}
+                />
               </li>
             ))}
           </Carousel>

@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Add favorite anime support for followed shows with a star button on Home cards and in the details sheet, translated labels and tooltips (`en-US` and `pt-BR`), and high-contrast styling over cover artwork.
+- Keep favorited anime first in the Home **Following** row while preserving existing order inside each group and keeping **Upcoming** ordered by air date.
+- Add database migration `0007_add_favorite_anime.sql` and include favorites in version 6 backups while keeping older backups importable.
+- Clear favorite status when unfollowing an anime and preserve it across metadata refreshes.
+
 ## [0.1.8] - 2026-12-22
 
 ### Added

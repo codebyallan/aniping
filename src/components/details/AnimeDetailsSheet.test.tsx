@@ -24,6 +24,7 @@ function renderSheet(anime: Anime, overrides: Partial<Parameters<typeof AnimeDet
     onClose: vi.fn(),
     onFollow: vi.fn().mockResolvedValue(undefined),
     onUnfollow: vi.fn().mockResolvedValue(undefined),
+    onToggleFavorite: vi.fn().mockResolvedValue(undefined),
     onSaveManualLink: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -332,5 +333,34 @@ describe("AnimeDetailsSheet", () => {
 
     await user.click(screen.getByRole("button", { name: ui.common.close }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows an always-visible favorite toggle only for followed anime and handles toggle errors", async () => {
+    const unfollowed = renderSheet(makeAnime({ isFavorite: false }), { isFollowed: false });
+    expect(screen.queryByRole("button", { name: ui.favorites.addFor("One Piece") })).not.toBeInTheDocument();
+    unfollowed.unmount();
+
+    const user = userEvent.setup();
+    const first = renderSheet(makeAnime({ isFavorite: false }));
+    const addButton = screen.getByRole("button", { name: ui.favorites.addFor("One Piece") });
+    expect(addButton).toHaveAttribute("aria-pressed", "false");
+    expect(addButton).not.toHaveClass("opacity-0");
+
+    await user.hover(addButton);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.favorites.add);
+
+    await user.click(addButton);
+    expect(first.onToggleFavorite).toHaveBeenCalledWith(21, true);
+    first.unmount();
+
+    const toastSpy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const second = renderSheet(makeAnime({ isFavorite: true }));
+    vi.mocked(second.onToggleFavorite).mockRejectedValueOnce(new Error("db error"));
+    const removeButton = screen.getByRole("button", { name: ui.favorites.removeFor("One Piece") });
+    expect(removeButton).toHaveAttribute("aria-pressed", "true");
+    expect(removeButton).toHaveClass("opacity-100");
+
+    await user.click(removeButton);
+    expect(toastSpy).toHaveBeenCalledWith(ui.favorites.updateError);
   });
 });

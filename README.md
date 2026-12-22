@@ -17,6 +17,7 @@ episodes air, and open available streaming links.
 ## Features
 
 - Search AniList and follow anime locally.
+- Favorite followed anime to keep them first in the Following row without changing Upcoming order.
 - See upcoming episodes and live countdowns.
 - Receive one native notification per new episode.
 - Review delivered episode notifications, mark them read, or hide them without losing duplicate-prevention history.
@@ -101,9 +102,10 @@ installations can retain their database and backups.
 
 Backups are written to the app's configuration directory with user-only permissions. Import
 replaces local app data after validating the file and asks for confirmation first.
-Backups include notification read and hidden state; backups from older AniPing versions remain
-importable. Unfollowing an anime keeps its stored metadata and notification history, so its
-delivered notifications remain available in the Notifications page.
+Backups include notification read and hidden state and favorite anime; backups from older AniPing
+versions remain importable. Unfollowing an anime clears its favorite flag while keeping its stored
+metadata and notification history, so its delivered notifications remain available in the
+Notifications page.
 
 ## Troubleshooting
 

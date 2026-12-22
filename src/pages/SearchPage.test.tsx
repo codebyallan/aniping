@@ -25,6 +25,7 @@ vi.mock("@/services/repositories/animeRepository", () => ({
   listFollowing: vi.fn(),
   followAnime: vi.fn(),
   unfollowAnime: vi.fn(),
+  setAnimeFavorite: vi.fn(),
   setManualWatchUrl: vi.fn(),
   getAnimeById: vi.fn(),
   refreshAnime: vi.fn(),
@@ -62,6 +63,7 @@ describe("SearchPage and follow flow", () => {
       store.set(metadata.id, {
         ...metadata,
         manualWatchUrl: null,
+        isFavorite: false,
         followedAt: baseline.followedAt,
         followedAtEpisode: baseline.followedAtEpisode,
         updatedAt: baseline.followedAt,

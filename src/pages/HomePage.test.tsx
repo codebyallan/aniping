@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { fireEvent, act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -8,7 +8,17 @@ import { makeAnime } from "@/test/fixtures";
 
 describe("HomePage", () => {
   it("shows skeleton sections while loading", () => {
-    render(<HomePage following={[]} loading error={false} onRetry={vi.fn()} onBrowse={vi.fn()} onOpenDetails={vi.fn()} />);
+    render(
+      <HomePage
+        following={[]}
+        loading
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
 
     expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
     expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
@@ -19,7 +29,17 @@ describe("HomePage", () => {
   it("shows an error state with retry when loading failed and nothing is stored", async () => {
     const onRetry = vi.fn();
     const user = userEvent.setup();
-    render(<HomePage following={[]} loading={false} error onRetry={onRetry} onBrowse={vi.fn()} onOpenDetails={vi.fn()} />);
+    render(
+      <HomePage
+        following={[]}
+        loading={false}
+        error
+        onRetry={onRetry}
+        onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
 
     expect(screen.getByRole("alert")).toHaveTextContent(ui.home.loadErrorTitle);
     expect(screen.getByText(ui.home.loadErrorDescription)).toBeInTheDocument();
@@ -33,7 +53,15 @@ describe("HomePage", () => {
     const onBrowse = vi.fn();
     const user = userEvent.setup();
     render(
-      <HomePage following={[]} loading={false} error={false} onRetry={vi.fn()} onBrowse={onBrowse} onOpenDetails={vi.fn()} />,
+      <HomePage
+        following={[]}
+        loading={false}
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={onBrowse}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
     );
 
     expect(screen.getByText(ui.home.upcomingEmptyTitle)).toBeInTheDocument();
@@ -64,6 +92,7 @@ describe("HomePage", () => {
         onRetry={vi.fn()}
         onBrowse={vi.fn()}
         onOpenDetails={onOpenDetails}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
@@ -88,6 +117,7 @@ describe("HomePage", () => {
         onRetry={onRetry}
         onBrowse={vi.fn()}
         onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
@@ -141,6 +171,7 @@ describe("HomePage", () => {
           onRetry={vi.fn()}
           onBrowse={vi.fn()}
           onOpenDetails={vi.fn()}
+          onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
         />,
       );
       act(() => {
@@ -174,5 +205,128 @@ describe("HomePage", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("lists favorites first in Following while preserving relative order and keeps Upcoming by air date", () => {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const alpha = makeAnime({
+      id: 1,
+      titleRomaji: "Alpha",
+      titleEnglish: "Alpha",
+      isFavorite: false,
+      nextEpisodeAiringAt: nowSeconds + 100,
+    });
+    const betaFav = makeAnime({
+      id: 2,
+      titleRomaji: "Beta",
+      titleEnglish: "Beta",
+      isFavorite: true,
+      nextEpisodeAiringAt: nowSeconds + 300,
+    });
+    const gamma = makeAnime({
+      id: 3,
+      titleRomaji: "Gamma",
+      titleEnglish: "Gamma",
+      isFavorite: false,
+      nextEpisodeAiringAt: null,
+      nextEpisodeNumber: null,
+    });
+    const deltaFav = makeAnime({
+      id: 4,
+      titleRomaji: "Delta",
+      titleEnglish: "Delta",
+      isFavorite: true,
+      nextEpisodeAiringAt: nowSeconds + 200,
+    });
+
+    render(
+      <HomePage
+        following={[alpha, betaFav, gamma, deltaFav]}
+        loading={false}
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const followingList = screen.getByRole("list", { name: ui.home.carouselLabelFollowing });
+    const followingTitles = within(followingList)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(followingTitles).toEqual(["Beta", "Delta", "Alpha", "Gamma"]);
+
+    const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
+    const upcomingTitles = within(upcomingList)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(upcomingTitles).toEqual(["Alpha", "Delta", "Beta"]);
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
+  });
+
+  it("toggles favorite from cards without opening details or starting a carousel drag", async () => {
+    const anime = makeAnime({ nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3600, isFavorite: false });
+    const favAnime = makeAnime({
+      id: 22,
+      titleRomaji: "Bleach",
+      titleEnglish: "Bleach",
+      nextEpisodeAiringAt: null,
+      nextEpisodeNumber: null,
+      isFavorite: true,
+    });
+    const onOpenDetails = vi.fn();
+    const onToggleFavorite = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    render(
+      <HomePage
+        following={[anime, favAnime]}
+        loading={false}
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={onOpenDetails}
+        onToggleFavorite={onToggleFavorite}
+      />,
+    );
+
+    const addButtons = screen.getAllByRole("button", { name: ui.favorites.addFor("One Piece") });
+    expect(addButtons).toHaveLength(2);
+    const addButton = addButtons[0];
+    if (addButton === undefined) {
+      throw new Error("Expected favorite button");
+    }
+    expect(addButton).toHaveAttribute("aria-pressed", "false");
+    expect(addButton).toHaveClass("opacity-0", "group-hover:opacity-100", "group-focus-within:opacity-100");
+
+    const removeButton = screen.getByRole("button", { name: ui.favorites.removeFor("Bleach") });
+    expect(removeButton).toHaveAttribute("aria-pressed", "true");
+    expect(removeButton).toHaveClass("opacity-100");
+    expect(removeButton).not.toHaveClass("opacity-0");
+
+    const followingList = screen.getByRole("list", { name: ui.home.carouselLabelFollowing });
+    Object.defineProperty(followingList, "scrollWidth", { value: 1200, configurable: true });
+    Object.defineProperty(followingList, "clientWidth", { value: 400, configurable: true });
+    Object.defineProperty(followingList, "scrollLeft", { value: 0, writable: true, configurable: true });
+
+    fireEvent.mouseDown(removeButton, { button: 0, clientX: 100 });
+    fireEvent.mouseMove(window, { clientX: 50 });
+    fireEvent.mouseUp(window);
+    expect(followingList.scrollLeft).toBe(0);
+    expect(followingList).not.toHaveClass("cursor-grabbing");
+
+    await user.hover(addButton);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.favorites.add);
+
+    await user.click(addButton);
+    expect(onToggleFavorite).toHaveBeenCalledWith(anime.id, true);
+    expect(onOpenDetails).not.toHaveBeenCalled();
+
+    fireEvent.focus(removeButton);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.favorites.remove);
+    await user.click(removeButton);
+    expect(onToggleFavorite).toHaveBeenLastCalledWith(favAnime.id, false);
+    expect(onOpenDetails).not.toHaveBeenCalled();
   });
 });
