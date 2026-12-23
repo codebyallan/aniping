@@ -81,6 +81,61 @@
   .text-balance {
     text-wrap: balance;
   }
+
+  .motion-control {
+    transition-property: transform, opacity;
+    transition-duration: var(--motion-duration-fast);
+    transition-timing-function: var(--motion-ease-out);
+  }
+
+  .motion-opacity {
+    transition-property: opacity;
+    transition-duration: var(--motion-duration-fast);
+    transition-timing-function: var(--motion-ease-out);
+  }
+
+  .motion-transform {
+    transition-property: transform;
+    transition-duration: var(--motion-duration-fast);
+    transition-timing-function: var(--motion-ease-out);
+  }
+
+  .motion-press:not(:disabled):not([aria-disabled="true"]):active {
+    transform: scale(var(--motion-scale-press));
+  }
+
+  .motion-sidebar {
+    transition-property: width;
+    transition-duration: var(--motion-duration-base);
+    transition-timing-function: var(--motion-ease-out);
+  }
+}
+
+@layer components {
+  .anime-card {
+    transition: transform var(--motion-duration-base) var(--motion-ease-out);
+  }
+
+  .anime-card:hover {
+    transform: translateY(calc(var(--motion-lift-card) * -1));
+    border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+  }
+
+  .anime-card:focus-within {
+    border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  }
+
+  .anime-card:active {
+    transform: translateY(calc(var(--motion-lift-card) * -1)) scale(var(--motion-scale-press));
+  }
+
+  .anime-card .anime-card__cover img {
+    transition: transform var(--motion-duration-base) var(--motion-ease-out);
+  }
+
+  .anime-card:hover .anime-card__cover img {
+    transform: scale(var(--motion-scale-cover-hover));
+  }
 }
 
 /* Radix dialog (Sheet) motion. Disabled by the reduced-motion rule below. */
@@ -104,14 +159,36 @@
   }
 }
 
-@keyframes fade-up {
+@keyframes fade-in {
   from {
-    transform: translateY(8px);
     opacity: 0;
   }
   to {
-    transform: translateY(0);
     opacity: 1;
+  }
+}
+
+@keyframes star-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(var(--motion-scale-star-pop));
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(var(--motion-scale-badge-pop));
+  }
+  100% {
+    transform: scale(1);
   }
 }
 
@@ -214,25 +291,35 @@
   animation: sheet-in 200ms ease-out;
 }
 
-.animate-fade-up {
-  animation: fade-up 250ms ease-out both;
+.animate-star-pop {
+  animation: star-pop var(--motion-duration-slow) var(--motion-ease-out);
+}
+
+.animate-badge-pop {
+  animation: badge-pop var(--motion-duration-slow) var(--motion-ease-out);
 }
 
 .animate-empty-state-bell {
-  animation: empty-state-bell 3.6s ease-in-out infinite;
+  animation: empty-state-bell var(--motion-loop-duration) ease-in-out infinite;
   transform-origin: 50% 12%;
 }
 
 .animate-empty-state-search {
-  animation: empty-state-search 3.6s linear infinite;
+  animation: empty-state-search var(--motion-loop-duration) linear infinite;
 }
 
 .animate-empty-state-tv {
-  animation: empty-state-tv 3.6s ease-in-out infinite;
+  animation: empty-state-tv var(--motion-loop-duration) ease-in-out infinite;
 }
 
 .animate-empty-state-calendar {
-  animation: empty-state-calendar 3.6s ease-in-out infinite;
+  animation: empty-state-calendar var(--motion-loop-duration) ease-in-out infinite;
+}
+
+:root[data-window-hidden="true"] *,
+:root[data-window-hidden="true"] *::before,
+:root[data-window-hidden="true"] *::after {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -248,7 +335,17 @@
   .animate-empty-state-bell,
   .animate-empty-state-search,
   .animate-empty-state-tv,
-  .animate-empty-state-calendar {
+  .animate-empty-state-calendar,
+  .animate-spin,
+  .animate-star-pop,
+  .animate-badge-pop {
     animation: none;
+  }
+
+  .motion-press:not(:disabled):not([aria-disabled="true"]):active,
+  .anime-card:hover,
+  .anime-card:active,
+  .anime-card:hover .anime-card__cover img {
+    transform: none;
   }
 }

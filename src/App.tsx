@@ -1,11 +1,13 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Toaster } from "sonner";
 
+import { MotionProvider } from "@/components/MotionProvider";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { WindowTitleBar } from "@/components/layout/WindowTitleBar";
 import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
 import { useFollowing } from "@/hooks/useFollowing";
 import { useNotifications } from "@/hooks/useNotifications";
+import { usePauseLoopsWhenHidden } from "@/hooks/usePauseLoopsWhenHidden";
 import { useSettings } from "@/hooks/useSettings";
 import { useWindowControls } from "@/hooks/useWindowControls";
 import { ui } from "@/i18n";
@@ -37,6 +39,7 @@ function App() {
   const [page, setPage] = useState<PageId>("home");
   const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
   const windowControls = useWindowControls();
+  usePauseLoopsWhenHidden();
   const followingController = useFollowing();
   const notificationsController = useNotifications();
   const settingsController = useSettings();
@@ -61,7 +64,8 @@ function App() {
     : null;
 
   return (
-    <div className="app-backdrop flex h-screen w-screen flex-col overflow-hidden text-foreground">
+    <MotionProvider>
+      <div className="app-backdrop flex h-screen w-screen flex-col overflow-hidden text-foreground">
       <WindowTitleBar
         title={ui.app.name}
         isMaximized={windowControls.isMaximized}
@@ -143,18 +147,19 @@ function App() {
         </Suspense>
       ) : null}
 
-      <Toaster
-        theme="dark"
-        position="bottom-right"
-        toastOptions={{
-          style: {
-            background: "#261B30",
-            border: "1px solid #3B2C49",
-            color: "#F5EFF7",
-          },
-        }}
-      />
-    </div>
+        <Toaster
+          theme="dark"
+          position="bottom-right"
+          toastOptions={{
+            style: {
+              background: "#261B30",
+              border: "1px solid #3B2C49",
+              color: "#F5EFF7",
+            },
+          }}
+        />
+      </div>
+    </MotionProvider>
   );
 }
 
