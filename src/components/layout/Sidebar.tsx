@@ -107,7 +107,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
       <aside
         data-state={collapsed ? "collapsed" : "expanded"}
         className={cn(
-          "flex shrink-0 flex-col overflow-x-hidden border-r border-white/[0.06] bg-[#1d1427]/80 transition-[width] duration-200 ease-out motion-reduce:transition-none",
+          "motion-sidebar flex shrink-0 flex-col overflow-x-hidden border-r border-white/[0.06] bg-[#1d1427]/80 motion-reduce:transition-none",
           collapsed ? "w-[72px]" : "w-60",
         )}
       >
@@ -120,15 +120,15 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
                 aria-expanded={!collapsed}
                 aria-controls={navId}
                 onClick={toggleCollapsed}
-                className="group relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-gradient-to-br from-[#f78bbb] to-[#d94a8c] text-primary-foreground shadow-[0_10px_28px_-10px_rgba(240,108,168,0.9)] outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+                className="motion-control motion-press group relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-gradient-to-br from-[#f78bbb] to-[#d94a8c] text-primary-foreground shadow-[0_10px_28px_-10px_rgba(240,108,168,0.9)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none"
               >
                 <span className="relative size-5" aria-hidden="true">
                   <Tv2
-                    className="absolute inset-0 size-5 transition-opacity duration-150 ease-out group-hover:opacity-0 group-focus-visible:opacity-0 motion-reduce:transition-none"
+                    className="motion-opacity absolute inset-0 size-5 group-hover:opacity-0 group-focus-visible:opacity-0 motion-reduce:transition-none"
                     aria-hidden="true"
                   />
                   <ToggleIcon
-                    className="absolute inset-0 size-5 opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                    className="motion-opacity absolute inset-0 size-5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
                     aria-hidden="true"
                   />
                 </span>
@@ -139,7 +139,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
           <div
             aria-hidden={collapsed || undefined}
             className={cn(
-              "flex min-h-10 w-[155px] shrink-0 flex-col justify-center transition-opacity duration-150 ease-out motion-reduce:transition-none",
+              "motion-opacity flex min-h-10 w-[155px] shrink-0 flex-col justify-center motion-reduce:transition-none",
               collapsed ? "pointer-events-none opacity-0" : "opacity-100",
             )}
           >
@@ -166,7 +166,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
                       onNavigate(item.id);
                     }}
                     className={cn(
-                      "group relative flex h-11 w-full items-center rounded-xl text-sm font-medium outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]",
+                      "motion-control motion-press group relative flex h-11 w-full items-center rounded-xl text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       collapsed ? "justify-center px-0" : "gap-3 px-3.5",
                       active
                         ? "bg-primary/15 text-primary shadow-[inset_0_0_0_1px_rgba(240,108,168,0.28)]"
@@ -175,7 +175,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
                   >
                     <Icon
                       className={cn(
-                        "size-[18px] shrink-0 transition-colors duration-150",
+                        "size-[18px] shrink-0",
                         active ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
                       )}
                       aria-hidden="true"
@@ -211,7 +211,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
         <div
           aria-hidden={collapsed || undefined}
           className={cn(
-            "mt-auto shrink-0 overflow-hidden px-5 pb-5 transition-opacity duration-150 ease-out motion-reduce:transition-none",
+            "motion-opacity mt-auto shrink-0 overflow-hidden px-5 pb-5 motion-reduce:transition-none",
             collapsed ? "pointer-events-none opacity-0" : "opacity-100",
           )}
         >

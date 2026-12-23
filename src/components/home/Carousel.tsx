@@ -380,7 +380,7 @@ export function Carousel({
           >
             <ChevronLeft
               aria-hidden="true"
-              className="transition-transform duration-200 group-hover:-translate-x-0.5"
+              className="motion-arrow-left"
             />
           </Button>
           <Button
@@ -397,7 +397,7 @@ export function Carousel({
           >
             <ChevronRight
               aria-hidden="true"
-              className="transition-transform duration-200 group-hover:translate-x-0.5"
+              className="motion-arrow-right"
             />
           </Button>
         </div>

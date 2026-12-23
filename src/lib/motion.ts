@@ -6,7 +6,7 @@ interface MotionTokens {
   durationMs: Record<MotionDurationName, number>;
   easeOut: [number, number, number, number];
   spring: { type: "spring"; stiffness: number; damping: number; mass: number };
-  distancePx: { page: number; reveal: number; sheet: number; notificationExit: number };
+  distancePx: { page: number; reveal: number; sheet: number; notificationExit: number; arrowNudge: number };
   scale: { press: number; coverHover: number; starPop: number; badgePop: number };
   liftCardPx: number;
   staggerStepMs: number;
@@ -20,7 +20,7 @@ export const motionTokens: MotionTokens = {
   durationMs: { fast: 120, base: 180, slow: 250 },
   easeOut: [0.22, 1, 0.36, 1],
   spring: { type: "spring", stiffness: 320, damping: 34, mass: 0.9 },
-  distancePx: { page: 6, reveal: 12, sheet: 24, notificationExit: 24 },
+  distancePx: { page: 6, reveal: 12, sheet: 24, notificationExit: 24, arrowNudge: 2 },
   scale: { press: 0.98, coverHover: 1.04, starPop: 1.18, badgePop: 1.16 },
   liftCardPx: 4,
   staggerStepMs: 40,
@@ -33,15 +33,25 @@ export function durationSeconds(name: MotionDurationName): number {
   return motionTokens.durationMs[name] / 1000;
 }
 
+const tweenTransitions: Partial<Record<MotionDurationName, Transition>> = {};
+
 export function motionTween(name: MotionDurationName = "base"): Transition {
-  return {
+  const cached = tweenTransitions[name];
+  if (cached !== undefined) {
+    return cached;
+  }
+  const tween: Transition = {
     duration: durationSeconds(name),
     ease: [...motionTokens.easeOut],
   };
+  tweenTransitions[name] = tween;
+  return tween;
 }
 
+const springTransition: Transition = { ...motionTokens.spring };
+
 export function motionSpring(): Transition {
-  return { ...motionTokens.spring };
+  return springTransition;
 }
 
 /** Stagger delay capped after the first six items so long lists never feel slow. */
@@ -61,6 +71,7 @@ export const motionCssVariables = {
   "--motion-distance-reveal": `${String(motionTokens.distancePx.reveal)}px`,
   "--motion-distance-sheet": `${String(motionTokens.distancePx.sheet)}px`,
   "--motion-distance-notification-exit": `${String(motionTokens.distancePx.notificationExit)}px`,
+  "--motion-distance-arrow-nudge": `${String(motionTokens.distancePx.arrowNudge)}px`,
   "--motion-scale-press": String(motionTokens.scale.press),
   "--motion-scale-cover-hover": String(motionTokens.scale.coverHover),
   "--motion-scale-star-pop": String(motionTokens.scale.starPop),

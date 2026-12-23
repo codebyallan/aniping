@@ -96,7 +96,7 @@ describe("Sidebar", () => {
     expect(collapseButton.querySelector("svg.lucide-tv-minimal, svg.lucide-tv2, svg.lucide-tv-2")).not.toBeNull();
     expect(collapseButton.querySelector("svg.lucide-panel-left-close")).not.toBeNull();
     for (const icon of collapseButton.querySelectorAll("svg")) {
-      expect(icon).toHaveClass("duration-150", "motion-reduce:transition-none");
+      expect(icon).toHaveClass("motion-opacity", "motion-reduce:transition-none");
     }
 
     await user.hover(collapseButton);
@@ -149,19 +149,19 @@ describe("Sidebar", () => {
       "cursor-pointer",
       "focus-visible:ring-2",
       "focus-visible:ring-ring",
+      "motion-control",
+      "motion-press",
       "motion-reduce:transition-none",
     );
     expect(tvIcon).toHaveClass(
-      "transition-opacity",
-      "duration-150",
+      "motion-opacity",
       "group-hover:opacity-0",
       "group-focus-visible:opacity-0",
       "motion-reduce:transition-none",
     );
     expect(actionIcon).toHaveClass(
       "opacity-0",
-      "transition-opacity",
-      "duration-150",
+      "motion-opacity",
       "group-hover:opacity-100",
       "group-focus-visible:opacity-100",
       "motion-reduce:transition-none",

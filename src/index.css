@@ -109,6 +109,21 @@
     transition-duration: var(--motion-duration-base);
     transition-timing-function: var(--motion-ease-out);
   }
+
+  .motion-arrow-left,
+  .motion-arrow-right {
+    transition: transform var(--motion-duration-fast) var(--motion-ease-out);
+  }
+
+  .group:hover .motion-arrow-left,
+  .group:focus-visible .motion-arrow-left {
+    transform: translateX(calc(var(--motion-distance-arrow-nudge) * -1));
+  }
+
+  .group:hover .motion-arrow-right,
+  .group:focus-visible .motion-arrow-right {
+    transform: translateX(var(--motion-distance-arrow-nudge));
+  }
 }
 
 @layer components {
@@ -135,15 +150,6 @@
 
   .anime-card:hover .anime-card__cover img {
     transform: scale(var(--motion-scale-cover-hover));
-  }
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 
@@ -307,6 +313,7 @@
   .animate-empty-state-search,
   .animate-empty-state-tv,
   .animate-empty-state-calendar,
+  .animate-pulse,
   .animate-spin,
   .animate-star-pop,
   .animate-badge-pop {
@@ -316,7 +323,11 @@
   .motion-press:not(:disabled):not([aria-disabled="true"]):active,
   .anime-card:hover,
   .anime-card:active,
-  .anime-card:hover .anime-card__cover img {
+  .anime-card:hover .anime-card__cover img,
+  .group:hover .motion-arrow-left,
+  .group:focus-visible .motion-arrow-left,
+  .group:hover .motion-arrow-right,
+  .group:focus-visible .motion-arrow-right {
     transform: none;
   }
 }
