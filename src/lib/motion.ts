@@ -28,7 +28,7 @@ export const motionTokens: MotionTokens = {
   staggerMaxItems: 6,
   loopMs: 3600,
   revealThreshold: 0.15,
-  carouselScrollMsPerPx: 0.45,
+  carouselScrollMsPerPx: 0.3,
 };
 
 export function durationSeconds(name: MotionDurationName): number {

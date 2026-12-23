@@ -216,7 +216,7 @@ export function Carousel({
       }
 
       const durationMs = Math.min(
-        motionTokens.durationMs.slow,
+        motionTokens.durationMs.base,
         Math.max(
           motionTokens.durationMs.fast,
           Math.abs(distance) * motionTokens.carouselScrollMsPerPx,
