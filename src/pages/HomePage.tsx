@@ -1,4 +1,5 @@
 import { CalendarClock, RefreshCw, Search, Tv2 } from "lucide-react";
+import * as m from "motion/react-m";
 import { useMemo } from "react";
 
 import { Carousel } from "@/components/home/Carousel";
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/useNow";
 import { ui } from "@/i18n";
+import { motionSpring } from "@/lib/motion";
 import type { Anime } from "@/types/domain";
 
 interface HomePageProps {
@@ -24,6 +26,7 @@ interface HomePageProps {
 
 const UPCOMING_SKELETONS = ["u1", "u2", "u3"];
 const FOLLOWING_SKELETONS = ["f1", "f2", "f3", "f4", "f5", "f6"];
+const CARD_LAYOUT_TRANSITION = motionSpring();
 
 function HomeSkeleton() {
   return (
@@ -167,14 +170,14 @@ export function HomePage({
             }
           >
             {orderedFollowing.map((anime) => (
-              <li key={anime.id} className="snap-start">
+              <m.li key={anime.id} layout="position" transition={CARD_LAYOUT_TRANSITION} className="snap-start">
                 <FollowingCard
                   anime={anime}
                   nowMs={nowMs}
                   onOpenDetails={onOpenDetails}
                   onToggleFavorite={onToggleFavorite}
                 />
-              </li>
+              </m.li>
             ))}
           </Carousel>
         </>

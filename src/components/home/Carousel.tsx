@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import * as m from "motion/react-m";
 import {
   useCallback,
   useEffect,
@@ -405,9 +406,10 @@ export function Carousel({
       {isEmpty ? (
         empty
       ) : (
-        <ul
+        <m.ul
           id={trackId}
           ref={trackRef}
+          layoutScroll
           role="list"
           aria-label={ariaLabel}
           tabIndex={0}
@@ -427,7 +429,7 @@ export function Carousel({
           )}
         >
           {children}
-        </ul>
+        </m.ul>
       )}
     </section>
   );
