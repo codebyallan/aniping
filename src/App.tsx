@@ -68,100 +68,100 @@ function App() {
   return (
     <MotionProvider>
       <div className="app-backdrop flex h-screen w-screen flex-col overflow-hidden text-foreground">
-      <WindowTitleBar
-        title={ui.app.name}
-        isMaximized={windowControls.isMaximized}
-        onMinimize={windowControls.minimize}
-        onToggleMaximize={windowControls.toggleMaximize}
-        onClose={windowControls.close}
-        onStartDragging={windowControls.startDragging}
-      />
-      <div className="flex min-h-0 flex-1">
-        <Sidebar
-          currentPage={page}
-          onNavigate={setPage}
-          unreadCount={notificationsController.unreadCount}
+        <WindowTitleBar
+          title={ui.app.name}
+          isMaximized={windowControls.isMaximized}
+          onMinimize={windowControls.minimize}
+          onToggleMaximize={windowControls.toggleMaximize}
+          onClose={windowControls.close}
+          onStartDragging={windowControls.startDragging}
         />
-        <ScrollRevealScope>
-          <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
-            <Suspense fallback={<div role="status">{ui.common.loading}</div>}>
-              <PageTransition key={page}>
-                {page === "home" ? (
-                  <HomePage
-                    following={followingController.following}
-                    loading={followingController.loading}
-                    error={followingController.error}
-                    onRetry={() => {
-                      void followingController.retry();
-                    }}
-                    onBrowse={() => {
-                      setPage("search");
-                    }}
-                    onOpenDetails={setSelectedAnime}
-                    onToggleFavorite={followingController.setFavorite}
-                  />
-                ) : null}
-                {page === "search" ? (
-                  <SearchPage
-                    followedIds={followedIds}
-                    onFollow={followingController.follow}
-                    onUnfollow={followingController.unfollow}
-                  />
-                ) : null}
-                {page === "notifications" ? (
-                  <NotificationsPage
-                    controller={notificationsController}
-                    preferredPlatforms={preferredPlatforms}
-                    onOpenDetails={setSelectedAnime}
-                  />
-                ) : null}
-                {page === "settings" ? (
-                  <SettingsPage
-                    controller={settingsController}
-                    onImported={async () => {
-                      await Promise.all([
-                        settingsController.refresh(),
-                        followingController.refresh(),
-                        notificationsController.refresh(),
-                      ]);
-                    }}
-                  />
-                ) : null}
-              </PageTransition>
-            </Suspense>
-          </div>
-        </ScrollRevealScope>
-      </div>
-
-      {displayedAnime !== null ? (
-        <Suspense fallback={null}>
-          <AnimeDetailsSheet
-            anime={displayedAnime}
-            isFollowed={followedIds.has(displayedAnime.id)}
-            preferredPlatforms={preferredPlatforms}
-            platformSettingsAvailable={platformSettingsAvailable}
-            onClose={() => {
-              setSelectedAnime(null);
-            }}
-            onFollow={followingController.follow}
-            onUnfollow={followingController.unfollow}
-            onToggleFavorite={followingController.setFavorite}
-            onSaveManualLink={followingController.saveManualLink}
+        <div className="flex min-h-0 flex-1">
+          <Sidebar
+            currentPage={page}
+            onNavigate={setPage}
+            unreadCount={notificationsController.unreadCount}
           />
-        </Suspense>
-      ) : null}
+          <ScrollRevealScope>
+            <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
+              <Suspense fallback={<div role="status">{ui.common.loading}</div>}>
+                <PageTransition key={page}>
+                  {page === "home" ? (
+                    <HomePage
+                      following={followingController.following}
+                      loading={followingController.loading}
+                      error={followingController.error}
+                      onRetry={() => {
+                        void followingController.retry();
+                      }}
+                      onBrowse={() => {
+                        setPage("search");
+                      }}
+                      onOpenDetails={setSelectedAnime}
+                      onToggleFavorite={followingController.setFavorite}
+                    />
+                  ) : null}
+                  {page === "search" ? (
+                    <SearchPage
+                      followedIds={followedIds}
+                      onFollow={followingController.follow}
+                      onUnfollow={followingController.unfollow}
+                    />
+                  ) : null}
+                  {page === "notifications" ? (
+                    <NotificationsPage
+                      controller={notificationsController}
+                      preferredPlatforms={preferredPlatforms}
+                      onOpenDetails={setSelectedAnime}
+                    />
+                  ) : null}
+                  {page === "settings" ? (
+                    <SettingsPage
+                      controller={settingsController}
+                      onImported={async () => {
+                        await Promise.all([
+                          settingsController.refresh(),
+                          followingController.refresh(),
+                          notificationsController.refresh(),
+                        ]);
+                      }}
+                    />
+                  ) : null}
+                </PageTransition>
+              </Suspense>
+            </div>
+          </ScrollRevealScope>
+        </div>
 
-        <Toaster
-          theme="dark"
-          position="bottom-right"
-          toastOptions={{
-            style: {
-              background: "#261B30",
-              border: "1px solid #3B2C49",
-              color: "#F5EFF7",
-            },
-          }}
-        />
+        {displayedAnime !== null ? (
+          <Suspense fallback={null}>
+            <AnimeDetailsSheet
+              anime={displayedAnime}
+              isFollowed={followedIds.has(displayedAnime.id)}
+              preferredPlatforms={preferredPlatforms}
+              platformSettingsAvailable={platformSettingsAvailable}
+              onClose={() => {
+                setSelectedAnime(null);
+              }}
+              onFollow={followingController.follow}
+              onUnfollow={followingController.unfollow}
+              onToggleFavorite={followingController.setFavorite}
+              onSaveManualLink={followingController.saveManualLink}
+            />
+          </Suspense>
+        ) : null}
+
+          <Toaster
+            theme="dark"
+            position="bottom-right"
+            toastOptions={{
+              style: {
+                background: "#261B30",
+                border: "1px solid #3B2C49",
+                color: "#F5EFF7",
+              },
+            }}
+          />
       </div>
     </MotionProvider>
   );

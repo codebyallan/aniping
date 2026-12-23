@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { Button } from "@/components/ui/button";
+import { motionEaseOut, motionTokens } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 interface CarouselProps {
@@ -37,14 +38,7 @@ interface DragState {
 const DRAG_THRESHOLD = 6;
 const MIN_PAGE_SCROLL = 280;
 const PAGE_SCROLL_RATIO = 0.85;
-const MIN_SCROLL_DURATION_MS = 220;
-const MAX_SCROLL_DURATION_MS = 380;
-const SCROLL_DURATION_PER_PX = 0.45;
 const SNAP_EPSILON = 1;
-
-function easeOutCubic(progress: number): number {
-  return 1 - (1 - progress) ** 3;
-}
 
 function getCardSnapPositions(track: HTMLElement): number[] {
   const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
@@ -221,9 +215,12 @@ export function Carousel({
         return;
       }
 
-      const duration = Math.min(
-        MAX_SCROLL_DURATION_MS,
-        Math.max(MIN_SCROLL_DURATION_MS, Math.abs(distance) * SCROLL_DURATION_PER_PX),
+      const durationMs = Math.min(
+        motionTokens.durationMs.slow,
+        Math.max(
+          motionTokens.durationMs.fast,
+          Math.abs(distance) * motionTokens.carouselScrollMsPerPx,
+        ),
       );
       let startTime: number | null = null;
       animTargetRef.current = target;
@@ -232,7 +229,7 @@ export function Carousel({
 
       const step = (timestamp: number) => {
         startTime ??= timestamp;
-        const progress = Math.min(1, (timestamp - startTime) / duration);
+        const progress = Math.min(1, (timestamp - startTime) / durationMs);
         if (progress >= 1) {
           track.scrollLeft = target;
           track.style.scrollSnapType = "";
@@ -241,7 +238,7 @@ export function Carousel({
           updateArrows();
           return;
         }
-        track.scrollLeft = start + distance * easeOutCubic(progress);
+        track.scrollLeft = start + distance * motionEaseOut(progress);
         updateArrows();
         animFrameRef.current = window.requestAnimationFrame(step);
       };

@@ -13,6 +13,7 @@ interface MotionTokens {
   staggerMaxItems: number;
   loopMs: number;
   revealThreshold: number;
+  carouselScrollMsPerPx: number;
 }
 
 /** Single source of truth for every animation timing, easing and distance in the UI. */
@@ -27,6 +28,7 @@ export const motionTokens: MotionTokens = {
   staggerMaxItems: 6,
   loopMs: 3600,
   revealThreshold: 0.15,
+  carouselScrollMsPerPx: 0.45,
 };
 
 export function durationSeconds(name: MotionDurationName): number {
@@ -52,6 +54,38 @@ const springTransition: Transition = { ...motionTokens.spring };
 
 export function motionSpring(): Transition {
   return springTransition;
+}
+
+function sampleBezier(t: number, p1: number, p2: number): number {
+  const inverse = 1 - t;
+  return 3 * inverse * inverse * t * p1 + 3 * inverse * t * t * p2 + t * t * t;
+}
+
+const BEZIER_SOLVER_ITERATIONS = 16;
+const BEZIER_SOLVER_EPSILON = 0.0001;
+
+/** Evaluates the shared ease-out curve for imperative animations such as carousel scrolling. */
+export function motionEaseOut(progress: number): number {
+  const clamped = Math.min(1, Math.max(0, progress));
+  const [x1, y1, x2, y2] = motionTokens.easeOut;
+  let lower = 0;
+  let upper = 1;
+  let t = clamped;
+
+  for (let iteration = 0; iteration < BEZIER_SOLVER_ITERATIONS; iteration += 1) {
+    const x = sampleBezier(t, x1, x2);
+    if (Math.abs(x - clamped) < BEZIER_SOLVER_EPSILON) {
+      break;
+    }
+    if (x < clamped) {
+      lower = t;
+    } else {
+      upper = t;
+    }
+    t = (lower + upper) / 2;
+  }
+
+  return sampleBezier(t, y1, y2);
 }
 
 /** Stagger delay capped after the first six items so long lists never feel slow. */
