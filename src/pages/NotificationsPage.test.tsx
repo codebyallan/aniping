@@ -1,17 +1,23 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Toaster } from "sonner";
-import { describe, expect, it, vi } from "vitest";
+import { useMemo, useState } from "react";
+import { Toaster, toast } from "sonner";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { NotificationsPage } from "@/pages/NotificationsPage";
 import type { NotificationsController } from "@/hooks/useNotifications";
 import { ui } from "@/i18n";
 import { openExternalUrl } from "@/services/native";
 import { makeAnime } from "@/test/fixtures";
+import type { EpisodeNotification } from "@/services/repositories/notificationRepository";
 
 vi.mock("@/services/native", () => ({
   openExternalUrl: vi.fn().mockResolvedValue(undefined),
 }));
+
+afterEach(() => {
+  toast.dismiss();
+});
 
 function createController(
   overrides: Partial<NotificationsController> = {},
@@ -178,5 +184,126 @@ describe("NotificationsPage", () => {
     await waitFor(() => {
       expect(controller.clearAll).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+const SECOND_NOTIFICATION: EpisodeNotification = {
+  animeId: 22,
+  episodeNumber: 10,
+  notifiedAt: 1_700_000_100,
+  isRead: true,
+  anime: makeAnime({ id: 22, titleRomaji: "Bleach", titleEnglish: "Bleach" }),
+};
+
+function StatefulNotificationsPage({ initial }: { initial: EpisodeNotification[] }) {
+  const [notifications, setNotifications] = useState(initial);
+  const controller = useMemo<NotificationsController>(
+    () => ({
+      notifications,
+      unreadCount: notifications.filter((notification) => !notification.isRead).length,
+      loading: false,
+      error: false,
+      refresh: vi.fn().mockResolvedValue(undefined),
+      retry: vi.fn().mockResolvedValue(undefined),
+      markRead: vi.fn((animeId: number, episodeNumber: number) => {
+        setNotifications((previous) =>
+          previous.map((notification) =>
+            notification.animeId === animeId && notification.episodeNumber === episodeNumber
+              ? { ...notification, isRead: true }
+              : notification,
+          ),
+        );
+        return Promise.resolve();
+      }),
+      hide: vi.fn((animeId: number, episodeNumber: number) => {
+        setNotifications((previous) =>
+          previous.filter(
+            (notification) =>
+              notification.animeId !== animeId || notification.episodeNumber !== episodeNumber,
+          ),
+        );
+        return Promise.resolve();
+      }),
+      restore: vi.fn((animeId: number, episodeNumber: number) => {
+        const restored = initial.find(
+          (notification) =>
+            notification.animeId === animeId && notification.episodeNumber === episodeNumber,
+        );
+        if (restored === undefined) {
+          return Promise.resolve();
+        }
+        setNotifications((previous) =>
+          previous.some(
+            (notification) =>
+              notification.animeId === animeId && notification.episodeNumber === episodeNumber,
+          )
+            ? previous
+            : [...previous, restored],
+        );
+        return Promise.resolve();
+      }),
+      clearAll: vi.fn(() => {
+        setNotifications([]);
+        return Promise.resolve();
+      }),
+    }),
+    [initial, notifications],
+  );
+
+  return (
+    <>
+      <NotificationsPage
+        controller={controller}
+        preferredPlatforms={["Netflix", "Crunchyroll"]}
+        onOpenDetails={vi.fn()}
+      />
+      <Toaster />
+    </>
+  );
+}
+
+describe("NotificationsPage list transitions", () => {
+  it("removes a row, keeps the others visible, and restores it with undo", async () => {
+    const user = userEvent.setup();
+    const single = createController().notifications[0];
+    if (single === undefined) {
+      throw new Error("Expected notification fixture");
+    }
+    render(<StatefulNotificationsPage initial={[single, SECOND_NOTIFICATION]} />);
+
+    expect(screen.getByText("One Piece")).toBeInTheDocument();
+    expect(screen.getByText("Bleach")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: ui.notifications.remove("One Piece") }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: ui.notifications.remove("One Piece") })).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("Bleach")).toBeInTheDocument();
+
+    await user.click(await screen.findByRole("button", { name: ui.common.undo }));
+
+    await waitFor(() => {
+      expect(screen.getByText("One Piece")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Bleach")).toBeInTheDocument();
+  });
+
+  it("fades the list out before showing the empty state after clear-all", async () => {
+    const user = userEvent.setup();
+    const single = createController().notifications[0];
+    if (single === undefined) {
+      throw new Error("Expected notification fixture");
+    }
+    render(<StatefulNotificationsPage initial={[single, SECOND_NOTIFICATION]} />);
+
+    await user.click(screen.getByRole("button", { name: ui.notifications.clearAll }));
+    await user.click(screen.getByRole("button", { name: ui.notifications.confirmClearAll }));
+
+    await waitFor(() => {
+      expect(screen.getByText(ui.notifications.emptyTitle)).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: ui.notifications.remove("One Piece") })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.notifications.remove("Bleach") })).not.toBeInTheDocument();
   });
 });

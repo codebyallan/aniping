@@ -46,6 +46,27 @@ describe("Sidebar", () => {
     );
   });
 
+
+  it("pops the unread badge when the count rises without restarting on unrelated rerenders", () => {
+    const { rerender } = render(
+      <Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={1} />,
+    );
+    const initialBadge = screen.getByRole("status", { name: ui.nav.unreadCount(1) });
+    expect(initialBadge).not.toHaveClass("animate-badge-pop");
+
+    rerender(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={2} />);
+    const risenBadge = screen.getByRole("status", { name: ui.nav.unreadCount(2) });
+    expect(risenBadge).toHaveClass("animate-badge-pop");
+    expect(risenBadge).not.toBe(initialBadge);
+
+    rerender(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={2} />);
+    expect(screen.getByRole("status", { name: ui.nav.unreadCount(2) })).toBe(risenBadge);
+
+    rerender(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={1} />);
+    const loweredBadge = screen.getByRole("status", { name: ui.nav.unreadCount(1) });
+    expect(loweredBadge).toBe(risenBadge);
+  });
+
   it("collapses and expands with the logo toggle button and persists the state", async () => {
     const user = userEvent.setup();
     render(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={3} />);

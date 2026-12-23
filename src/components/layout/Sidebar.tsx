@@ -49,6 +49,16 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
   useSyncExternalStore(subscribeToLanguage, getLanguage, getLanguage);
   const navId = useId();
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsedState);
+  const [previousUnreadCount, setPreviousUnreadCount] = useState(unreadCount);
+  const [badgePopKey, setBadgePopKey] = useState(0);
+
+  if (previousUnreadCount !== unreadCount) {
+    const increased = unreadCount > previousUnreadCount;
+    setPreviousUnreadCount(unreadCount);
+    if (increased) {
+      setBadgePopKey((key) => key + 1);
+    }
+  }
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((previous) => {
@@ -173,10 +183,12 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
                     <span className={cn(collapsed ? "sr-only" : "truncate")}>{item.label}</span>
                     {item.id === "notifications" && unreadCount > 0 ? (
                       <span
+                        key={badgePopKey}
                         role="status"
                         aria-label={ui.nav.unreadCount(unreadCount)}
                         className={cn(
                           "rounded-full text-center leading-none",
+                          badgePopKey > 0 && "animate-badge-pop",
                           collapsed
                             ? "absolute top-1.5 right-1.5 min-w-4 bg-primary px-1 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-[0_0_0_2px_#1d1427]"
                             : "ml-auto min-w-5 bg-primary/20 px-1.5 py-0.5 text-[11px] text-primary",

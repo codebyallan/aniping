@@ -1,6 +1,8 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Bell, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { NotificationRow } from "@/components/notifications/NotificationRow";
@@ -10,9 +12,15 @@ import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/useNow";
 import type { NotificationsController } from "@/hooks/useNotifications";
 import { ui } from "@/i18n";
+import { motionTokens, motionTween } from "@/lib/motion";
 import { openExternalUrl } from "@/services/native";
 import type { Anime } from "@/types/domain";
 import type { EpisodeNotification } from "@/services/repositories/notificationRepository";
+
+const EMPTY_STATE_TRANSITION = motionTween("base");
+const EMPTY_STATE_INITIAL = { opacity: 0 };
+const EMPTY_STATE_VISIBLE = { opacity: 1 };
+const CLEAR_FALLBACK_MS = motionTokens.durationMs.slow * 2;
 
 interface NotificationsPageProps {
   controller: NotificationsController;
@@ -27,6 +35,26 @@ export function NotificationsPage({
 }: NotificationsPageProps) {
   const nowMilliseconds = useNow();
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearComplete, setClearComplete] = useState(false);
+
+  useEffect(() => {
+    if (!clearing || !clearComplete) {
+      return;
+    }
+    const fallback = window.setTimeout(() => {
+      setClearing(false);
+      setClearComplete(false);
+    }, CLEAR_FALLBACK_MS);
+    return () => {
+      window.clearTimeout(fallback);
+    };
+  }, [clearComplete, clearing]);
+
+  function finishClear(): void {
+    setClearing(false);
+    setClearComplete(false);
+  }
 
   async function openDetails(notification: EpisodeNotification): Promise<void> {
     onOpenDetails(notification.anime);
@@ -77,13 +105,23 @@ export function NotificationsPage({
   }
 
   async function clearNotifications(): Promise<void> {
+    setConfirmClearAll(false);
+    setClearing(true);
+    setClearComplete(false);
     try {
       await controller.clearAll();
-      setConfirmClearAll(false);
+      setClearComplete(true);
       toast.success(ui.notifications.clearSuccess);
     } catch (cause: unknown) {
       console.error("Failed to clear episode notifications", cause);
+      setClearing(false);
       toast.error(ui.notifications.actionError);
+    }
+  }
+
+  function handleExitComplete(): void {
+    if (clearing && clearComplete) {
+      finishClear();
     }
   }
 
@@ -124,34 +162,43 @@ export function NotificationsPage({
         />
       ) : null}
 
-      {!controller.loading && !controller.error && controller.notifications.length === 0 ? (
-        <EmptyState
-          icon={Bell}
-          animation="bell"
-          title={ui.notifications.emptyTitle}
-          description={ui.notifications.emptyDescription}
-        />
+      {!controller.loading && !controller.error && controller.notifications.length === 0 && !clearing ? (
+        <m.div initial={EMPTY_STATE_INITIAL} animate={EMPTY_STATE_VISIBLE} transition={EMPTY_STATE_TRANSITION}>
+          <EmptyState
+            icon={Bell}
+            animation="bell"
+            title={ui.notifications.emptyTitle}
+            description={ui.notifications.emptyDescription}
+          />
+        </m.div>
       ) : null}
 
-      {!controller.loading && !controller.error && controller.notifications.length > 0 ? (
-        <ul aria-label={ui.notifications.listLabel} className="space-y-2">
-          {controller.notifications.map((notification) => (
-            <NotificationRow
-              key={`${String(notification.animeId)}:${String(notification.episodeNumber)}`}
-              notification={notification}
-              nowMilliseconds={nowMilliseconds}
-              preferredPlatforms={preferredPlatforms}
-              onOpen={(item) => {
-                void openDetails(item);
-              }}
-              onOpenWatchLink={(item, url) => {
-                void openWatchLink(item, url);
-              }}
-              onRemove={(item) => {
-                void removeNotification(item);
-              }}
-            />
-          ))}
+      {!controller.loading && !controller.error ? (
+        <ul aria-label={ui.notifications.listLabel} className="relative space-y-2">
+          <AnimatePresence
+            initial={false}
+            mode="popLayout"
+            onExitComplete={handleExitComplete}
+          >
+            {controller.notifications.map((notification) => (
+              <NotificationRow
+                key={`${String(notification.animeId)}:${String(notification.episodeNumber)}`}
+                notification={notification}
+                nowMilliseconds={nowMilliseconds}
+                preferredPlatforms={preferredPlatforms}
+                clearing={clearing}
+                onOpen={(item) => {
+                  void openDetails(item);
+                }}
+                onOpenWatchLink={(item, url) => {
+                  void openWatchLink(item, url);
+                }}
+                onRemove={(item) => {
+                  void removeNotification(item);
+                }}
+              />
+            ))}
+          </AnimatePresence>
         </ul>
       ) : null}
 

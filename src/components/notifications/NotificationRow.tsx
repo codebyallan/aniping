@@ -1,8 +1,12 @@
 import { ExternalLink, Trash2, Tv2 } from "lucide-react";
+import * as m from "motion/react-m";
+import { useMemo } from "react";
 
 import type { EpisodeNotification } from "@/services/repositories/notificationRepository";
 import { resolveWatchLink } from "@/services/watchLink";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { primaryTitle } from "@/lib/anime";
+import { motionSpring, motionTokens, motionTween } from "@/lib/motion";
 import { formatRelativeTime } from "@/lib/relativeTime";
 import { ui } from "@/i18n";
 import { CoverImage } from "@/components/CoverImage";
@@ -12,26 +16,55 @@ interface NotificationRowProps {
   notification: EpisodeNotification;
   nowMilliseconds: number;
   preferredPlatforms: readonly string[];
+  clearing?: boolean;
   onOpen: (notification: EpisodeNotification) => void;
   onOpenWatchLink: (notification: EpisodeNotification, url: string) => void;
   onRemove: (notification: EpisodeNotification) => void;
 }
 
+const ROW_TRANSITION = {
+  ...motionTween("fast"),
+  layout: motionSpring(),
+};
+
 export function NotificationRow({
   notification,
   nowMilliseconds,
   preferredPlatforms,
+  clearing = false,
   onOpen,
   onOpenWatchLink,
   onRemove,
 }: NotificationRowProps) {
+  const reducedMotion = usePrefersReducedMotion();
   const title = primaryTitle(notification.anime);
   const watchLink = resolveWatchLink(notification.anime, preferredPlatforms);
   const episodeLabel = ui.anime.episode(notification.episodeNumber);
+  const exitOffset = motionTokens.distancePx.notificationExit;
+
+  const initial = useMemo(
+    () => (reducedMotion ? { opacity: 0 } : { opacity: 0, x: exitOffset }),
+    [exitOffset, reducedMotion],
+  );
+  const visible = useMemo(
+    () => (reducedMotion ? { opacity: 1 } : { opacity: 1, x: 0 }),
+    [reducedMotion],
+  );
+  const exit = useMemo(() => {
+    if (clearing || reducedMotion) {
+      return { opacity: 0 };
+    }
+    return { opacity: 0, x: exitOffset };
+  }, [clearing, exitOffset, reducedMotion]);
 
   return (
-    <li
-      className="group flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-card p-3 transition-colors hover:border-primary/25 hover:bg-white/[0.035]"
+    <m.li
+      layout={reducedMotion ? false : "position"}
+      initial={initial}
+      animate={visible}
+      exit={exit}
+      transition={ROW_TRANSITION}
+      className="group flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-card p-3 hover:border-primary/25 hover:bg-white/[0.035]"
     >
       <button
         type="button"
@@ -85,6 +118,6 @@ export function NotificationRow({
           <Trash2 aria-hidden="true" />
         </Button>
       </div>
-    </li>
+    </m.li>
   );
 }
