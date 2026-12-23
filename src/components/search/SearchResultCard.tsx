@@ -35,7 +35,7 @@ export function SearchResultCard({ anime, isFollowed, busy, onFollow, onUnfollow
   const actionLabel = isFollowed ? ui.search.unfollowAction(title) : ui.search.followAction(title);
 
   return (
-    <article className="anime-card flex gap-4 rounded-2xl border border-white/[0.06] bg-card p-4 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
+    <article className="anime-card flex h-full gap-4 rounded-2xl border border-white/[0.06] bg-card p-4 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
       <div className="anime-card__cover relative h-[132px] w-[92px] shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#3a2748] to-[#241830]">
         <CoverImage src={anime.coverUrl} fallbackIcon={Tv2} />
       </div>

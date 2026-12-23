@@ -3,6 +3,7 @@ import { useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/PageHeader";
+import { ScrollReveal, ScrollRevealItem } from "@/components/Reveal";
 import { ErrorState } from "@/components/StateMessage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -237,337 +238,350 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
 
       {!loading && !error ? (
         <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>{ui.settings.language.title}</CardTitle>
-              <CardDescription>{ui.settings.language.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="max-w-xs space-y-2">
-                <Label htmlFor="app-language">{ui.settings.language.label}</Label>
-                <Select
-                  value={settings.language}
-                  disabled={savingKey === "language"}
-                  onValueChange={(value) => {
-                    const parsed = languageSchema.safeParse(value);
-                    if (parsed.success) {
-                      void handleChange({ key: "language", value: parsed.data });
-                    }
-                  }}
-                >
-                  <SelectTrigger id="app-language" aria-label={ui.settings.language.label}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LANGUAGE_OPTIONS.map((language) => (
-                      <SelectItem key={language} value={language}>
-                        {language === "en-US"
-                          ? ui.settings.language.english
-                          : ui.settings.language.portuguese}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{ui.settings.notifications.title}</CardTitle>
-              <CardDescription>{ui.settings.notifications.description}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <Label htmlFor="notifications-enabled">{ui.settings.notifications.enabledLabel}</Label>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                    {ui.settings.notifications.enabledDescription}
-                  </p>
+          <ScrollReveal index={0}>
+            <Card>
+              <CardHeader>
+                <CardTitle>{ui.settings.language.title}</CardTitle>
+                <CardDescription>{ui.settings.language.description}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="max-w-xs space-y-2">
+                  <Label htmlFor="app-language">{ui.settings.language.label}</Label>
+                  <Select
+                    value={settings.language}
+                    disabled={savingKey === "language"}
+                    onValueChange={(value) => {
+                      const parsed = languageSchema.safeParse(value);
+                      if (parsed.success) {
+                        void handleChange({ key: "language", value: parsed.data });
+                      }
+                    }}
+                  >
+                    <SelectTrigger id="app-language" aria-label={ui.settings.language.label}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LANGUAGE_OPTIONS.map((language) => (
+                        <SelectItem key={language} value={language}>
+                          {language === "en-US"
+                            ? ui.settings.language.english
+                            : ui.settings.language.portuguese}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <Switch
-                  id="notifications-enabled"
-                  checked={settings.notificationsEnabled}
-                  disabled={savingKey === "notificationsEnabled"}
-                  aria-label={ui.settings.notifications.enabledLabel}
-                  onCheckedChange={(checked) => {
-                    void handleChange({ key: "notificationsEnabled", value: checked });
-                  }}
-                />
-              </div>
+              </CardContent>
+            </Card>
+          </ScrollReveal>
 
-              <div className="border-t border-white/[0.06] pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+          <ScrollReveal index={1}>
+            <Card>
+              <CardHeader>
+                <CardTitle>{ui.settings.notifications.title}</CardTitle>
+                <CardDescription>{ui.settings.notifications.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">
-                      {ui.settings.notifications.testTitle}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {ui.settings.notifications.testDescription}
+                    <Label htmlFor="notifications-enabled">{ui.settings.notifications.enabledLabel}</Label>
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                      {ui.settings.notifications.enabledDescription}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={testBusy}
-                    aria-busy={testBusy}
-                    onClick={() => {
-                      void handleTestNotification();
+                  <Switch
+                    id="notifications-enabled"
+                    checked={settings.notificationsEnabled}
+                    disabled={savingKey === "notificationsEnabled"}
+                    aria-label={ui.settings.notifications.enabledLabel}
+                    onCheckedChange={(checked) => {
+                      void handleChange({ key: "notificationsEnabled", value: checked });
                     }}
-                  >
-                    <Bell aria-hidden="true" />
-                    {testBusy ? ui.settings.notifications.testBusy : ui.settings.notifications.testAction}
-                  </Button>
+                  />
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{ui.settings.check.title}</CardTitle>
-              <CardDescription>{ui.settings.check.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="max-w-xs space-y-2">
-                <Label htmlFor="check-interval">{ui.settings.check.intervalLabel}</Label>
-                <Select
-                  value={String(settings.checkIntervalMinutes)}
-                  disabled={savingKey === "checkIntervalMinutes"}
-                  onValueChange={(value) => {
-                    const parsed = checkIntervalSchema.safeParse(Number(value));
-                    if (parsed.success) {
-                      void handleChange({ key: "checkIntervalMinutes", value: parsed.data });
-                    }
-                  }}
-                >
-                  <SelectTrigger id="check-interval" aria-label={ui.settings.check.intervalLabel}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CHECK_INTERVAL_OPTIONS.map((option) => (
-                      <SelectItem key={option} value={String(option)}>
-                        {ui.settings.check.intervalOption(option)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {ui.settings.check.intervalDescription}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{ui.settings.platforms.title}</CardTitle>
-              <CardDescription>{ui.settings.platforms.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ul
-                aria-label={ui.settings.platforms.listLabel}
-                className="grid gap-2 sm:grid-cols-2"
-              >
-                {PLATFORM_OPTIONS.map((platform) => {
-                  const index = settings.preferredPlatforms.indexOf(platform);
-                  const selected = index >= 0;
-                  const platformLabel =
-                    platform === OTHER_PLATFORMS ? ui.settings.platforms.otherPlatforms : platform;
-                  return (
-                    <li
-                      key={platform}
-                      className="flex min-h-12 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"
-                    >
-                      <Switch
-                        checked={selected}
-                        disabled={savingKey === "preferredPlatforms"}
-                        aria-label={ui.settings.platforms.toggle(platformLabel)}
-                        onCheckedChange={(checked) => {
-                          void handlePlatformToggle(platform, checked);
-                        }}
-                      />
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                        {platformLabel}
-                      </span>
-                      {selected ? (
-                        <>
-                          <Badge variant="secondary" className="hidden sm:inline-flex">
-                            {ui.settings.platforms.priority(index + 1)}
-                          </Badge>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={ui.settings.platforms.moveUp(platformLabel)}
-                            disabled={index === 0 || savingKey === "preferredPlatforms"}
-                            onClick={() => {
-                              void movePlatform(platform, -1);
-                            }}
-                          >
-                            <ArrowUp aria-hidden="true" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={ui.settings.platforms.moveDown(platformLabel)}
-                            disabled={
-                              index === settings.preferredPlatforms.length - 1 ||
-                              savingKey === "preferredPlatforms"
-                            }
-                            onClick={() => {
-                              void movePlatform(platform, 1);
-                            }}
-                          >
-                            <ArrowDown aria-hidden="true" />
-                          </Button>
-                        </>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{ui.settings.system.title}</CardTitle>
-              <CardDescription>{ui.settings.system.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <Label htmlFor="start-with-system">{ui.settings.system.startWithSystemLabel}</Label>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                    {ui.settings.system.startWithSystemDescription}
-                  </p>
-                </div>
-                <Switch
-                  id="start-with-system"
-                  checked={settings.startWithSystem}
-                  disabled={savingKey === "startWithSystem"}
-                  aria-label={ui.settings.system.startWithSystemLabel}
-                  onCheckedChange={(checked) => {
-                    void handleChange({ key: "startWithSystem", value: checked });
-                  }}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{ui.settings.backup.title}</CardTitle>
-              <CardDescription>{ui.settings.backup.description}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div>
-                <h3 className="text-sm font-semibold text-foreground">
-                  {ui.settings.backup.exportTitle}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {ui.settings.backup.exportDescription}
-                </p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={exportBusy}
-                    aria-busy={exportBusy}
-                    onClick={() => {
-                      void handleExport();
-                    }}
-                  >
-                    <Download aria-hidden="true" />
-                    {exportBusy ? ui.settings.backup.exportBusy : ui.settings.backup.exportAction}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      void handleOpenFolder();
-                    }}
-                  >
-                    <FolderOpen aria-hidden="true" />
-                    {ui.settings.backup.openFolderAction}
-                  </Button>
-                </div>
-                {exportPath !== null ? (
-                  <p className="mt-2 break-all text-xs text-muted-foreground">
-                    {ui.settings.backup.exportedPath(exportPath)}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="border-t border-white/[0.06] pt-5">
-                <h3 className="text-sm font-semibold text-foreground">
-                  {ui.settings.backup.importTitle}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {ui.settings.backup.importDescription}
-                </p>
-                <Label htmlFor="backup-file" className="mt-3 block">
-                  {ui.settings.backup.importFileLabel}
-                </Label>
-                <Input
-                  id="backup-file"
-                  type="file"
-                  accept=".json,application/json"
-                  disabled={importBusy}
-                  aria-label={ui.settings.backup.importFileLabel}
-                  className="mt-1.5 max-w-md cursor-pointer file:mr-3 file:align-middle file:rounded-md file:border-0 file:bg-primary/15 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-primary file:hover:bg-primary/25"
-                  onChange={(event) => {
-                    void handleFileChange(event);
-                  }}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">{ui.settings.backup.importHint}</p>
-
-                {pendingImport !== null ? (
-                  <div
-                    role="alert"
-                    className="mt-4 rounded-xl border border-destructive/25 bg-destructive/[0.08] px-4 py-3"
-                  >
-                    <p className="text-sm text-foreground">
-                      {ui.settings.backup.confirmDescription(pendingImport.fileName)}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={importBusy}
-                        aria-busy={importBusy}
-                        onClick={() => {
-                          void handleConfirmImport();
-                        }}
-                      >
-                        <Upload aria-hidden="true" />
-                        {importBusy
-                          ? ui.settings.backup.importBusy
-                          : ui.settings.backup.confirmAction}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={importBusy}
-                        onClick={() => {
-                          setPendingImport(null);
-                        }}
-                      >
-                        {ui.common.cancel}
-                      </Button>
+  
+                <div className="border-t border-white/[0.06] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">
+                        {ui.settings.notifications.testTitle}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        {ui.settings.notifications.testDescription}
+                      </p>
                     </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={testBusy}
+                      aria-busy={testBusy}
+                      onClick={() => {
+                        void handleTestNotification();
+                      }}
+                    >
+                      <Bell aria-hidden="true" />
+                      {testBusy ? ui.settings.notifications.testBusy : ui.settings.notifications.testAction}
+                    </Button>
                   </div>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
+                </div>
+              </CardContent>
+            </Card>
+          </ScrollReveal>
+
+          <ScrollReveal index={2}>
+            <Card>
+              <CardHeader>
+                <CardTitle>{ui.settings.check.title}</CardTitle>
+                <CardDescription>{ui.settings.check.description}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="max-w-xs space-y-2">
+                  <Label htmlFor="check-interval">{ui.settings.check.intervalLabel}</Label>
+                  <Select
+                    value={String(settings.checkIntervalMinutes)}
+                    disabled={savingKey === "checkIntervalMinutes"}
+                    onValueChange={(value) => {
+                      const parsed = checkIntervalSchema.safeParse(Number(value));
+                      if (parsed.success) {
+                        void handleChange({ key: "checkIntervalMinutes", value: parsed.data });
+                      }
+                    }}
+                  >
+                    <SelectTrigger id="check-interval" aria-label={ui.settings.check.intervalLabel}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CHECK_INTERVAL_OPTIONS.map((option) => (
+                        <SelectItem key={option} value={String(option)}>
+                          {ui.settings.check.intervalOption(option)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {ui.settings.check.intervalDescription}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </ScrollReveal>
+
+          <ScrollReveal index={3}>
+            <Card>
+              <CardHeader>
+                <CardTitle>{ui.settings.platforms.title}</CardTitle>
+                <CardDescription>{ui.settings.platforms.description}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul
+                  aria-label={ui.settings.platforms.listLabel}
+                  className="grid gap-2 sm:grid-cols-2"
+                >
+                  {PLATFORM_OPTIONS.map((platform, listIndex) => {
+                    const index = settings.preferredPlatforms.indexOf(platform);
+                    const selected = index >= 0;
+                    const platformLabel =
+                      platform === OTHER_PLATFORMS ? ui.settings.platforms.otherPlatforms : platform;
+                    return (
+                      <ScrollRevealItem
+                        key={platform}
+                        index={listIndex}
+                        className="flex min-h-12 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+                      >
+                        <Switch
+                          checked={selected}
+                          disabled={savingKey === "preferredPlatforms"}
+                          aria-label={ui.settings.platforms.toggle(platformLabel)}
+                          onCheckedChange={(checked) => {
+                            void handlePlatformToggle(platform, checked);
+                          }}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                          {platformLabel}
+                        </span>
+                        {selected ? (
+                          <>
+                            <Badge variant="secondary" className="hidden sm:inline-flex">
+                              {ui.settings.platforms.priority(index + 1)}
+                            </Badge>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={ui.settings.platforms.moveUp(platformLabel)}
+                              disabled={index === 0 || savingKey === "preferredPlatforms"}
+                              onClick={() => {
+                                void movePlatform(platform, -1);
+                              }}
+                            >
+                              <ArrowUp aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={ui.settings.platforms.moveDown(platformLabel)}
+                              disabled={
+                                index === settings.preferredPlatforms.length - 1 ||
+                                savingKey === "preferredPlatforms"
+                              }
+                              onClick={() => {
+                                void movePlatform(platform, 1);
+                              }}
+                            >
+                              <ArrowDown aria-hidden="true" />
+                            </Button>
+                          </>
+                        ) : null}
+                      </ScrollRevealItem>
+                    );
+                  })}
+                </ul>
+              </CardContent>
+            </Card>
+          </ScrollReveal>
+
+          <ScrollReveal index={4}>
+            <Card>
+              <CardHeader>
+                <CardTitle>{ui.settings.system.title}</CardTitle>
+                <CardDescription>{ui.settings.system.description}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <Label htmlFor="start-with-system">{ui.settings.system.startWithSystemLabel}</Label>
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                      {ui.settings.system.startWithSystemDescription}
+                    </p>
+                  </div>
+                  <Switch
+                    id="start-with-system"
+                    checked={settings.startWithSystem}
+                    disabled={savingKey === "startWithSystem"}
+                    aria-label={ui.settings.system.startWithSystemLabel}
+                    onCheckedChange={(checked) => {
+                      void handleChange({ key: "startWithSystem", value: checked });
+                    }}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </ScrollReveal>
+
+          <ScrollReveal index={5}>
+            <Card>
+              <CardHeader>
+                <CardTitle>{ui.settings.backup.title}</CardTitle>
+                <CardDescription>{ui.settings.backup.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {ui.settings.backup.exportTitle}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {ui.settings.backup.exportDescription}
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={exportBusy}
+                      aria-busy={exportBusy}
+                      onClick={() => {
+                        void handleExport();
+                      }}
+                    >
+                      <Download aria-hidden="true" />
+                      {exportBusy ? ui.settings.backup.exportBusy : ui.settings.backup.exportAction}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        void handleOpenFolder();
+                      }}
+                    >
+                      <FolderOpen aria-hidden="true" />
+                      {ui.settings.backup.openFolderAction}
+                    </Button>
+                  </div>
+                  {exportPath !== null ? (
+                    <p className="mt-2 break-all text-xs text-muted-foreground">
+                      {ui.settings.backup.exportedPath(exportPath)}
+                    </p>
+                  ) : null}
+                </div>
+  
+                <div className="border-t border-white/[0.06] pt-5">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {ui.settings.backup.importTitle}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {ui.settings.backup.importDescription}
+                  </p>
+                  <Label htmlFor="backup-file" className="mt-3 block">
+                    {ui.settings.backup.importFileLabel}
+                  </Label>
+                  <Input
+                    id="backup-file"
+                    type="file"
+                    accept=".json,application/json"
+                    disabled={importBusy}
+                    aria-label={ui.settings.backup.importFileLabel}
+                    className="mt-1.5 max-w-md cursor-pointer file:mr-3 file:align-middle file:rounded-md file:border-0 file:bg-primary/15 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-primary file:hover:bg-primary/25"
+                    onChange={(event) => {
+                      void handleFileChange(event);
+                    }}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">{ui.settings.backup.importHint}</p>
+  
+                  {pendingImport !== null ? (
+                    <div
+                      role="alert"
+                      className="mt-4 rounded-xl border border-destructive/25 bg-destructive/[0.08] px-4 py-3"
+                    >
+                      <p className="text-sm text-foreground">
+                        {ui.settings.backup.confirmDescription(pendingImport.fileName)}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          disabled={importBusy}
+                          aria-busy={importBusy}
+                          onClick={() => {
+                            void handleConfirmImport();
+                          }}
+                        >
+                          <Upload aria-hidden="true" />
+                          {importBusy
+                            ? ui.settings.backup.importBusy
+                            : ui.settings.backup.confirmAction}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={importBusy}
+                          onClick={() => {
+                            setPendingImport(null);
+                          }}
+                        >
+                          {ui.common.cancel}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
+          </ScrollReveal>
         </div>
       ) : null}
     </div>

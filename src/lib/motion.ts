@@ -12,6 +12,7 @@ interface MotionTokens {
   staggerStepMs: number;
   staggerMaxItems: number;
   loopMs: number;
+  revealThreshold: number;
 }
 
 /** Single source of truth for every animation timing, easing and distance in the UI. */
@@ -25,6 +26,7 @@ export const motionTokens: MotionTokens = {
   staggerStepMs: 40,
   staggerMaxItems: 6,
   loopMs: 3600,
+  revealThreshold: 0.15,
 };
 
 export function durationSeconds(name: MotionDurationName): number {

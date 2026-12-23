@@ -99,7 +99,9 @@ describe("SearchPage and follow flow", () => {
 
     const user = await typeSearch("one piece");
 
-    expect(await screen.findByRole("heading", { level: 2, name: "One Piece" })).toBeInTheDocument();
+    const resultHeading = await screen.findByRole("heading", { level: 2, name: "One Piece" });
+    expect(resultHeading).toBeInTheDocument();
+    expect(resultHeading.closest("[data-enter-reveal]")).not.toBeNull();
     expect(searchMock).toHaveBeenCalledTimes(1);
     expect(searchMock).toHaveBeenCalledWith("one piece", 1);
     expect(screen.getByText(ui.search.resultsCount(1))).toBeInTheDocument();
