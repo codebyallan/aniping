@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.1] - 2026-12-23
+
+### Changed
+
+- Add a shared motion system with typed duration, easing, spring, distance and scale tokens, lazy-loaded Motion features, reduced-motion handling, and hidden-window loop pausing.
+- Add reduced-motion-aware page transitions, card hover/press, cover zoom and fade-in, favorite star pop, unread badge pop, details sheet slide, Following reorder glide, carousel page scrolling and notification remove/undo/clear animations, and normalize transitions across controls and the sidebar.
+- Keep content immediately visible by removing scroll-reveal animations and all stagger delays from the details sheet, search results and settings lists, along with the now-unused reveal/stagger tokens, CSS custom properties, components and tests.
+- Speed up carousel page scrolling.
+- Update the sidebar footer version label to `v0.2.1` in `en-US` and `pt-BR`.
+
 ## [0.2.0] - 2026-12-22
 
 ### Fixed
