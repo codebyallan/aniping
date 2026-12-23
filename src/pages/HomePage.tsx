@@ -2,7 +2,6 @@ import { CalendarClock, RefreshCw, Search, Tv2 } from "lucide-react";
 import * as m from "motion/react-m";
 import { useMemo } from "react";
 
-import { ScrollReveal } from "@/components/Reveal";
 import { Carousel } from "@/components/home/Carousel";
 import { FollowingCard } from "@/components/home/FollowingCard";
 import { UpcomingCard, type UpcomingAnime } from "@/components/home/UpcomingCard";
@@ -118,73 +117,69 @@ export function HomePage({
             </div>
           ) : null}
 
-          <ScrollReveal index={0}>
-            <Carousel
-              title={ui.home.upcomingTitle}
-              subtitle={ui.home.upcomingSubtitle}
-              countLabel={ui.home.upcomingCount(upcoming.length)}
-              ariaLabel={ui.home.carouselLabelUpcoming}
-              prevLabel={ui.home.previous}
-              nextLabel={ui.home.next}
-              itemCount={upcoming.length}
-              empty={
-                <EmptyState
-                  icon={CalendarClock}
-                  animation="calendar"
-                  title={ui.home.upcomingEmptyTitle}
-                  description={ui.home.upcomingEmptyDescription}
+          <Carousel
+            title={ui.home.upcomingTitle}
+            subtitle={ui.home.upcomingSubtitle}
+            countLabel={ui.home.upcomingCount(upcoming.length)}
+            ariaLabel={ui.home.carouselLabelUpcoming}
+            prevLabel={ui.home.previous}
+            nextLabel={ui.home.next}
+            itemCount={upcoming.length}
+            empty={
+              <EmptyState
+                icon={CalendarClock}
+                animation="calendar"
+                title={ui.home.upcomingEmptyTitle}
+                description={ui.home.upcomingEmptyDescription}
+              />
+            }
+          >
+            {upcoming.map((anime) => (
+              <li key={anime.id} className="snap-start">
+                <UpcomingCard
+                  anime={anime}
+                  nowMs={nowMs}
+                  onOpenDetails={onOpenDetails}
+                  onToggleFavorite={onToggleFavorite}
                 />
-              }
-            >
-              {upcoming.map((anime) => (
-                <li key={anime.id} className="snap-start">
-                  <UpcomingCard
-                    anime={anime}
-                    nowMs={nowMs}
-                    onOpenDetails={onOpenDetails}
-                    onToggleFavorite={onToggleFavorite}
-                  />
-                </li>
-              ))}
-            </Carousel>
-          </ScrollReveal>
+              </li>
+            ))}
+          </Carousel>
 
-          <ScrollReveal index={1}>
-            <Carousel
-              title={ui.home.followingTitle}
-              subtitle={ui.home.followingSubtitle}
-              countLabel={ui.home.followingCount(following.length)}
-              ariaLabel={ui.home.carouselLabelFollowing}
-              prevLabel={ui.home.previous}
-              nextLabel={ui.home.next}
-              itemCount={following.length}
-              empty={
-                <EmptyState
-                  icon={Tv2}
-                  animation="tv"
-                  title={ui.home.followingEmptyTitle}
-                  description={ui.home.followingEmptyDescription}
-                  action={
-                    <Button type="button" onClick={onBrowse}>
-                      <Search aria-hidden="true" />
-                      {ui.home.followingEmptyAction}
-                    </Button>
-                  }
+          <Carousel
+            title={ui.home.followingTitle}
+            subtitle={ui.home.followingSubtitle}
+            countLabel={ui.home.followingCount(following.length)}
+            ariaLabel={ui.home.carouselLabelFollowing}
+            prevLabel={ui.home.previous}
+            nextLabel={ui.home.next}
+            itemCount={following.length}
+            empty={
+              <EmptyState
+                icon={Tv2}
+                animation="tv"
+                title={ui.home.followingEmptyTitle}
+                description={ui.home.followingEmptyDescription}
+                action={
+                  <Button type="button" onClick={onBrowse}>
+                    <Search aria-hidden="true" />
+                    {ui.home.followingEmptyAction}
+                  </Button>
+                }
+              />
+            }
+          >
+            {orderedFollowing.map((anime) => (
+              <m.li key={anime.id} layout="position" transition={CARD_LAYOUT_TRANSITION} className="snap-start">
+                <FollowingCard
+                  anime={anime}
+                  nowMs={nowMs}
+                  onOpenDetails={onOpenDetails}
+                  onToggleFavorite={onToggleFavorite}
                 />
-              }
-            >
-              {orderedFollowing.map((anime) => (
-                <m.li key={anime.id} layout="position" transition={CARD_LAYOUT_TRANSITION} className="snap-start">
-                  <FollowingCard
-                    anime={anime}
-                    nowMs={nowMs}
-                    onOpenDetails={onOpenDetails}
-                    onToggleFavorite={onToggleFavorite}
-                  />
-                </m.li>
-              ))}
-            </Carousel>
-          </ScrollReveal>
+              </m.li>
+            ))}
+          </Carousel>
         </>
       ) : null}
     </div>

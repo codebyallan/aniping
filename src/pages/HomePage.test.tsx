@@ -256,8 +256,6 @@ describe("HomePage", () => {
       .getAllByRole("heading", { level: 3 })
       .map((heading) => heading.textContent);
     expect(followingTitles).toEqual(["Beta", "Delta", "Alpha", "Gamma"]);
-    expect(followingList.closest("[data-scroll-reveal]")).not.toBeNull();
-    expect(followingList.querySelector("[data-scroll-reveal]")).toBeNull();
 
     const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
     const upcomingTitles = within(upcomingList)

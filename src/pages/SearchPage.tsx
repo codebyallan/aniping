@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/PageHeader";
-import { EnterReveal } from "@/components/Reveal";
 import { SearchResultCard } from "@/components/search/SearchResultCard";
 import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
@@ -174,16 +173,15 @@ export function SearchPage({ followedIds, onFollow, onUnfollow }: SearchPageProp
           </p>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            {search.results.map((anime, index) => (
-              <EnterReveal key={anime.id} index={index} className="min-w-0">
-                <SearchResultCard
-                  anime={anime}
-                  isFollowed={followedIds.has(anime.id)}
-                  busy={pendingIds.has(anime.id)}
-                  onFollow={handleFollow}
-                  onUnfollow={handleUnfollow}
-                />
-              </EnterReveal>
+            {search.results.map((anime) => (
+              <SearchResultCard
+                key={anime.id}
+                anime={anime}
+                isFollowed={followedIds.has(anime.id)}
+                busy={pendingIds.has(anime.id)}
+                onFollow={handleFollow}
+                onUnfollow={handleUnfollow}
+              />
             ))}
           </div>
 
