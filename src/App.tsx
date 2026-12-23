@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Toaster } from "sonner";
 
 import { MotionProvider } from "@/components/MotionProvider";
+import { PageTransition } from "@/components/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { WindowTitleBar } from "@/components/layout/WindowTitleBar";
 import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
@@ -83,47 +84,49 @@ function App() {
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
             <Suspense fallback={<div role="status">{ui.common.loading}</div>}>
-              {page === "home" ? (
-                <HomePage
-                  following={followingController.following}
-                  loading={followingController.loading}
-                  error={followingController.error}
-                  onRetry={() => {
-                    void followingController.retry();
-                  }}
-                  onBrowse={() => {
-                    setPage("search");
-                  }}
-                  onOpenDetails={setSelectedAnime}
-                  onToggleFavorite={followingController.setFavorite}
-                />
-              ) : null}
-              {page === "search" ? (
-                <SearchPage
-                  followedIds={followedIds}
-                  onFollow={followingController.follow}
-                  onUnfollow={followingController.unfollow}
-                />
-              ) : null}
-              {page === "notifications" ? (
-                <NotificationsPage
-                  controller={notificationsController}
-                  preferredPlatforms={preferredPlatforms}
-                  onOpenDetails={setSelectedAnime}
-                />
-              ) : null}
-              {page === "settings" ? (
-                <SettingsPage
-                  controller={settingsController}
-                  onImported={async () => {
-                    await Promise.all([
-                      settingsController.refresh(),
-                      followingController.refresh(),
-                      notificationsController.refresh(),
-                    ]);
-                  }}
-                />
-              ) : null}
+              <PageTransition key={page}>
+                {page === "home" ? (
+                  <HomePage
+                    following={followingController.following}
+                    loading={followingController.loading}
+                    error={followingController.error}
+                    onRetry={() => {
+                      void followingController.retry();
+                    }}
+                    onBrowse={() => {
+                      setPage("search");
+                    }}
+                    onOpenDetails={setSelectedAnime}
+                    onToggleFavorite={followingController.setFavorite}
+                  />
+                ) : null}
+                {page === "search" ? (
+                  <SearchPage
+                    followedIds={followedIds}
+                    onFollow={followingController.follow}
+                    onUnfollow={followingController.unfollow}
+                  />
+                ) : null}
+                {page === "notifications" ? (
+                  <NotificationsPage
+                    controller={notificationsController}
+                    preferredPlatforms={preferredPlatforms}
+                    onOpenDetails={setSelectedAnime}
+                  />
+                ) : null}
+                {page === "settings" ? (
+                  <SettingsPage
+                    controller={settingsController}
+                    onImported={async () => {
+                      await Promise.all([
+                        settingsController.refresh(),
+                        followingController.refresh(),
+                        notificationsController.refresh(),
+                      ]);
+                    }}
+                  />
+                ) : null}
+              </PageTransition>
             </Suspense>
           </div>
         </main>

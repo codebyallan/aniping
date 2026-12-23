@@ -1,5 +1,6 @@
 import { Clock, Tv2 } from "lucide-react";
 
+import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { Badge } from "@/components/ui/badge";
 import { ui } from "@/i18n";
@@ -33,22 +34,9 @@ export function FollowingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }:
   }
 
   return (
-    <article className="group relative flex h-[296px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25 focus-within:border-primary/40">
-      <div className="relative h-[176px] w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
-        {anime.coverUrl !== null ? (
-          <img
-            src={anime.coverUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-            <Tv2 className="size-7" aria-hidden="true" />
-          </div>
-        )}
+    <article className="anime-card group relative flex h-[296px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
+      <div className="anime-card__cover relative h-[176px] w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
+        <CoverImage src={anime.coverUrl} fallbackIcon={Tv2} />
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
         <Badge variant="cover" className="absolute top-3 left-3">
           {ui.anime.status[anime.status]}

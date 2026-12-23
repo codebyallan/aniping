@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { ManualLinkEditor } from "@/components/details/ManualLinkEditor";
 import { WatchAction } from "@/components/details/WatchAction";
+import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -106,32 +107,14 @@ export function AnimeDetailsSheet({
         ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="relative h-40 w-full shrink-0 overflow-hidden bg-gradient-to-br from-[#3a2748] to-[#241830]">
-            {anime.bannerUrl !== null ? (
-              <img
-                src={anime.bannerUrl}
-                alt=""
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
-            ) : null}
+            {anime.bannerUrl !== null ? <CoverImage src={anime.bannerUrl} fallbackIcon={Tv2} loading="eager" /> : null}
             <div className="absolute inset-0 bg-gradient-to-t from-[#1f1629] via-[#1f1629]/45 to-transparent" />
           </div>
 
           <div className="relative -mt-16 px-6 pb-8">
             <div className="flex items-end gap-4">
               <div className="relative aspect-[2/3] w-[112px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#3a2748] to-[#241830] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.9)]">
-                {anime.coverUrl !== null ? (
-                  <img
-                    src={anime.coverUrl}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                    <Tv2 className="size-8" aria-hidden="true" />
-                  </div>
-                )}
+                <CoverImage src={anime.coverUrl} fallbackIcon={Tv2} fallbackClassName="size-8" loading="eager" />
               </div>
 
               <div className="min-w-0 flex-1 pb-1">

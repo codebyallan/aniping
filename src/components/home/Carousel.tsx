@@ -421,7 +421,7 @@ export function Carousel({
             event.preventDefault();
           }}
           className={cn(
-            "no-scrollbar flex snap-x snap-mandatory cursor-grab gap-4 overflow-x-auto scroll-px-1 rounded-2xl p-1 pb-2 outline-none",
+            "no-scrollbar flex snap-x snap-mandatory cursor-grab gap-4 overflow-x-auto scroll-px-1 rounded-2xl px-1 pt-2 pb-3 outline-none",
             isDragging && "cursor-grabbing select-none snap-none",
             "focus-visible:ring-2 focus-visible:ring-ring/70",
           )}

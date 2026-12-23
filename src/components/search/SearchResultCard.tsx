@@ -1,5 +1,6 @@
 import { Check, Plus, Star, Tv2 } from "lucide-react";
 
+import { CoverImage } from "@/components/CoverImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ui } from "@/i18n";
@@ -34,22 +35,9 @@ export function SearchResultCard({ anime, isFollowed, busy, onFollow, onUnfollow
   const actionLabel = isFollowed ? ui.search.unfollowAction(title) : ui.search.followAction(title);
 
   return (
-    <article className="flex gap-4 rounded-2xl border border-white/[0.06] bg-card p-4 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)] transition-colors duration-150 hover:border-primary/25">
-      <div className="relative h-[132px] w-[92px] shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#3a2748] to-[#241830]">
-        {anime.coverUrl !== null ? (
-          <img
-            src={anime.coverUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-            <Tv2 className="size-7" aria-hidden="true" />
-          </div>
-        )}
+    <article className="anime-card flex gap-4 rounded-2xl border border-white/[0.06] bg-card p-4 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
+      <div className="anime-card__cover relative h-[132px] w-[92px] shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#3a2748] to-[#241830]">
+        <CoverImage src={anime.coverUrl} fallbackIcon={Tv2} />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">

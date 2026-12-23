@@ -5,6 +5,7 @@ import { resolveWatchLink } from "@/services/watchLink";
 import { primaryTitle } from "@/lib/anime";
 import { formatRelativeTime } from "@/lib/relativeTime";
 import { ui } from "@/i18n";
+import { CoverImage } from "@/components/CoverImage";
 import { Button } from "@/components/ui/button";
 
 interface NotificationRowProps {
@@ -39,18 +40,7 @@ export function NotificationRow({
         className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#3a2748] to-[#241830]">
-          {notification.anime.coverUrl !== null ? (
-            <img
-              src={notification.anime.coverUrl}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="size-full object-cover"
-            />
-          ) : (
-            <div className="flex size-full items-center justify-center text-muted-foreground">
-              <Tv2 className="size-6" aria-hidden="true" />
-            </div>
-          )}
+          <CoverImage src={notification.anime.coverUrl} fallbackIcon={Tv2} fallbackClassName="size-6" />
         </div>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
