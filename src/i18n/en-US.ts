@@ -143,6 +143,11 @@ export const enUS = {
     muteNotificationsDescription:
       "Episodes that air while muted are skipped, so unmuting will not send old notifications.",
     muteNotificationsError: "Could not update notification mute state.",
+    notificationDelayLabel: "Notify me",
+    notificationDelayDescription:
+      "Wait before notifying about new episodes. Delivery is approximate and depends on the check interval.",
+    notificationDelayUseDefault: "Use default",
+    notificationDelayError: "Could not update the notification delay.",
   },
   favorites: {
     add: "Add to favorites",
@@ -193,6 +198,19 @@ export const enUS = {
       notifyOnlyFavoritesLabel: "Notify only favorites",
       notifyOnlyFavoritesDescription:
         "Only followed anime marked as favorites send notifications. Others are recorded as skipped.",
+      delayLabel: "Notify me",
+      delayDescription:
+        "Wait before notifying about new episodes. Delivery is approximate and depends on the check interval.",
+      delayOption: (minutes: number) =>
+        minutes === 0
+          ? "As soon as it airs"
+          : minutes === 60
+            ? "1h"
+            : minutes === 180
+              ? "3h"
+              : minutes === 360
+                ? "6h"
+                : "1 day later",
       testTitle: "Test notification",
       testDescription: "Send a notification to check that your system displays alerts.",
       testAction: "Send test notification",

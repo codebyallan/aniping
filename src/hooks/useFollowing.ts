@@ -5,11 +5,12 @@ import {
   followAnime,
   listFollowing,
   setAnimeFavorite,
+  setAnimeNotificationDelay,
   setAnimeNotificationsMuted,
   setManualWatchUrl,
   unfollowAnime,
 } from "@/services/repositories/animeRepository";
-import type { Anime, AnimeMetadata } from "@/types/domain";
+import type { Anime, AnimeMetadata, NotificationDelayMinutes } from "@/types/domain";
 
 export interface FollowingController {
   following: Anime[];
@@ -21,6 +22,7 @@ export interface FollowingController {
   unfollow: (id: number) => Promise<void>;
   setFavorite: (id: number, isFavorite: boolean) => Promise<void>;
   setNotificationsMuted: (id: number, notificationsMuted: boolean) => Promise<void>;
+  setNotificationDelay: (id: number, delayMinutes: NotificationDelayMinutes | null) => Promise<void>;
   saveManualLink: (id: number, url: string | null) => Promise<void>;
 }
 
@@ -126,6 +128,14 @@ export function useFollowing(): FollowingController {
     [refresh],
   );
 
+  const setNotificationDelay = useCallback(
+    async (id: number, delayMinutes: NotificationDelayMinutes | null): Promise<void> => {
+      await setAnimeNotificationDelay(id, delayMinutes, nowSeconds());
+      await refresh();
+    },
+    [refresh],
+  );
+
   const saveManualLink = useCallback(
     async (id: number, url: string | null): Promise<void> => {
       await setManualWatchUrl(id, url, nowSeconds());
@@ -144,6 +154,7 @@ export function useFollowing(): FollowingController {
     unfollow,
     setFavorite,
     setNotificationsMuted,
+    setNotificationDelay,
     saveManualLink,
   };
 }

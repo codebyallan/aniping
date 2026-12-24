@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ui } from "@/i18n";
 import { runEpisodeCheck, type EpisodeCheckDependencies } from "@/services/episodeChecker";
-import type { ClaimNotificationInput } from "@/services/repositories/notificationRepository";
+import type {
+  ClaimNotificationInput,
+  PendingEpisodeNotification,
+} from "@/services/repositories/notificationRepository";
 import { makeAnime, makeAnimeMetadata } from "@/test/fixtures";
 import type { Anime, AnimeMetadata } from "@/types/domain";
 import type { Settings } from "@/types/settings";
@@ -17,6 +20,7 @@ const DEFAULT_SETTINGS: Settings = {
   language: "en-US",
   notificationsEnabled: true,
   notifyOnlyFavorites: false,
+  notificationDelayMinutes: 0,
   checkIntervalMinutes: 60,
   preferredPlatforms: [],
   startWithSystem: false,
@@ -53,6 +57,160 @@ function dedupeClaim() {
     }
     claimed.add(key);
     return Promise.resolve(true);
+  });
+}
+
+type FakeNotificationStatus = "pending" | "delivered" | "failed" | "skipped";
+
+interface FakeNotificationRow {
+  status: FakeNotificationStatus;
+  notifiedAt: number;
+  airedAt: number | null;
+}
+
+/** In-memory stand-in for the SQLite notification repository used by fake-clock checks. */
+function createFakeNotifications() {
+  const rows = new Map<string, FakeNotificationRow>();
+  const keyFor = (animeId: number, episodeNumber: number) => `${String(animeId)}:${String(episodeNumber)}`;
+
+  return {
+    getRow(animeId: number, episodeNumber: number): FakeNotificationRow | undefined {
+      return rows.get(keyFor(animeId, episodeNumber));
+    },
+    claimNotification(input: ClaimNotificationInput): Promise<boolean> {
+      const key = keyFor(input.animeId, input.episodeNumber);
+      const existing = rows.get(key);
+      if (existing === undefined) {
+        rows.set(key, {
+          status: input.deliveryStatus,
+          notifiedAt: input.notifiedAt,
+          airedAt: input.airedAt ?? null,
+        });
+        return Promise.resolve(true);
+      }
+      if (input.deliveryStatus === "skipped" || input.airedAt !== undefined) {
+        return Promise.resolve(false);
+      }
+      if (existing.status === "failed") {
+        existing.status = "pending";
+        return Promise.resolve(true);
+      }
+      return Promise.resolve(false);
+    },
+    listPendingNotifications(animeId: number): Promise<PendingEpisodeNotification[]> {
+      const prefix = `${String(animeId)}:`;
+      const pending = [...rows.entries()]
+        .filter(([key, row]) => key.startsWith(prefix) && row.status === "pending")
+        .map(([key, row]) => ({
+          episodeNumber: Number(key.slice(prefix.length)),
+          notifiedAt: row.notifiedAt,
+          airedAt: row.airedAt,
+        }))
+        .sort((left, right) => left.episodeNumber - right.episodeNumber);
+      return Promise.resolve(pending);
+    },
+    markNotificationSkipped(animeId: number, episodeNumber: number): Promise<void> {
+      const row = rows.get(keyFor(animeId, episodeNumber));
+      if (row?.status !== "pending") {
+        return Promise.reject(new Error("Could not mark episode notification as skipped"));
+      }
+      row.status = "skipped";
+      return Promise.resolve();
+    },
+    listFailedNotifications(animeId: number): Promise<number[]> {
+      const prefix = `${String(animeId)}:`;
+      return Promise.resolve(
+        [...rows.entries()]
+          .filter(([key, row]) => key.startsWith(prefix) && row.status === "failed")
+          .map(([key]) => Number(key.slice(prefix.length)))
+          .sort((left, right) => left - right),
+      );
+    },
+    markNotificationDelivered(animeId: number, episodeNumber: number, notifiedAt?: number): Promise<void> {
+      const row = rows.get(keyFor(animeId, episodeNumber));
+      if (row?.status !== "pending") {
+        return Promise.reject(new Error("Could not mark episode notification as delivered"));
+      }
+      row.status = "delivered";
+      if (notifiedAt !== undefined) {
+        row.notifiedAt = notifiedAt;
+      }
+      return Promise.resolve();
+    },
+    markNotificationFailed(animeId: number, episodeNumber: number): Promise<void> {
+      const row = rows.get(keyFor(animeId, episodeNumber));
+      if (row?.status !== "pending") {
+        return Promise.reject(new Error("Could not mark episode notification as failed"));
+      }
+      row.status = "failed";
+      return Promise.resolve();
+    },
+  };
+}
+
+function createDelayedHarness(initialSettings: Partial<Settings> = {}) {
+  const notifications = createFakeNotifications();
+  const state: {
+    following: Anime[];
+    fresh: AnimeMetadata[];
+    settings: Settings;
+    now: number;
+  } = {
+    following: [],
+    fresh: [],
+    settings: { ...DEFAULT_SETTINGS, ...initialSettings },
+    now: NOW,
+  };
+  const notify = vi.fn<(title: string, body: string) => Promise<void>>().mockResolvedValue(undefined);
+
+  function deps(): EpisodeCheckDependencies {
+    return createDeps({
+      listFollowing: () => Promise.resolve(state.following),
+      fetchMetadata: () => Promise.resolve(state.fresh),
+      loadSettings: () => Promise.resolve(state.settings),
+      refreshAnime: (metadata: AnimeMetadata, updatedAt: number) => {
+        state.following = state.following.map((anime) =>
+          anime.id === metadata.id ? { ...anime, ...metadata, updatedAt } : anime,
+        );
+        return Promise.resolve();
+      },
+      claimNotification: (input) => notifications.claimNotification(input),
+      listPendingNotifications: (animeId) => notifications.listPendingNotifications(animeId),
+      markNotificationSkipped: (animeId, episodeNumber) =>
+        notifications.markNotificationSkipped(animeId, episodeNumber),
+      listFailedNotifications: (animeId) => notifications.listFailedNotifications(animeId),
+      markNotificationDelivered: (animeId, episodeNumber, notifiedAt) =>
+        notifications.markNotificationDelivered(animeId, episodeNumber, notifiedAt),
+      markNotificationFailed: (animeId, episodeNumber) =>
+        notifications.markNotificationFailed(animeId, episodeNumber),
+      notify,
+      nowSeconds: () => state.now,
+    });
+  }
+
+  return { state, notifications, notify, deps };
+}
+
+const AIR_TIME = NOW;
+
+function scheduledEpisode(overrides: Partial<Anime> = {}): Anime {
+  return makeAnime({
+    status: "RELEASING",
+    totalEpisodes: null,
+    nextEpisodeNumber: 12,
+    nextEpisodeAiringAt: AIR_TIME,
+    followedAtEpisode: 11,
+    ...overrides,
+  });
+}
+
+function afterAiring(overrides: Partial<AnimeMetadata> = {}): AnimeMetadata {
+  return makeAnimeMetadata({
+    status: "RELEASING",
+    totalEpisodes: null,
+    nextEpisodeNumber: 13,
+    nextEpisodeAiringAt: AIR_TIME + 7 * 86_400,
+    ...overrides,
   });
 }
 
@@ -442,5 +600,249 @@ describe("runEpisodeCheck", () => {
     await expect(runEpisodeCheck(deps)).rejects.toThrow("network down");
     expect(deps.refreshAnime).not.toHaveBeenCalled();
     expect(deps.notify).not.toHaveBeenCalled();
+  });
+
+  describe("notification delay", () => {
+    it("waits until air time plus the global delay and delivers exactly once", async () => {
+      const harness = createDelayedHarness({ notificationDelayMinutes: 60 });
+      harness.state.following = [scheduledEpisode()];
+      harness.state.fresh = [afterAiring()];
+      harness.state.now = AIR_TIME + 120;
+
+      await expect(runEpisodeCheck(harness.deps())).resolves.toEqual({
+        checked: 1,
+        newEpisodes: 1,
+        notified: 0,
+      });
+      expect(harness.notify).not.toHaveBeenCalled();
+      expect(harness.notifications.getRow(21, 12)).toEqual({
+        status: "pending",
+        notifiedAt: AIR_TIME + 120,
+        airedAt: AIR_TIME,
+      });
+
+      harness.state.now = AIR_TIME + 3599;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toEqual({
+        checked: 1,
+        newEpisodes: 0,
+        notified: 0,
+      });
+      expect(harness.notifications.getRow(21, 12)?.status).toBe("pending");
+
+      harness.state.now = AIR_TIME + 3600;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toEqual({
+        checked: 1,
+        newEpisodes: 0,
+        notified: 1,
+      });
+      expect(harness.notify).toHaveBeenCalledTimes(1);
+      expect(harness.notify).toHaveBeenCalledWith("One Piece", ui.notifications.newEpisodeBody(12));
+      expect(harness.notifications.getRow(21, 12)).toEqual({
+        status: "delivered",
+        notifiedAt: AIR_TIME + 3600,
+        airedAt: AIR_TIME,
+      });
+
+      harness.state.now = AIR_TIME + 7200;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toEqual({
+        checked: 1,
+        newEpisodes: 0,
+        notified: 0,
+      });
+      expect(harness.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses a per-anime delay override instead of the global setting", async () => {
+      const harness = createDelayedHarness({ notificationDelayMinutes: 360 });
+      harness.state.following = [scheduledEpisode({ notificationDelayMinutes: 60 })];
+      harness.state.fresh = [afterAiring()];
+      harness.state.now = AIR_TIME + 120;
+
+      await runEpisodeCheck(harness.deps());
+      harness.state.now = AIR_TIME + 3600;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 1 });
+
+      const overrideLater = createDelayedHarness({ notificationDelayMinutes: 0 });
+      overrideLater.state.following = [scheduledEpisode({ notificationDelayMinutes: 60 })];
+      overrideLater.state.fresh = [afterAiring()];
+      overrideLater.state.now = AIR_TIME + 120;
+      await runEpisodeCheck(overrideLater.deps());
+      overrideLater.state.now = AIR_TIME + 3599;
+      await expect(runEpisodeCheck(overrideLater.deps())).resolves.toMatchObject({ notified: 0 });
+    });
+
+    it("delivers after an app restart when the due time passed while closed", async () => {
+      const harness = createDelayedHarness({ notificationDelayMinutes: 360 });
+      harness.state.following = [scheduledEpisode()];
+      harness.state.fresh = [afterAiring()];
+      harness.state.now = AIR_TIME + 60;
+
+      await runEpisodeCheck(harness.deps());
+      expect(harness.notifications.getRow(21, 12)?.status).toBe("pending");
+
+      // A new dependency instance models a fresh app process reading the persisted pending row.
+      harness.state.now = AIR_TIME + 21_600;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toEqual({
+        checked: 1,
+        newEpisodes: 0,
+        notified: 1,
+      });
+      expect(harness.notify).toHaveBeenCalledTimes(1);
+      expect(harness.notifications.getRow(21, 12)?.status).toBe("delivered");
+    });
+
+    it("postpones waiting episodes when the delay increases and never re-notifies delivered ones", async () => {
+      const harness = createDelayedHarness({ notificationDelayMinutes: 60 });
+      harness.state.following = [scheduledEpisode()];
+      harness.state.fresh = [afterAiring()];
+      harness.state.now = AIR_TIME + 120;
+      await runEpisodeCheck(harness.deps());
+
+      harness.state.settings = { ...harness.state.settings, notificationDelayMinutes: 180 };
+      harness.state.now = AIR_TIME + 3600;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 0 });
+      harness.state.now = AIR_TIME + 10_800;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 1 });
+
+      harness.state.settings = { ...harness.state.settings, notificationDelayMinutes: 0 };
+      harness.state.now = AIR_TIME + 20_000;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 0 });
+      expect(harness.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it("delivers an already-due waiting episode once when the delay is reduced", async () => {
+      const harness = createDelayedHarness({ notificationDelayMinutes: 360 });
+      harness.state.following = [scheduledEpisode()];
+      harness.state.fresh = [afterAiring()];
+      harness.state.now = AIR_TIME + 120;
+      await runEpisodeCheck(harness.deps());
+
+      harness.state.settings = { ...harness.state.settings, notificationDelayMinutes: 60 };
+      harness.state.now = AIR_TIME + 4000;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 1 });
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 0 });
+      expect(harness.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the last episode of a finished series pending until its delay elapses", async () => {
+      const harness = createDelayedHarness({ notificationDelayMinutes: 1440 });
+      harness.state.following = [
+        scheduledEpisode({ status: "RELEASING", totalEpisodes: 12, nextEpisodeNumber: 12 }),
+      ];
+      harness.state.fresh = [
+        makeAnimeMetadata({
+          status: "FINISHED",
+          totalEpisodes: 12,
+          nextEpisodeNumber: null,
+          nextEpisodeAiringAt: null,
+        }),
+      ];
+      harness.state.now = AIR_TIME + 120;
+
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({
+        newEpisodes: 1,
+        notified: 0,
+      });
+      expect(harness.notifications.getRow(21, 12)).toEqual({
+        status: "pending",
+        notifiedAt: AIR_TIME + 120,
+        airedAt: AIR_TIME,
+      });
+
+      harness.state.now = AIR_TIME + 86_400 - 1;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 0 });
+
+      harness.state.now = AIR_TIME + 86_400;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 1 });
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 0 });
+      expect(harness.notify).toHaveBeenCalledTimes(1);
+      expect(harness.notify).toHaveBeenCalledWith("One Piece", ui.notifications.newEpisodeBody(12));
+    });
+
+    it("preserves earlier waiting episodes while newer episodes air", async () => {
+      const nextAirTime = AIR_TIME + 3600;
+      const harness = createDelayedHarness({ notificationDelayMinutes: 1440 });
+      harness.state.following = [scheduledEpisode()];
+      harness.state.fresh = [
+        afterAiring({ nextEpisodeNumber: 13, nextEpisodeAiringAt: nextAirTime }),
+      ];
+      harness.state.now = AIR_TIME + 60;
+      await runEpisodeCheck(harness.deps());
+
+      harness.state.fresh = [
+        afterAiring({ nextEpisodeNumber: 14, nextEpisodeAiringAt: nextAirTime + 7 * 86_400 }),
+      ];
+      harness.state.now = nextAirTime + 60;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 0 });
+      expect(harness.notifications.getRow(21, 12)?.status).toBe("pending");
+      expect(harness.notifications.getRow(21, 13)).toEqual({
+        status: "pending",
+        notifiedAt: nextAirTime + 60,
+        airedAt: nextAirTime,
+      });
+
+      harness.state.now = AIR_TIME + 86_400;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 1 });
+      expect(harness.notifications.getRow(21, 12)?.status).toBe("delivered");
+      expect(harness.notifications.getRow(21, 13)?.status).toBe("pending");
+
+      harness.state.now = nextAirTime + 86_400;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 1 });
+      expect(harness.notifications.getRow(21, 13)?.status).toBe("delivered");
+    });
+
+    it("marks waiting episodes skipped when notifications are muted before the due time", async () => {
+      const harness = createDelayedHarness({ notificationDelayMinutes: 60 });
+      harness.state.following = [scheduledEpisode()];
+      harness.state.fresh = [afterAiring()];
+      harness.state.now = AIR_TIME + 120;
+      await runEpisodeCheck(harness.deps());
+
+      harness.state.following = harness.state.following.map((anime) => ({
+        ...anime,
+        notificationsMuted: true,
+      }));
+      harness.state.now = AIR_TIME + 3600;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 0 });
+      expect(harness.notify).not.toHaveBeenCalled();
+      expect(harness.notifications.getRow(21, 12)?.status).toBe("skipped");
+
+      harness.state.now = AIR_TIME + 7200;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 0 });
+      expect(harness.notifications.getRow(21, 12)?.status).toBe("skipped");
+    });
+
+    it("uses check time conservatively when no scheduled air time was observed", async () => {
+      const harness = createDelayedHarness({ notificationDelayMinutes: 60 });
+      harness.state.following = [
+        makeAnime({
+          status: "NOT_YET_RELEASED",
+          totalEpisodes: 12,
+          nextEpisodeNumber: null,
+          nextEpisodeAiringAt: null,
+          followedAtEpisode: 0,
+        }),
+      ];
+      harness.state.fresh = [
+        makeAnimeMetadata({
+          status: "RELEASING",
+          totalEpisodes: 12,
+          nextEpisodeNumber: 2,
+          nextEpisodeAiringAt: AIR_TIME + 7 * 86_400,
+        }),
+      ];
+      harness.state.now = AIR_TIME + 100;
+
+      await runEpisodeCheck(harness.deps());
+      expect(harness.notifications.getRow(21, 1)).toEqual({
+        status: "pending",
+        notifiedAt: AIR_TIME + 100,
+        airedAt: AIR_TIME + 100,
+      });
+      harness.state.now = AIR_TIME + 3699;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 0 });
+      harness.state.now = AIR_TIME + 3700;
+      await expect(runEpisodeCheck(harness.deps())).resolves.toMatchObject({ notified: 1 });
+    });
   });
 });

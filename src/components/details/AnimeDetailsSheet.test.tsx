@@ -26,6 +26,7 @@ function renderSheet(anime: Anime, overrides: Partial<Parameters<typeof AnimeDet
     onUnfollow: vi.fn().mockResolvedValue(undefined),
     onToggleFavorite: vi.fn().mockResolvedValue(undefined),
     onToggleMuted: vi.fn().mockResolvedValue(undefined),
+    onSetNotificationDelay: vi.fn().mockResolvedValue(undefined),
     onSaveManualLink: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -351,6 +352,44 @@ describe("AnimeDetailsSheet", () => {
     vi.mocked(second.onToggleMuted).mockRejectedValueOnce(new Error("db error"));
     await user.click(mutedToggle);
     expect(toastSpy).toHaveBeenCalledWith(ui.details.muteNotificationsError);
+  });
+
+  it("sets a per-anime notification delay override or returns to the default", async () => {
+    const unfollowed = renderSheet(makeAnime(), { isFollowed: false });
+    expect(
+      screen.queryByRole("combobox", { name: ui.details.notificationDelayLabel }),
+    ).not.toBeInTheDocument();
+    unfollowed.unmount();
+
+    const user = userEvent.setup();
+    const props = renderSheet(makeAnime({ notificationDelayMinutes: null }));
+    const trigger = screen.getByRole("combobox", { name: ui.details.notificationDelayLabel });
+    expect(trigger).toHaveTextContent(ui.details.notificationDelayUseDefault);
+    expect(screen.getByText(ui.details.notificationDelayDescription)).toBeInTheDocument();
+
+    await user.click(trigger);
+    await user.click(screen.getByRole("option", { name: ui.settings.notifications.delayOption(180) }));
+    expect(props.onSetNotificationDelay).toHaveBeenCalledWith(21, 180);
+    props.unmount();
+
+    const overridden = renderSheet(makeAnime({ notificationDelayMinutes: 360 }));
+    const overrideTrigger = screen.getByRole("combobox", {
+      name: ui.details.notificationDelayLabel,
+    });
+    expect(overrideTrigger).toHaveTextContent(ui.settings.notifications.delayOption(360));
+    await user.click(overrideTrigger);
+    await user.click(screen.getByRole("option", { name: ui.details.notificationDelayUseDefault }));
+    expect(overridden.onSetNotificationDelay).toHaveBeenCalledWith(21, null);
+    overridden.unmount();
+
+    const toastSpy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const failing = renderSheet(makeAnime({ notificationDelayMinutes: null }));
+    vi.mocked(failing.onSetNotificationDelay).mockRejectedValueOnce(new Error("db error"));
+    await user.click(
+      screen.getByRole("combobox", { name: ui.details.notificationDelayLabel }),
+    );
+    await user.click(screen.getByRole("option", { name: ui.settings.notifications.delayOption(60) }));
+    expect(toastSpy).toHaveBeenCalledWith(ui.details.notificationDelayError);
   });
 
   it("closes through the close button", async () => {

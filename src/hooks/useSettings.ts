@@ -9,6 +9,7 @@ export type SettingsUpdate =
   | { key: "language"; value: Language }
   | { key: "notificationsEnabled"; value: boolean }
   | { key: "notifyOnlyFavorites"; value: boolean }
+  | { key: "notificationDelayMinutes"; value: Settings["notificationDelayMinutes"] }
   | { key: "checkIntervalMinutes"; value: Settings["checkIntervalMinutes"] }
   | { key: "preferredPlatforms"; value: Platform[] }
   | { key: "startWithSystem"; value: boolean };
@@ -141,6 +142,10 @@ export function useSettings(): SettingsController {
         case "notifyOnlyFavorites":
           await saveSetting("notifyOnlyFavorites", change.value, nowSeconds());
           apply({ notifyOnlyFavorites: change.value });
+          break;
+        case "notificationDelayMinutes":
+          await saveSetting("notificationDelayMinutes", change.value, nowSeconds());
+          apply({ notificationDelayMinutes: change.value });
           break;
         case "checkIntervalMinutes":
           await saveSetting("checkIntervalMinutes", change.value, nowSeconds());

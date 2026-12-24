@@ -141,6 +141,11 @@ export const ptBR = {
     muteNotificationsDescription:
       "Episódios exibidos enquanto silenciado são ignorados, então desativar o silêncio não envia notificações antigas.",
     muteNotificationsError: "Não foi possível atualizar o silenciamento das notificações.",
+    notificationDelayLabel: "Me avisar",
+    notificationDelayDescription:
+      "Espere antes de avisar sobre novos episódios. O horário do envio é aproximado e depende do intervalo de verificação.",
+    notificationDelayUseDefault: "Usar padrão",
+    notificationDelayError: "Não foi possível atualizar o atraso das notificações.",
   },
   favorites: {
     add: "Adicionar aos favoritos",
@@ -192,6 +197,19 @@ export const ptBR = {
       notifyOnlyFavoritesLabel: "Notificar apenas favoritos",
       notifyOnlyFavoritesDescription:
         "Apenas animes acompanhados marcados como favoritos enviam notificações. Os outros são registrados como ignorados.",
+      delayLabel: "Me avisar",
+      delayDescription:
+        "Espere antes de avisar sobre novos episódios. O horário do envio é aproximado e depende do intervalo de verificação.",
+      delayOption: (minutes: number) =>
+        minutes === 0
+          ? "Assim que for ao ar"
+          : minutes === 60
+            ? "1h"
+            : minutes === 180
+              ? "3h"
+              : minutes === 360
+                ? "6h"
+                : "1 dia depois",
       testTitle: "Notificação de teste",
       testDescription: "Envie uma notificação para conferir se o sistema está exibindo os avisos.",
       testAction: "Enviar notificação de teste",

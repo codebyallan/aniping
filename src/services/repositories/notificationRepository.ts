@@ -9,14 +9,15 @@ const claimSchema = z.object({
   episodeNumber: z.number().int().positive(),
   notifiedAt: z.number().int().nonnegative(),
   deliveryStatus: z.enum(["pending", "skipped"]),
+  airedAt: z.number().int().nonnegative().nullable().optional(),
 });
 
 export type ClaimNotificationInput = z.infer<typeof claimSchema>;
 
 const CLAIM_NOTIFICATION_SQL = `
   INSERT OR IGNORE INTO episode_notifications (
-    anime_id, episode_number, notified_at, delivered, delivery_status
-  ) VALUES ($1, $2, $3, 0, $4)
+    anime_id, episode_number, notified_at, delivered, delivery_status, aired_at
+  ) VALUES ($1, $2, $3, 0, $4, $5)
 `;
 
 const RETRY_FAILED_NOTIFICATION_SQL = `
@@ -37,6 +38,25 @@ const notificationKeySchema = z.object({
   episodeNumber: z.number().int().positive(),
 });
 const failedEpisodeRowSchema = z.object({ episode_number: z.number().int().positive() });
+
+const PENDING_NOTIFICATIONS_SQL = `
+  SELECT episode_number, notified_at, aired_at
+  FROM episode_notifications
+  WHERE anime_id = $1 AND delivery_status = 'pending'
+  ORDER BY episode_number ASC
+`;
+
+const pendingNotificationRowSchema = z.object({
+  episode_number: z.number().int().positive(),
+  notified_at: z.number().int().nonnegative(),
+  aired_at: z.number().int().nonnegative().nullable(),
+});
+
+export interface PendingEpisodeNotification {
+  episodeNumber: number;
+  notifiedAt: number;
+  airedAt: number | null;
+}
 
 const notificationRowSchema = z.object({
   anime_id: z.number().int().positive(),
@@ -147,9 +167,13 @@ export async function claimEpisodeNotification(input: ClaimNotificationInput): P
     valid.episodeNumber,
     valid.notifiedAt,
     valid.deliveryStatus,
+    valid.airedAt ?? null,
   ]);
   if (result.rowsAffected === 1 || valid.deliveryStatus === "skipped") {
     return result.rowsAffected === 1;
+  }
+  if (valid.airedAt !== undefined) {
+    return false;
   }
 
   const retry = await db.execute(RETRY_FAILED_NOTIFICATION_SQL, [
@@ -157,6 +181,41 @@ export async function claimEpisodeNotification(input: ClaimNotificationInput): P
     valid.episodeNumber,
   ]);
   return retry.rowsAffected === 1;
+}
+
+/** Lists pending notifications, including delayed episodes still waiting for their due time. */
+export async function listPendingEpisodeNotifications(
+  animeId: number,
+): Promise<PendingEpisodeNotification[]> {
+  const validAnimeId = z.number().int().positive().parse(animeId);
+  const db = await getDb();
+  const rows = await db.select(PENDING_NOTIFICATIONS_SQL, [validAnimeId]);
+  return rows.map((value) => {
+    const row = pendingNotificationRowSchema.parse(value);
+    return {
+      episodeNumber: row.episode_number,
+      notifiedAt: row.notified_at,
+      airedAt: row.aired_at,
+    };
+  });
+}
+
+/** Marks a waiting notification as skipped when its anime is excluded at delivery time. */
+export async function markEpisodeNotificationSkipped(
+  animeId: number,
+  episodeNumber: number,
+): Promise<void> {
+  const key = notificationKeySchema.parse({ animeId, episodeNumber });
+  const db = await getDb();
+  const result = await db.execute(
+    `UPDATE episode_notifications
+     SET delivered = 0, delivery_status = 'skipped'
+     WHERE anime_id = $1 AND episode_number = $2 AND delivery_status = 'pending'`,
+    [key.animeId, key.episodeNumber],
+  );
+  if (result.rowsAffected !== 1) {
+    throw new Error("Could not mark episode notification as skipped");
+  }
 }
 
 /** Lists failed deliveries so they can be retried even after newer episodes air. */
@@ -188,11 +247,28 @@ async function updateDeliveryStatus(
 }
 
 /** Marks the database history only after the native notification succeeds. */
-export function markEpisodeNotificationDelivered(
+export async function markEpisodeNotificationDelivered(
   animeId: number,
   episodeNumber: number,
+  notifiedAt?: number,
 ): Promise<void> {
-  return updateDeliveryStatus(animeId, episodeNumber, "delivered");
+  if (notifiedAt === undefined) {
+    await updateDeliveryStatus(animeId, episodeNumber, "delivered");
+    return;
+  }
+
+  const key = notificationKeySchema.parse({ animeId, episodeNumber });
+  const timestamp = z.number().int().nonnegative().parse(notifiedAt);
+  const db = await getDb();
+  const result = await db.execute(
+    `UPDATE episode_notifications
+     SET delivered = 1, delivery_status = 'delivered', notified_at = $3
+     WHERE anime_id = $1 AND episode_number = $2 AND delivery_status = 'pending'`,
+    [key.animeId, key.episodeNumber, timestamp],
+  );
+  if (result.rowsAffected !== 1) {
+    throw new Error("Could not mark episode notification as delivered");
+  }
 }
 
 /** Makes a failed delivery eligible for a later check. */

@@ -31,10 +31,12 @@ import {
 import { isAutostartEnabled, notifyEpisode, setAutostart } from "@/services/native";
 import {
   CHECK_INTERVAL_OPTIONS,
+  NOTIFICATION_DELAY_OPTIONS,
   OTHER_PLATFORMS,
   PLATFORM_OPTIONS,
   checkIntervalSchema,
   languageSchema,
+  notificationDelayMinutesSchema,
   type Platform,
 } from "@/types/settings";
 
@@ -304,6 +306,39 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
                     void handleChange({ key: "notifyOnlyFavorites", value: checked });
                   }}
                 />
+              </div>
+
+              <div className="border-t border-white/[0.06] pt-4">
+                <div className="max-w-xs space-y-2">
+                  <Label htmlFor="notification-delay">{ui.settings.notifications.delayLabel}</Label>
+                  <Select
+                    value={String(settings.notificationDelayMinutes)}
+                    disabled={savingKey === "notificationDelayMinutes"}
+                    onValueChange={(value) => {
+                      const parsed = notificationDelayMinutesSchema.safeParse(Number(value));
+                      if (parsed.success) {
+                        void handleChange({ key: "notificationDelayMinutes", value: parsed.data });
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      id="notification-delay"
+                      aria-label={ui.settings.notifications.delayLabel}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {NOTIFICATION_DELAY_OPTIONS.map((option) => (
+                        <SelectItem key={option} value={String(option)}>
+                          {ui.settings.notifications.delayOption(option)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {ui.settings.notifications.delayDescription}
+                  </p>
+                </div>
               </div>
 
               <div className="border-t border-white/[0.06] pt-4">

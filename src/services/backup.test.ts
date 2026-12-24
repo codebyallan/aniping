@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 7,
+    version: 8,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -57,6 +57,7 @@ function makeBackup(): Backup {
       language: "en-US",
       notifications_enabled: true,
       notify_only_favorites: false,
+      notification_delay_minutes: 0,
       check_interval_minutes: 60,
       preferred_platforms: ["Crunchyroll", "Netflix", OTHER_PLATFORMS],
       start_with_system: false,
@@ -98,7 +99,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 6 and current version 7 backups", () => {
+  it("accepts legacy versions 1 through 7 and current version 8 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -111,9 +112,55 @@ describe("backup validation", () => {
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 4 })).version).toBe(4);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 5 })).version).toBe(5);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 6 })).version).toBe(6);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 8 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 7 })).version).toBe(7);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 9 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("defaults notification delays in old backups and preserves them in current ones", () => {
+    const current = makeBackup();
+    const anime = current.anime[0];
+    if (anime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    anime.notificationDelayMinutes = 360;
+    current.settings.notification_delay_minutes = 1440;
+    const parsedCurrent = parseBackupText(JSON.stringify(current));
+    expect(parsedCurrent.anime[0]?.notificationDelayMinutes).toBe(360);
+    expect(backupSettings(parsedCurrent).notificationDelayMinutes).toBe(1440);
+
+    const legacy = makeBackup();
+    const legacyAnime = legacy.anime[0];
+    if (legacyAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    const { notificationDelayMinutes: _animeDelay, ...legacyAnimeFields } = legacyAnime;
+    const { notification_delay_minutes: _settingDelay, ...legacySettings } = legacy.settings;
+    const parsedLegacy = parseBackupText(
+      JSON.stringify({
+        ...legacy,
+        version: 7,
+        anime: [legacyAnimeFields],
+        settings: legacySettings,
+      }),
+    );
+    expect(parsedLegacy.anime[0]?.notificationDelayMinutes).toBeNull();
+    expect(backupSettings(parsedLegacy).notificationDelayMinutes).toBe(0);
+
+    const invalidSettings = makeBackup();
+    // @ts-expect-error exercise runtime validation with an unsupported delay
+    invalidSettings.settings.notification_delay_minutes = 45;
+    expect(() => parseBackupText(JSON.stringify(invalidSettings))).toThrow(BackupError);
+
+    const invalidAnime = makeBackup();
+    const invalidAnimeEntry = invalidAnime.anime[0];
+    if (invalidAnimeEntry === undefined) {
+      throw new Error("Expected an anime");
+    }
+    // @ts-expect-error exercise runtime validation with an unsupported delay
+    invalidAnimeEntry.notificationDelayMinutes = 90;
+    expect(() => parseBackupText(JSON.stringify(invalidAnime))).toThrow(BackupError);
   });
 
   it("defaults mute and favorites-only when importing old backups and preserves them in new ones", () => {

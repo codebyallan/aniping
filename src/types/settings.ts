@@ -1,6 +1,17 @@
 import { z } from "zod";
 
 import { LANGUAGE_OPTIONS } from "@/i18n";
+import {
+  NOTIFICATION_DELAY_OPTIONS,
+  notificationDelayMinutesSchema,
+  type NotificationDelayMinutes,
+} from "@/types/domain";
+
+export {
+  NOTIFICATION_DELAY_OPTIONS,
+  notificationDelayMinutesSchema,
+  type NotificationDelayMinutes,
+};
 
 /**
  * Platform names as they appear in AniList `streamingEpisodes.site`.
@@ -40,6 +51,7 @@ export const settingsSchema = z.object({
   language: languageSchema,
   notificationsEnabled: z.boolean(),
   notifyOnlyFavorites: z.boolean(),
+  notificationDelayMinutes: notificationDelayMinutesSchema,
   checkIntervalMinutes: checkIntervalSchema,
   preferredPlatforms: preferredPlatformsSchema,
   startWithSystem: z.boolean(),
@@ -50,6 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "en-US",
   notificationsEnabled: true,
   notifyOnlyFavorites: false,
+  notificationDelayMinutes: 0,
   checkIntervalMinutes: 60,
   preferredPlatforms: ["Crunchyroll", "Netflix", OTHER_PLATFORMS],
   startWithSystem: false,

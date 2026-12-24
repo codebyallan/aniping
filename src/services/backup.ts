@@ -3,7 +3,11 @@ import { z } from "zod";
 
 import { languageSchema } from "@/types/settings";
 import { httpsUrlSchema } from "@/services/url";
-import { animeMetadataSchema, streamingPlatformLinkSchema } from "@/types/domain";
+import {
+  animeMetadataSchema,
+  notificationDelayMinutesSchema,
+  streamingPlatformLinkSchema,
+} from "@/types/domain";
 import {
   checkIntervalSchema,
   OTHER_PLATFORMS,
@@ -22,6 +26,7 @@ const backupAnimeSchema = animeMetadataSchema
     isFollowing: z.boolean(),
     isFavorite: z.boolean().default(false),
     notificationsMuted: z.boolean().default(false),
+    notificationDelayMinutes: notificationDelayMinutesSchema.nullable().default(null),
     followedAt: z.number().int().nonnegative(),
     followedAtEpisode: z.number().int().nonnegative().nullable(),
     updatedAt: z.number().int().nonnegative(),
@@ -50,6 +55,7 @@ const backupSettingsSchema = z
     language: languageSchema.default("en-US"),
     notifications_enabled: z.boolean(),
     notify_only_favorites: z.boolean().default(false),
+    notification_delay_minutes: notificationDelayMinutesSchema.default(0),
     check_interval_minutes: checkIntervalSchema,
     preferred_platforms: preferredPlatformsSchema,
     start_with_system: z.boolean(),
@@ -71,6 +77,7 @@ export const backupSchema = z
       z.literal(5),
       z.literal(6),
       z.literal(7),
+      z.literal(8),
     ]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
@@ -195,6 +202,7 @@ export function backupSettings(backup: Backup): Settings {
     language: backup.settings.language,
     notificationsEnabled: backup.settings.notifications_enabled,
     notifyOnlyFavorites: backup.settings.notify_only_favorites,
+    notificationDelayMinutes: backup.settings.notification_delay_minutes,
     checkIntervalMinutes: backup.settings.check_interval_minutes,
     preferredPlatforms,
     startWithSystem: backup.settings.start_with_system,

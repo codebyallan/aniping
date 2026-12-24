@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   checkIntervalSchema,
   languageSchema,
+  notificationDelayMinutesSchema,
   preferredPlatformsSchema,
   type Settings,
 } from "@/types/settings";
@@ -15,6 +16,7 @@ const SETTING_KEYS: Record<keyof Settings, string> = {
   language: "language",
   notificationsEnabled: "notifications_enabled",
   notifyOnlyFavorites: "notify_only_favorites",
+  notificationDelayMinutes: "notification_delay_minutes",
   checkIntervalMinutes: "check_interval_minutes",
   preferredPlatforms: "preferred_platforms",
   startWithSystem: "start_with_system",
@@ -55,6 +57,8 @@ function encodeSetting<K extends keyof Settings>(key: K, value: Settings[K]): st
     case "notifyOnlyFavorites":
     case "startWithSystem":
       return JSON.stringify(booleanSchema.parse(value));
+    case "notificationDelayMinutes":
+      return JSON.stringify(notificationDelayMinutesSchema.parse(value));
     case "checkIntervalMinutes":
       return JSON.stringify(checkIntervalSchema.parse(value));
     case "preferredPlatforms":
@@ -89,6 +93,11 @@ export async function loadSettings(): Promise<Settings> {
       values.get(SETTING_KEYS.notifyOnlyFavorites),
       booleanSchema,
       DEFAULT_SETTINGS.notifyOnlyFavorites,
+    ),
+    notificationDelayMinutes: decodeSetting(
+      values.get(SETTING_KEYS.notificationDelayMinutes),
+      notificationDelayMinutesSchema,
+      DEFAULT_SETTINGS.notificationDelayMinutes,
     ),
     checkIntervalMinutes: decodeSetting(
       values.get(SETTING_KEYS.checkIntervalMinutes),

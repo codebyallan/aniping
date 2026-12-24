@@ -54,6 +54,12 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0008_add_notification_mute.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 9,
+            description: "add notification delay settings",
+            sql: include_str!("../migrations/0009_add_notification_delay.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -120,7 +126,7 @@ mod tests {
                 .fetch_all(&pool)
                 .await
                 .expect("migration versions");
-        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
         let mut tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -494,6 +500,91 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn notification_delay_migration_adds_defaults_and_backfills_pending_air_times() {
+        let pool = memory_pool().await;
+        for migration in [
+            include_str!("../migrations/0001_initial.sql"),
+            include_str!("../migrations/0002_notification_history_index.sql"),
+            include_str!("../migrations/0003_notification_delivery_status.sql"),
+            include_str!("../migrations/0004_add_platform_links.sql"),
+            include_str!("../migrations/0005_notification_read_hidden_state.sql"),
+            include_str!("../migrations/0006_add_other_platform_default.sql"),
+            include_str!("../migrations/0007_add_favorite_anime.sql"),
+            include_str!("../migrations/0008_add_notification_mute.sql"),
+        ] {
+            sqlx::raw_sql(migration)
+                .execute(&pool)
+                .await
+                .expect("legacy migrations");
+        }
+        sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) \
+             VALUES (21, 'ONE PIECE', 'RELEASING', 'https://anilist.co/anime/21', 1000, 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert existing anime");
+        sqlx::query(
+            "INSERT INTO episode_notifications \
+                (anime_id, episode_number, notified_at, delivered, delivery_status, is_read, is_hidden) \
+             VALUES (21, 1101, 2000, 0, 'pending', 0, 0), \
+                    (21, 1102, 2001, 0, 'skipped', 0, 0)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert legacy notifications");
+
+        sqlx::raw_sql(include_str!(
+            "../migrations/0009_add_notification_delay.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("notification delay migration");
+
+        let anime_delay: Option<i64> =
+            sqlx::query_scalar("SELECT notification_delay_minutes FROM anime WHERE id = 21")
+                .fetch_one(&pool)
+                .await
+                .expect("read migrated delay");
+        assert_eq!(anime_delay, None);
+
+        let aired: Vec<Option<i64>> = sqlx::query_scalar(
+            "SELECT aired_at FROM episode_notifications ORDER BY episode_number",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("read migrated air times");
+        assert_eq!(aired, vec![Some(2000), None]);
+
+        let pending: Vec<i64> = sqlx::query_scalar(
+            "SELECT notified_at FROM episode_notifications WHERE delivery_status = 'pending'",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("pending history survives");
+        assert_eq!(pending, vec![2000]);
+
+        for delay in [0, 60, 180, 360, 1440] {
+            sqlx::query("UPDATE anime SET notification_delay_minutes = ? WHERE id = 21")
+                .bind(delay)
+                .execute(&pool)
+                .await
+                .expect("accept supported delay");
+        }
+        sqlx::query("UPDATE anime SET notification_delay_minutes = NULL WHERE id = 21")
+            .execute(&pool)
+            .await
+            .expect("accept default delay");
+        let invalid = sqlx::query("UPDATE anime SET notification_delay_minutes = 45 WHERE id = 21")
+            .execute(&pool)
+            .await;
+        assert!(
+            invalid.is_err(),
+            "notification delay must use a supported option"
+        );
+    }
+
+    #[tokio::test]
     async fn data_and_migration_versions_survive_reconnect() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -517,6 +608,16 @@ mod tests {
                 .execute(&pool)
                 .await
                 .expect("insert setting");
+            sqlx::query(
+                "INSERT INTO settings (key, value, updated_at) VALUES ('notification_delay_minutes', '360', 10)",
+            )
+            .execute(&pool)
+            .await
+            .expect("insert delay setting");
+            sqlx::query("UPDATE anime SET notification_delay_minutes = 60 WHERE id = 1")
+                .execute(&pool)
+                .await
+                .expect("set anime delay");
             pool.close().await;
         }
 
@@ -540,11 +641,26 @@ mod tests {
             .expect("setting survives restart");
             assert_eq!(setting, "false");
 
+            let delay: String = sqlx::query_scalar(
+                "SELECT value FROM settings WHERE key = 'notification_delay_minutes'",
+            )
+            .fetch_one(&pool)
+            .await
+            .expect("delay setting survives restart");
+            assert_eq!(delay, "360");
+
+            let anime_delay: Option<i64> =
+                sqlx::query_scalar("SELECT notification_delay_minutes FROM anime WHERE id = 1")
+                    .fetch_one(&pool)
+                    .await
+                    .expect("anime delay survives restart");
+            assert_eq!(anime_delay, Some(60));
+
             let applied: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
                 .fetch_one(&pool)
                 .await
                 .expect("count migrations");
-            assert_eq!(applied, 8, "migrations are recorded once");
+            assert_eq!(applied, 9, "migrations are recorded once");
             pool.close().await;
         }
 

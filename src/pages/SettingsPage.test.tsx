@@ -63,6 +63,7 @@ function makeBackup(): Backup {
       language: "en-US",
       notifications_enabled: false,
       notify_only_favorites: false,
+      notification_delay_minutes: 0,
       check_interval_minutes: 30,
       preferred_platforms: ["Netflix"],
       start_with_system: true,
@@ -125,6 +126,13 @@ describe("SettingsPage", () => {
     expect(favoritesOnly).not.toBeChecked();
     await user.click(favoritesOnly);
     expect(update).toHaveBeenCalledWith({ key: "notifyOnlyFavorites", value: true });
+
+    const delay = screen.getByRole("combobox", { name: ui.settings.notifications.delayLabel });
+    expect(delay).toHaveTextContent(ui.settings.notifications.delayOption(0));
+    await user.click(delay);
+    await user.click(screen.getByRole("option", { name: ui.settings.notifications.delayOption(360) }));
+    expect(update).toHaveBeenCalledWith({ key: "notificationDelayMinutes", value: 360 });
+    expect(screen.getByText(ui.settings.notifications.delayDescription)).toBeInTheDocument();
 
     await user.click(
       screen.getByRole("button", { name: ui.settings.notifications.testAction }),

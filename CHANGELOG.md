@@ -6,12 +6,16 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Add a per-anime **Mute notifications** toggle to the details sheet and a small muted indicator on followed and upcoming cards without changing countdowns or Home ordering.
+- Add a global **Notify me** delay setting (as soon as it airs by default, 1h, 3h, 6h, or 1 day later) with a per-anime override and **Use default** option in the details sheet.
+- Add database migration `0009_add_notification_delay.sql` for the global delay setting, per-anime overrides, and pending notification air times.
+- Add per-anime **Mute notifications** toggle to the details sheet and a small muted indicator on followed and upcoming cards without changing countdowns or Home ordering.
 - Add a **Notify only favorites** setting (off by default) to send native notifications only for favorited followed anime.
 - Add database migration `0008_add_notification_mute.sql` and include per-anime mute state and the favorites-only setting in version 7 backups while keeping older backups importable.
+- Include notification delays in version 8 backups while keeping older backups importable, with per-anime overrides preserved across metadata refreshes and cleared on unfollow.
 
 ### Changed
 
+- Deliver new-episode notifications on the first check at or after the episode's air time plus delay, keeping waiting episodes pending across checks and restarts and delivering each exactly once. Changing delays never re-notifies delivered episodes; reducing a delay may send already-due waiting episodes once. Countdowns still show real air times, and the UI notes that delivery timing is approximate because it depends on the check interval.
 - Record episodes aired while an anime is muted or excluded by the favorites-only filter as `skipped`, and skip failed retries while excluded, so changing those controls later never sends old notifications.
 
 ## [0.2.1] - 2026-12-23

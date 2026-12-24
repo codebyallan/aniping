@@ -20,13 +20,14 @@ AniList, get notified when new episodes air, and open available streaming links.
 - Favorite followed anime to keep them first in the **Following** row without changing **Upcoming** order.
 - Mute notifications per followed anime from its details sheet; muted shown cards keep countdowns and ordering and display a small muted indicator.
 - Choose **Notify only favorites** in Settings to send notifications only for favorited followed anime.
-- Track upcoming episodes with live countdowns.
-- Receive one native notification per new episode; episodes aired while muted or filtered out are recorded as skipped so changing controls later never replays them.
+- Choose a **Notify me** delay in Settings (**As soon as it airs**, **1h**, **3h**, **6h**, or **1 day later**) and override it per followed anime from its details sheet, with **Use default** falling back to the global setting.
+- Track upcoming episodes with live countdowns; countdowns always show the real air time, not the delayed notification time.
+- Receive one native notification per new episode on the first check at or after the episode's air time plus delay, so delivery timing is approximate and depends on the check interval. Delayed episodes stay pending across checks and restarts, and episodes aired while muted or filtered out are recorded as skipped so changing controls later never replays them.
 - Review delivered episode notifications, mark them as read, or hide them without losing duplicate-prevention history.
 - Open AniList-listed streaming platform series pages and latest aired episode links when provided.
 - Choose preferred platforms (including **Other platforms**) or save a manual `https` watch link.
-- Configure check interval, notifications, language, and start-with-system behavior.
-- Export and import validated JSON backups (up to 5 MiB, versions 1–7 supported).
+- Configure notification delay, check interval, notifications, language, and start-with-system behavior.
+- Export and import validated JSON backups (up to 5 MiB, versions 1–8 supported).
 - Use a theme-matched custom title bar with minimize, maximize/restore, close, and drag controls.
 - Collapse the sidebar into an icon-only rail (click the logo or press `Ctrl+B`).
 - Keep AniPing running in the system tray when the window is closed.

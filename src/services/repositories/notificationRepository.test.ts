@@ -7,7 +7,9 @@ import {
   hideAllDeliveredEpisodeNotifications,
   listDeliveredEpisodeNotifications,
   listFailedEpisodeNotifications,
+  listPendingEpisodeNotifications,
   markEpisodeNotificationRead,
+  markEpisodeNotificationSkipped,
   markEpisodeNotificationDelivered,
   markEpisodeNotificationFailed,
   setEpisodeNotificationHidden,
@@ -46,7 +48,7 @@ describe("claimEpisodeNotification", () => {
     const [query, values] = execute.mock.calls[0] ?? [];
     expect(query).toContain("INSERT OR IGNORE INTO episode_notifications");
     expect(query).toContain("delivery_status");
-    expect(values).toEqual([21, 1182, 1_700_000_100, "pending"]);
+    expect(values).toEqual([21, 1182, 1_700_000_100, "pending", null]);
 
     execute.mockResolvedValueOnce({ rowsAffected: 0 }).mockResolvedValueOnce({ rowsAffected: 1 });
     await expect(
@@ -82,7 +84,7 @@ describe("claimEpisodeNotification", () => {
       }),
     ).resolves.toBe(false);
 
-    expect(execute.mock.calls[0]?.[1]).toEqual([5, 3, 10, "skipped"]);
+    expect(execute.mock.calls[0]?.[1]).toEqual([5, 3, 10, "skipped", null]);
     expect(execute).toHaveBeenCalledTimes(2);
   });
 
@@ -102,6 +104,51 @@ describe("claimEpisodeNotification", () => {
     expect(execute.mock.calls[0]?.[0]).toContain("INSERT OR IGNORE INTO episode_notifications");
     expect(execute.mock.calls[0]?.[0]).not.toContain("DELETE");
     expect(execute.mock.calls[1]?.[0]).toContain("delivery_status = 'failed'");
+  });
+
+  it("stores scheduled air times and lists waiting pending notifications", async () => {
+    const { execute, select } = mockExecutor();
+    execute.mockResolvedValueOnce({ rowsAffected: 1 });
+    await expect(
+      claimEpisodeNotification({
+        animeId: 21,
+        episodeNumber: 12,
+        notifiedAt: 1000,
+        deliveryStatus: "pending",
+        airedAt: 900,
+      }),
+    ).resolves.toBe(true);
+    expect(execute.mock.calls[0]?.[1]).toEqual([21, 12, 1000, "pending", 900]);
+
+    select.mockResolvedValueOnce([
+      { episode_number: 12, notified_at: 1000, aired_at: 900 },
+      { episode_number: 13, notified_at: 1100, aired_at: null },
+    ]);
+    await expect(listPendingEpisodeNotifications(21)).resolves.toEqual([
+      { episodeNumber: 12, notifiedAt: 1000, airedAt: 900 },
+      { episodeNumber: 13, notifiedAt: 1100, airedAt: null },
+    ]);
+    expect(select.mock.calls[0]?.[0]).toContain("delivery_status = 'pending'");
+    expect(select.mock.calls[0]?.[1]).toEqual([21]);
+  });
+
+  it("marks waiting notifications skipped and updates the delivered timestamp", async () => {
+    const { execute } = mockExecutor();
+    execute.mockResolvedValue({ rowsAffected: 1 });
+
+    await markEpisodeNotificationSkipped(21, 12);
+    expect(execute.mock.calls[0]?.[0]).toContain("SET delivered = 0, delivery_status = 'skipped'");
+    expect(execute.mock.calls[0]?.[0]).toContain("delivery_status = 'pending'");
+    expect(execute.mock.calls[0]?.[1]).toEqual([21, 12]);
+
+    await markEpisodeNotificationDelivered(21, 12, 5000);
+    expect(execute.mock.calls[1]?.[0]).toContain("notified_at = $3");
+    expect(execute.mock.calls[1]?.[1]).toEqual([21, 12, 5000]);
+
+    execute.mockResolvedValueOnce({ rowsAffected: 0 });
+    await expect(markEpisodeNotificationSkipped(21, 12)).rejects.toThrow(
+      "Could not mark episode notification as skipped",
+    );
   });
 
   it("rejects invalid identifiers before touching the database", async () => {

@@ -21,6 +21,7 @@ const stored: Settings = {
   language: "pt-BR",
   notificationsEnabled: false,
   notifyOnlyFavorites: true,
+  notificationDelayMinutes: 60,
   checkIntervalMinutes: 180,
   preferredPlatforms: ["Netflix", "Crunchyroll"],
   startWithSystem: false,
@@ -114,6 +115,12 @@ describe("useSettings", () => {
     });
     expect(saveMock).toHaveBeenCalledWith("notifyOnlyFavorites", false, expect.any(Number));
     expect(result.current.settings.notifyOnlyFavorites).toBe(false);
+
+    await act(async () => {
+      await result.current.update({ key: "notificationDelayMinutes", value: 1440 });
+    });
+    expect(saveMock).toHaveBeenCalledWith("notificationDelayMinutes", 1440, expect.any(Number));
+    expect(result.current.settings.notificationDelayMinutes).toBe(1440);
 
     await act(async () => {
       await result.current.update({

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getDb, type SqlExecutor } from "@/services/db";
 import { loadSettings, saveSetting } from "@/services/repositories/settingsRepository";
-import { DEFAULT_SETTINGS } from "@/types/settings";
+import { DEFAULT_SETTINGS, type Settings } from "@/types/settings";
 
 vi.mock("@/services/db", () => ({ getDb: vi.fn() }));
 
@@ -30,6 +30,7 @@ describe("settingsRepository", () => {
     const { select } = mockExecutor();
     select.mockResolvedValueOnce([
       { key: "notifications_enabled", value: "false" },
+      { key: "notification_delay_minutes", value: "360" },
       { key: "check_interval_minutes", value: "45" },
       { key: "preferred_platforms", value: '["Netflix","Crunchyroll"]' },
       { key: "start_with_system", value: "{not-json" },
@@ -39,6 +40,7 @@ describe("settingsRepository", () => {
       language: DEFAULT_SETTINGS.language,
       notificationsEnabled: false,
       notifyOnlyFavorites: DEFAULT_SETTINGS.notifyOnlyFavorites,
+      notificationDelayMinutes: 360,
       checkIntervalMinutes: DEFAULT_SETTINGS.checkIntervalMinutes,
       preferredPlatforms: ["Netflix", "Crunchyroll"],
       startWithSystem: DEFAULT_SETTINGS.startWithSystem,
@@ -56,6 +58,25 @@ describe("settingsRepository", () => {
     expect(execute).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (key) DO UPDATE"), [
       "notify_only_favorites",
       "false",
+      1_700_000_000,
+    ]);
+  });
+
+  it("loads and saves the global notification delay and defaults invalid values", async () => {
+    const { select, execute } = mockExecutor();
+    select.mockResolvedValueOnce([{ key: "notification_delay_minutes", value: "1440" }]);
+    select.mockResolvedValueOnce([{ key: "notification_delay_minutes", value: "45" }]);
+    execute.mockResolvedValueOnce({ rowsAffected: 1 });
+
+    await expect(loadSettings()).resolves.toMatchObject({ notificationDelayMinutes: 1440 });
+    await expect(loadSettings()).resolves.toMatchObject({
+      notificationDelayMinutes: DEFAULT_SETTINGS.notificationDelayMinutes,
+    });
+    await saveSetting("notificationDelayMinutes", 180, 1_700_000_000);
+
+    expect(execute).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (key) DO UPDATE"), [
+      "notification_delay_minutes",
+      "180",
       1_700_000_000,
     ]);
   });
@@ -99,6 +120,9 @@ describe("settingsRepository", () => {
     const { execute } = mockExecutor();
 
     await expect(saveSetting("checkIntervalMinutes", 7, 1_700_000_000)).rejects.toThrow();
+    await expect(
+      saveSetting("notificationDelayMinutes", 45 as Settings["notificationDelayMinutes"], 1_700_000_000),
+    ).rejects.toThrow();
     await expect(saveSetting("preferredPlatforms", ["Unknown Site" as "Netflix"], 1_700_000_000)).rejects.toThrow();
 
     expect(execute).not.toHaveBeenCalled();

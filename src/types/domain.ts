@@ -6,6 +6,16 @@ export const ANIME_STATUSES = ["FINISHED", "RELEASING", "NOT_YET_RELEASED", "CAN
 export const animeStatusSchema = z.enum(ANIME_STATUSES);
 export type AnimeStatus = z.infer<typeof animeStatusSchema>;
 
+export const NOTIFICATION_DELAY_OPTIONS = [0, 60, 180, 360, 1440] as const;
+export const notificationDelayMinutesSchema = z.union([
+  z.literal(0),
+  z.literal(60),
+  z.literal(180),
+  z.literal(360),
+  z.literal(1440),
+]);
+export type NotificationDelayMinutes = z.infer<typeof notificationDelayMinutesSchema>;
+
 export const ANIME_FORMATS = [
   "TV",
   "TV_SHORT",
@@ -65,6 +75,7 @@ export interface Anime extends AnimeMetadata {
   manualWatchUrl: string | null;
   isFavorite: boolean;
   notificationsMuted: boolean;
+  notificationDelayMinutes: NotificationDelayMinutes | null;
   followedAt: number;
   followedAtEpisode: number | null;
   updatedAt: number;

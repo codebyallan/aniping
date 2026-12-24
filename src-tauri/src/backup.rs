@@ -23,9 +23,10 @@ pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 7;
+const BACKUP_VERSION: u32 = 8;
 const OTHER_PLATFORM_DEFAULT_VERSION: u32 = 5;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
+const NOTIFICATION_DELAYS: [i64; 5] = [0, 60, 180, 360, 1440];
 
 const STATUSES: [&str; 5] = [
     "FINISHED",
@@ -55,7 +56,8 @@ const SELECT_ANIME_SQL: &str = "
   SELECT id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-    manual_watch_url, is_following, is_favorite, notifications_muted, followed_at, followed_at_episode, updated_at
+    manual_watch_url, is_following, is_favorite, notifications_muted, notification_delay_minutes,
+    followed_at, followed_at_episode, updated_at
   FROM anime
   ORDER BY id
 ";
@@ -71,10 +73,11 @@ const INSERT_ANIME_SQL: &str = "
     id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-    manual_watch_url, is_following, is_favorite, notifications_muted, followed_at, followed_at_episode, updated_at
+    manual_watch_url, is_following, is_favorite, notifications_muted, notification_delay_minutes,
+    followed_at, followed_at_episode, updated_at
   ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-    $21, $22, $23, $24, $25, $26, $27
+    $21, $22, $23, $24, $25, $26, $27, $28
   )
 ";
 
@@ -133,6 +136,8 @@ pub struct BackupAnime {
     pub is_favorite: bool,
     #[serde(default)]
     pub notifications_muted: bool,
+    #[serde(default)]
+    pub notification_delay_minutes: Option<i64>,
     pub followed_at: i64,
     pub followed_at_episode: Option<i64>,
     pub updated_at: i64,
@@ -177,6 +182,8 @@ pub struct BackupSettings {
     pub notifications_enabled: bool,
     #[serde(default)]
     pub notify_only_favorites: bool,
+    #[serde(default)]
+    pub notification_delay_minutes: i64,
     pub check_interval_minutes: i64,
     pub preferred_platforms: Vec<String>,
     pub start_with_system: bool,
@@ -277,6 +284,11 @@ impl BackupAnime {
         if self.is_favorite && !self.is_following {
             return Err("Unfollowed anime cannot be favorited".to_owned());
         }
+        if let Some(delay) = self.notification_delay_minutes
+            && !NOTIFICATION_DELAYS.contains(&delay)
+        {
+            return Err("Anime notification delay is invalid".to_owned());
+        }
         validate_nonnegative(self.followed_at, "followedAt")?;
         validate_optional_nonnegative(self.followed_at_episode, "followedAtEpisode")?;
         validate_nonnegative(self.updated_at, "updatedAt")?;
@@ -355,6 +367,9 @@ impl BackupSettings {
             if !seen.insert(platform) {
                 return Err("Preferred platforms contain duplicates".to_owned());
             }
+        }
+        if !NOTIFICATION_DELAYS.contains(&self.notification_delay_minutes) {
+            return Err("Notification delay is invalid".to_owned());
         }
         let minutes = u64::try_from(self.check_interval_minutes)
             .map_err(|_| "Check interval is invalid".to_owned())?;
@@ -499,6 +514,9 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
         let is_following: i64 = row.try_get("is_following").map_err(row_error)?;
         let is_favorite: i64 = row.try_get("is_favorite").map_err(row_error)?;
         let notifications_muted: i64 = row.try_get("notifications_muted").map_err(row_error)?;
+        let notification_delay_minutes: Option<i64> = row
+            .try_get("notification_delay_minutes")
+            .map_err(row_error)?;
 
         anime.push(BackupAnime {
             id: row.try_get("id").map_err(row_error)?,
@@ -525,6 +543,7 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
             is_following: is_following != 0,
             is_favorite: is_favorite != 0 && is_following != 0,
             notifications_muted: notifications_muted != 0,
+            notification_delay_minutes,
             followed_at: row.try_get("followed_at").map_err(row_error)?,
             followed_at_episode: row.try_get("followed_at_episode").map_err(row_error)?,
             updated_at: row.try_get("updated_at").map_err(row_error)?,
@@ -579,6 +598,12 @@ async fn export_settings(pool: &SqlitePool) -> Result<BackupSettings, String> {
     let language = parse_setting(&values, "language", default_language());
     let notifications_enabled = parse_setting(&values, "notifications_enabled", true);
     let notify_only_favorites = parse_setting(&values, "notify_only_favorites", false);
+    let stored_notification_delay = parse_setting(&values, "notification_delay_minutes", 0_i64);
+    let notification_delay_minutes = if NOTIFICATION_DELAYS.contains(&stored_notification_delay) {
+        stored_notification_delay
+    } else {
+        0
+    };
     let check_interval_minutes = parse_setting(&values, "check_interval_minutes", 60_i64);
     let preferred_platforms = parse_setting(
         &values,
@@ -611,6 +636,7 @@ async fn export_settings(pool: &SqlitePool) -> Result<BackupSettings, String> {
         },
         notifications_enabled,
         notify_only_favorites,
+        notification_delay_minutes,
         check_interval_minutes: i64::try_from(valid_interval).unwrap_or(60),
         preferred_platforms: valid_platforms,
         start_with_system,
@@ -685,6 +711,7 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .bind(i64::from(anime.is_following))
             .bind(i64::from(anime.is_favorite && anime.is_following))
             .bind(i64::from(anime.notifications_muted))
+            .bind(anime.notification_delay_minutes)
             .bind(anime.followed_at)
             .bind(anime.followed_at_episode)
             .bind(anime.updated_at)
@@ -721,6 +748,11 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
         (
             "notify_only_favorites",
             serde_json::to_string(&backup.settings.notify_only_favorites)
+                .map_err(|_| "Could not encode settings".to_owned())?,
+        ),
+        (
+            "notification_delay_minutes",
+            serde_json::to_string(&backup.settings.notification_delay_minutes)
                 .map_err(|_| "Could not encode settings".to_owned())?,
         ),
         (
@@ -931,6 +963,12 @@ mod tests {
             .execute(&pool)
             .await
             .expect("notification mute flag");
+        sqlx::raw_sql(include_str!(
+            "../migrations/0009_add_notification_delay.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("notification delay");
         pool
     }
 
@@ -975,6 +1013,7 @@ mod tests {
                 is_following: true,
                 is_favorite: true,
                 notifications_muted: false,
+                notification_delay_minutes: Some(360),
                 followed_at: 1_700_000_000,
                 followed_at_episode: Some(1181),
                 updated_at: 1_700_000_000,
@@ -1012,6 +1051,7 @@ mod tests {
                 language: "en-US".to_owned(),
                 notifications_enabled: true,
                 notify_only_favorites: false,
+                notification_delay_minutes: 1440,
                 check_interval_minutes: 60,
                 preferred_platforms: vec![
                     "Crunchyroll".to_owned(),
@@ -1057,11 +1097,47 @@ mod tests {
             .as_object_mut()
             .expect("settings object")
             .remove("notify_only_favorites");
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("notificationDelayMinutes");
+        legacy["settings"]
+            .as_object_mut()
+            .expect("settings object")
+            .remove("notification_delay_minutes");
 
         let parsed: BackupFile = serde_json::from_value(legacy).expect("version six backup");
         parsed.validate().expect("version six backup remains valid");
         assert!(!parsed.anime[0].notifications_muted);
         assert!(!parsed.settings.notify_only_favorites);
+        assert_eq!(parsed.anime[0].notification_delay_minutes, None);
+        assert_eq!(parsed.settings.notification_delay_minutes, 0);
+
+        let mut version_seven = sample_backup();
+        version_seven.version = 7;
+        version_seven
+            .validate()
+            .expect("version seven backup remains valid");
+        let exported = serde_json::to_value(&version_seven).expect("serialize version seven");
+        assert_eq!(
+            exported["settings"]["notification_delay_minutes"],
+            serde_json::json!(1440)
+        );
+        assert_eq!(
+            exported["anime"][0]["notificationDelayMinutes"],
+            serde_json::json!(360)
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_notification_delays() {
+        let mut backup = sample_backup();
+        backup.settings.notification_delay_minutes = 45;
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.anime[0].notification_delay_minutes = Some(90);
+        assert!(backup.validate().is_err());
     }
 
     #[tokio::test]
@@ -1076,6 +1152,8 @@ mod tests {
         let exported = export_from_pool(&pool).await.expect("export");
         assert!(exported.anime[0].notifications_muted);
         assert!(exported.settings.notify_only_favorites);
+        assert_eq!(exported.anime[0].notification_delay_minutes, Some(360));
+        assert_eq!(exported.settings.notification_delay_minutes, 1440);
     }
 
     #[test]
@@ -1100,9 +1178,19 @@ mod tests {
             .as_object_mut()
             .expect("settings object")
             .remove("notify_only_favorites");
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("notificationDelayMinutes");
+        legacy["settings"]
+            .as_object_mut()
+            .expect("settings object")
+            .remove("notification_delay_minutes");
 
         let parsed: BackupFile = serde_json::from_value(legacy).expect("legacy backup");
         parsed.validate().expect("legacy rows remain valid");
+        assert_eq!(parsed.anime[0].notification_delay_minutes, None);
+        assert_eq!(parsed.settings.notification_delay_minutes, 0);
         assert_eq!(parsed.notifications[0].delivery_status(), "skipped");
         assert_eq!(parsed.notifications[0].delivered_flag(), 0);
         assert_eq!(parsed.notifications[2].delivery_status(), "unknown");
@@ -1125,11 +1213,18 @@ mod tests {
         let anime = legacy["anime"][0].as_object_mut().expect("anime object");
         anime.remove("platformLinks");
         anime.remove("isFavorite");
+        anime.remove("notificationDelayMinutes");
+        legacy["settings"]
+            .as_object_mut()
+            .expect("settings object")
+            .remove("notification_delay_minutes");
 
         let parsed: BackupFile = serde_json::from_value(legacy).expect("version two backup");
         parsed.validate().expect("version two backup remains valid");
         assert!(parsed.anime[0].platform_links.is_empty());
         assert!(!parsed.anime[0].is_favorite);
+        assert_eq!(parsed.anime[0].notification_delay_minutes, None);
+        assert_eq!(parsed.settings.notification_delay_minutes, 0);
     }
 
     #[tokio::test]
@@ -1142,12 +1237,22 @@ mod tests {
             .expect("anime object")
             .remove("isFavorite");
         legacy["settings"]["preferred_platforms"] = serde_json::json!(["Netflix"]);
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("notificationDelayMinutes");
+        legacy["settings"]
+            .as_object_mut()
+            .expect("settings object")
+            .remove("notification_delay_minutes");
 
         let parsed: BackupFile = serde_json::from_value(legacy).expect("version five backup");
         parsed
             .validate()
             .expect("version five backup remains valid");
         assert!(!parsed.anime[0].is_favorite);
+        assert_eq!(parsed.anime[0].notification_delay_minutes, None);
+        assert_eq!(parsed.settings.notification_delay_minutes, 0);
 
         import_into_pool(&pool, &parsed)
             .await
@@ -1164,7 +1269,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 8;
+        backup.version = 9;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
@@ -1234,6 +1339,7 @@ mod tests {
         let anime = legacy["anime"][0].as_object_mut().expect("anime object");
         anime.remove("platformLinks");
         anime.remove("isFavorite");
+        anime.remove("notificationDelayMinutes");
         for notification in legacy["notifications"]
             .as_array_mut()
             .expect("notifications array")
@@ -1243,6 +1349,10 @@ mod tests {
             object.remove("isRead");
             object.remove("isHidden");
         }
+        legacy["settings"]
+            .as_object_mut()
+            .expect("settings object")
+            .remove("notification_delay_minutes");
         let backup: BackupFile = serde_json::from_value(legacy).expect("legacy backup");
 
         import_into_pool(&pool, &backup)
@@ -1251,6 +1361,8 @@ mod tests {
         let exported = export_from_pool(&pool).await.expect("export migrated rows");
         assert!(exported.anime[0].platform_links.is_empty());
         assert!(!exported.anime[0].is_favorite);
+        assert_eq!(exported.anime[0].notification_delay_minutes, None);
+        assert_eq!(exported.settings.notification_delay_minutes, 0);
 
         assert_eq!(
             exported

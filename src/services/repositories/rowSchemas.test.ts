@@ -68,6 +68,9 @@ describe("animeRowSchema", () => {
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), is_following: 2 }).success).toBe(false);
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), is_favorite: 2 }).success).toBe(false);
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), notifications_muted: 2 }).success).toBe(false);
+    expect(
+      animeRowSchema.safeParse({ ...makeAnimeRow(), notification_delay_minutes: 45 }).success,
+    ).toBe(false);
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), followed_at: -1 }).success).toBe(false);
   });
 
@@ -80,5 +83,13 @@ describe("animeRowSchema", () => {
     expect(mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ notifications_muted: 1 }))).notificationsMuted).toBe(
       true,
     );
+    expect(
+      mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ notification_delay_minutes: null })))
+        .notificationDelayMinutes,
+    ).toBeNull();
+    expect(
+      mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ notification_delay_minutes: 360 })))
+        .notificationDelayMinutes,
+    ).toBe(360);
   });
 });

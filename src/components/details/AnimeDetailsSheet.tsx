@@ -9,6 +9,13 @@ import { FavoriteButton } from "@/components/FavoriteButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { useNow } from "@/hooks/useNow";
@@ -18,7 +25,12 @@ import { countdownValue } from "@/lib/countdown";
 import { formatAiringDate } from "@/lib/datetime";
 import { getCountdown } from "@/services/countdown";
 import { latestAiredEpisode } from "@/services/episodes";
-import type { Anime } from "@/types/domain";
+import {
+  NOTIFICATION_DELAY_OPTIONS,
+  notificationDelayMinutesSchema,
+  type Anime,
+  type NotificationDelayMinutes,
+} from "@/types/domain";
 
 interface AnimeDetailsSheetProps {
   anime: Anime;
@@ -30,6 +42,7 @@ interface AnimeDetailsSheetProps {
   onUnfollow: (id: number) => Promise<void>;
   onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
   onToggleMuted: (id: number, notificationsMuted: boolean) => Promise<void>;
+  onSetNotificationDelay: (id: number, delayMinutes: NotificationDelayMinutes | null) => Promise<void>;
   onSaveManualLink: (id: number, url: string | null) => Promise<void>;
 }
 
@@ -44,11 +57,13 @@ export function AnimeDetailsSheet({
   onUnfollow,
   onToggleFavorite,
   onToggleMuted,
+  onSetNotificationDelay,
   onSaveManualLink,
 }: AnimeDetailsSheetProps) {
   const nowMs = useNow();
   const [followBusy, setFollowBusy] = useState(false);
   const [muteBusy, setMuteBusy] = useState(false);
+  const [delayBusy, setDelayBusy] = useState(false);
 
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
@@ -101,6 +116,26 @@ export function AnimeDetailsSheet({
       toast.error(ui.details.muteNotificationsError);
     } finally {
       setMuteBusy(false);
+    }
+  }
+
+  async function handleNotificationDelay(value: string): Promise<void> {
+    let nextDelay: NotificationDelayMinutes | null = null;
+    if (value !== "default") {
+      const parsed = notificationDelayMinutesSchema.safeParse(Number(value));
+      if (!parsed.success) {
+        return;
+      }
+      nextDelay = parsed.data;
+    }
+    setDelayBusy(true);
+    try {
+      await onSetNotificationDelay(anime.id, nextDelay);
+    } catch (cause: unknown) {
+      console.error("Failed to update notification delay", cause);
+      toast.error(ui.details.notificationDelayError);
+    } finally {
+      setDelayBusy(false);
     }
   }
 
@@ -200,25 +235,65 @@ export function AnimeDetailsSheet({
             </Button>
 
             {isFollowed ? (
-              <div className="mt-3 flex items-start justify-between gap-4 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
-                <div className="min-w-0">
-                  <Label htmlFor={`mute-notifications-${String(anime.id)}`}>
-                    {ui.details.muteNotificationsLabel}
-                  </Label>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {ui.details.muteNotificationsDescription}
-                  </p>
+              <>
+                <div className="mt-3 flex items-start justify-between gap-4 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
+                  <div className="min-w-0">
+                    <Label htmlFor={`mute-notifications-${String(anime.id)}`}>
+                      {ui.details.muteNotificationsLabel}
+                    </Label>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {ui.details.muteNotificationsDescription}
+                    </p>
+                  </div>
+                  <Switch
+                    id={`mute-notifications-${String(anime.id)}`}
+                    checked={anime.notificationsMuted}
+                    disabled={muteBusy}
+                    aria-label={ui.details.muteNotificationsLabel}
+                    onCheckedChange={(checked) => {
+                      void handleToggleMuted(checked);
+                    }}
+                  />
                 </div>
-                <Switch
-                  id={`mute-notifications-${String(anime.id)}`}
-                  checked={anime.notificationsMuted}
-                  disabled={muteBusy}
-                  aria-label={ui.details.muteNotificationsLabel}
-                  onCheckedChange={(checked) => {
-                    void handleToggleMuted(checked);
-                  }}
-                />
-              </div>
+
+                <div className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`notification-delay-${String(anime.id)}`}>
+                      {ui.details.notificationDelayLabel}
+                    </Label>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {ui.details.notificationDelayDescription}
+                    </p>
+                  </div>
+                  <Select
+                    value={
+                      anime.notificationDelayMinutes === null
+                        ? "default"
+                        : String(anime.notificationDelayMinutes)
+                    }
+                    disabled={delayBusy}
+                    onValueChange={(value) => {
+                      void handleNotificationDelay(value);
+                    }}
+                  >
+                    <SelectTrigger
+                      id={`notification-delay-${String(anime.id)}`}
+                      className="mt-2.5"
+                      aria-label={ui.details.notificationDelayLabel}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">{ui.details.notificationDelayUseDefault}</SelectItem>
+                      {NOTIFICATION_DELAY_OPTIONS.map((option) => (
+                        <SelectItem key={option} value={String(option)}>
+                          {ui.settings.notifications.delayOption(option)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
             ) : null}
 
             <section className="mt-6">
