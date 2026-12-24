@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SearchResultsSkeleton } from "@/components/skeletons/SearchPageSkeleton";
 import { SearchResultCard } from "@/components/search/SearchResultCard";
 import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useAnimeSearch } from "@/hooks/useAnimeSearch";
 import { ui } from "@/i18n";
 import type { AnimeMetadata } from "@/types/domain";
@@ -19,7 +19,6 @@ interface SearchPageProps {
 }
 
 const SEARCH_INPUT_ID = "anime-search-input";
-const SKELETON_KEYS = ["s1", "s2", "s3", "s4", "s5", "s6"];
 
 export function SearchPage({ followedIds, onFollow, onUnfollow }: SearchPageProps) {
   const search = useAnimeSearch();
@@ -141,13 +140,7 @@ export function SearchPage({ followedIds, onFollow, onUnfollow }: SearchPageProp
         />
       ) : null}
 
-      {showLoading ? (
-        <div role="status" aria-label={ui.search.loading} className="grid gap-4 xl:grid-cols-2">
-          {SKELETON_KEYS.map((key) => (
-            <Skeleton key={key} className="h-[164px] rounded-2xl" />
-          ))}
-        </div>
-      ) : null}
+      {showLoading ? <SearchResultsSkeleton /> : null}
 
       {settled && search.error && !hasResults ? (
         <ErrorState

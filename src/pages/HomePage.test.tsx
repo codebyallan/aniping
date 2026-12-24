@@ -24,6 +24,28 @@ describe("HomePage", () => {
     expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
     expect(document.querySelector("[class*=\"animate-empty-state-\"]")).not.toBeInTheDocument();
+    expect(document.querySelectorAll(".border-dashed")).toHaveLength(2);
+    expect(document.querySelector('[class*="h-[310px]"]')).toBeNull();
+  });
+
+  it("shows card skeletons while reloading existing followed anime", () => {
+    render(
+      <HomePage
+        following={[makeAnime({ nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3600 })]}
+        loading
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
+    expect(document.querySelectorAll(".border-dashed")).toHaveLength(0);
+    expect(document.querySelector('[class*="h-[310px]"]')).not.toBeNull();
+    expect(document.querySelector('[class*="h-[296px]"]')).not.toBeNull();
   });
 
   it("shows an error state with retry when loading failed and nothing is stored", async () => {

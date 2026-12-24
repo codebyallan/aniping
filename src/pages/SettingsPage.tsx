@@ -3,6 +3,7 @@ import { useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SettingsContentSkeleton } from "@/components/skeletons/SettingsPageSkeleton";
 import { ErrorState } from "@/components/StateMessage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import type { SettingsController } from "@/hooks/useSettings";
 import { LANGUAGE_OPTIONS, ui } from "@/i18n";
@@ -60,16 +60,6 @@ function backupErrorMessage(cause: unknown): string {
     }
   }
   return ui.settings.backup.importInvalid;
-}
-
-function SettingsSkeleton() {
-  return (
-    <div role="status" aria-label={ui.common.loading} className="space-y-4">
-      <Skeleton className="h-44 w-full rounded-2xl" />
-      <Skeleton className="h-40 w-full rounded-2xl" />
-      <Skeleton className="h-56 w-full rounded-2xl" />
-    </div>
-  );
 }
 
 export function SettingsPage({ controller, onImported }: SettingsPageProps) {
@@ -223,7 +213,7 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
     <div>
       <PageHeader title={ui.pages.settings.title} subtitle={ui.pages.settings.subtitle} />
 
-      {loading ? <SettingsSkeleton /> : null}
+      {loading ? <SettingsContentSkeleton /> : null}
 
       {!loading && error ? (
         <ErrorState

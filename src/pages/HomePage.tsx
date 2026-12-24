@@ -6,9 +6,9 @@ import { Carousel } from "@/components/home/Carousel";
 import { FollowingCard } from "@/components/home/FollowingCard";
 import { UpcomingCard, type UpcomingAnime } from "@/components/home/UpcomingCard";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { HomeContentSkeleton } from "@/components/skeletons/HomePageSkeleton";
 import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/useNow";
 import { ui } from "@/i18n";
 import { motionSpring } from "@/lib/motion";
@@ -24,42 +24,7 @@ interface HomePageProps {
   onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
 }
 
-const UPCOMING_SKELETONS = ["u1", "u2", "u3"];
-const FOLLOWING_SKELETONS = ["f1", "f2", "f3", "f4", "f5", "f6"];
 const CARD_LAYOUT_TRANSITION = motionSpring();
-
-function HomeSkeleton() {
-  return (
-    <div className="space-y-10">
-      <section role="status" aria-label={ui.home.loadingUpcoming} className="space-y-4">
-        <Skeleton className="h-6 w-56" />
-        <div className="flex gap-4">
-          {UPCOMING_SKELETONS.map((key, index) => (
-            <Skeleton
-              key={key}
-              className={index > 0 ? "hidden h-[310px] w-[318px] shrink-0 rounded-2xl md:block" : "h-[310px] w-[318px] shrink-0 rounded-2xl"}
-            />
-          ))}
-        </div>
-      </section>
-      <section role="status" aria-label={ui.home.loadingFollowing} className="space-y-4">
-        <Skeleton className="h-6 w-44" />
-        <div className="flex gap-4">
-          {FOLLOWING_SKELETONS.map((key, index) => (
-            <Skeleton
-              key={key}
-              className={
-                index > 2
-                  ? "hidden h-[296px] w-[176px] shrink-0 rounded-2xl lg:block"
-                  : "h-[296px] w-[176px] shrink-0 rounded-2xl"
-              }
-            />
-          ))}
-        </div>
-      </section>
-    </div>
-  );
-}
 
 export function HomePage({
   following,
@@ -96,7 +61,12 @@ export function HomePage({
     <div>
       <PageHeader title={ui.pages.home.title} subtitle={ui.pages.home.subtitle} />
 
-      {loading ? <HomeSkeleton /> : null}
+      {loading ? (
+        <HomeContentSkeleton
+          hasUpcoming={upcoming.length > 0}
+          hasFollowing={following.length > 0}
+        />
+      ) : null}
 
       {!loading && error && following.length === 0 ? (
         <ErrorState title={ui.home.loadErrorTitle} description={ui.home.loadErrorDescription} onRetry={onRetry} />

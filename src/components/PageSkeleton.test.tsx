@@ -1,0 +1,110 @@
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { DelayedPageSkeleton, PAGE_SKELETON_DELAY_MS } from "@/components/PageSkeleton";
+import { ui } from "@/i18n";
+
+describe("DelayedPageSkeleton", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("waits before showing the matching page skeleton", () => {
+    vi.useFakeTimers();
+    render(<DelayedPageSkeleton page="home" />);
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS - 1);
+    });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
+  });
+
+  it("uses empty-state skeletons when there is no data to show", () => {
+    vi.useFakeTimers();
+    const { container } = render(<DelayedPageSkeleton page="home" />);
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+
+    expect(container.querySelectorAll(".border-dashed")).toHaveLength(2);
+    expect(container.querySelector('[class*="h-[310px]"]')).toBeNull();
+    expect(container.querySelector('[class*="h-[296px]"]')).toBeNull();
+  });
+
+  it("uses data skeletons when the page already has data", () => {
+    vi.useFakeTimers();
+    const { container } = render(
+      <DelayedPageSkeleton page="home" hasUpcoming hasFollowing />,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+
+    expect(container.querySelectorAll(".border-dashed")).toHaveLength(0);
+    expect(container.querySelector('[class*="h-[310px]"]')).not.toBeNull();
+    expect(container.querySelector('[class*="h-[296px]"]')).not.toBeNull();
+  });
+
+  it("uses the search empty-state skeleton instead of result cards", () => {
+    vi.useFakeTimers();
+    const { container } = render(<DelayedPageSkeleton page="search" />);
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+
+    expect(container.querySelectorAll(".border-dashed")).toHaveLength(1);
+    expect(container.querySelector('[class*="h-[164px]"]')).toBeNull();
+  });
+
+  it("switches notifications between empty-state and list skeletons", () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<DelayedPageSkeleton page="notifications" />);
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+    expect(container.querySelectorAll(".border-dashed")).toHaveLength(1);
+
+    rerender(<DelayedPageSkeleton page="notifications" hasNotifications />);
+    expect(container.querySelectorAll(".border-dashed")).toHaveLength(0);
+    expect(container.querySelectorAll('[class*="h-20"]')).toHaveLength(2);
+  });
+
+  it("does not render after unmounting before the delay", () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<DelayedPageSkeleton page="settings" />);
+
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["search", ui.search.loading],
+    ["notifications", ui.notifications.loading],
+    ["settings", ui.common.loading],
+  ] as const)("shows the %s skeleton with a translated status label", (page, label) => {
+    vi.useFakeTimers();
+    render(<DelayedPageSkeleton page={page} />);
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+
+    expect(screen.getByRole("status", { name: label })).toBeInTheDocument();
+  });
+});

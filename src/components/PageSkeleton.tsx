@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+
+import { NotificationsPageSkeleton } from "@/components/skeletons/NotificationsPageSkeleton";
+import { HomePageSkeleton } from "@/components/skeletons/HomePageSkeleton";
+import { SearchPageSkeleton } from "@/components/skeletons/SearchPageSkeleton";
+import { SettingsPageSkeleton } from "@/components/skeletons/SettingsPageSkeleton";
+import type { PageId } from "@/types/navigation";
+
+export const PAGE_SKELETON_DELAY_MS = 150;
+
+interface DelayedPageSkeletonProps {
+  page: PageId;
+  hasUpcoming?: boolean;
+  hasFollowing?: boolean;
+  hasNotifications?: boolean;
+}
+
+/** Delays the Suspense fallback so fast page chunks never flash a skeleton. */
+export function DelayedPageSkeleton({
+  page,
+  hasUpcoming = false,
+  hasFollowing = false,
+  hasNotifications = false,
+}: DelayedPageSkeletonProps) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setVisible(true);
+    }, PAGE_SKELETON_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  if (!visible) {
+    return null;
+  }
+
+  if (page === "home") {
+    return <HomePageSkeleton hasUpcoming={hasUpcoming} hasFollowing={hasFollowing} />;
+  }
+  if (page === "search") {
+    return <SearchPageSkeleton />;
+  }
+  if (page === "notifications") {
+    return <NotificationsPageSkeleton hasNotifications={hasNotifications} />;
+  }
+  return <SettingsPageSkeleton />;
+}

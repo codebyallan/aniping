@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { NotificationRow } from "@/components/notifications/NotificationRow";
 import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { NotificationsContentSkeleton } from "@/components/skeletons/NotificationsPageSkeleton";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/useNow";
 import type { NotificationsController } from "@/hooks/useNotifications";
@@ -146,10 +147,7 @@ export function NotificationsPage({
       />
 
       {controller.loading ? (
-        <div role="status" aria-label={ui.notifications.loading} className="space-y-3">
-          <div className="h-20 animate-pulse rounded-2xl bg-white/[0.04]" />
-          <div className="h-20 animate-pulse rounded-2xl bg-white/[0.04]" />
-        </div>
+        <NotificationsContentSkeleton hasNotifications={controller.notifications.length > 0} />
       ) : null}
 
       {!controller.loading && controller.error ? (

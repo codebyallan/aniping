@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Toaster } from "sonner";
 
 import { MotionProvider } from "@/components/MotionProvider";
+import { DelayedPageSkeleton } from "@/components/PageSkeleton";
 import { PageTransition } from "@/components/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { WindowTitleBar } from "@/components/layout/WindowTitleBar";
@@ -58,6 +59,9 @@ function App() {
     () => new Set(followingController.following.map((anime) => anime.id)),
     [followingController.following],
   );
+  const hasUpcomingEpisodes = followingController.following.some(
+    (anime) => anime.nextEpisodeAiringAt !== null,
+  );
 
   // Prefer the freshest stored row (e.g. after saving a manual link); keep the
   // snapshot after unfollowing so the sheet stays open with the unfollowed state.
@@ -84,7 +88,17 @@ function App() {
           />
           <m.main layoutScroll className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
-              <Suspense fallback={<div role="status">{ui.common.loading}</div>}>
+              <Suspense
+                fallback={
+                  <DelayedPageSkeleton
+                    key={page}
+                    page={page}
+                    hasUpcoming={hasUpcomingEpisodes}
+                    hasFollowing={followingController.following.length > 0}
+                    hasNotifications={notificationsController.notifications.length > 0}
+                  />
+                }
+              >
                 <PageTransition key={page}>
                   {page === "home" ? (
                     <HomePage
