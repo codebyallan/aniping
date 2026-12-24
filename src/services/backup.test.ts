@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 9,
+    version: 10,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -99,7 +99,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 8 and current version 9 backups", () => {
+  it("accepts legacy versions 1 through 9 and current version 10 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -115,9 +115,43 @@ describe("backup validation", () => {
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 7 })).version).toBe(7);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 8 })).version).toBe(8);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 9 })).version).toBe(9);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 10 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 10 })).version).toBe(10);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 11 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("defaults manual link labels in old backups and preserves them in current ones", () => {
+    const current = makeBackup();
+    const currentAnime = current.anime[0];
+    if (currentAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    currentAnime.manualWatchUrl = "https://example.com/watch";
+    currentAnime.manualWatchLabel = "  Animesonline  ";
+    expect(parseBackupText(JSON.stringify(current)).anime[0]?.manualWatchLabel).toBe(
+      "Animesonline",
+    );
+
+    const legacy = makeBackup();
+    const legacyAnime = legacy.anime[0];
+    if (legacyAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    legacy.version = 9;
+    const { manualWatchLabel: _label, ...legacyAnimeFields } = legacyAnime;
+    expect(
+      parseBackupText(JSON.stringify({ ...legacy, anime: [legacyAnimeFields] })).anime[0]
+        ?.manualWatchLabel,
+    ).toBeNull();
+
+    const invalid = makeBackup();
+    const invalidAnime = invalid.anime[0];
+    if (invalidAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    invalidAnime.manualWatchLabel = "   ";
+    expect(() => parseBackupText(JSON.stringify(invalid))).toThrow(BackupError);
   });
 
   it("defaults watched progress in old backups and preserves it in current ones", () => {

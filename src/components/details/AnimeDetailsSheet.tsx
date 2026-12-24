@@ -30,6 +30,7 @@ import {
   NOTIFICATION_DELAY_OPTIONS,
   notificationDelayMinutesSchema,
   type Anime,
+  type ManualWatchLink,
   type NotificationDelayMinutes,
 } from "@/types/domain";
 
@@ -45,7 +46,7 @@ interface AnimeDetailsSheetProps {
   onToggleMuted: (id: number, notificationsMuted: boolean) => Promise<void>;
   onSetNotificationDelay: (id: number, delayMinutes: NotificationDelayMinutes | null) => Promise<void>;
   onSetLastWatchedEpisode: (id: number, episode: number) => Promise<void>;
-  onSaveManualLink: (id: number, url: string | null) => Promise<void>;
+  onSaveManualLink: (id: number, link: ManualWatchLink | null) => Promise<void>;
 }
 
 /** Right-side details sheet: metadata, countdown, watch action, follow toggle and manual link. */
@@ -409,9 +410,10 @@ export function AnimeDetailsSheet({
 
             {isFollowed ? (
               <ManualLinkEditor
-                key={`${String(anime.id)}:${anime.manualWatchUrl ?? ""}`}
+                key={`${String(anime.id)}:${anime.manualWatchUrl ?? ""}:${anime.manualWatchLabel ?? ""}`}
                 initialUrl={anime.manualWatchUrl}
-                onSave={(url) => onSaveManualLink(anime.id, url)}
+                initialLabel={anime.manualWatchLabel}
+                onSave={(link) => onSaveManualLink(anime.id, link)}
               />
             ) : (
               <p className="mt-6 border-t border-white/[0.06] pt-5 text-xs leading-relaxed text-muted-foreground">

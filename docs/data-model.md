@@ -40,6 +40,7 @@ notification history survives and re-following cannot replay old episodes.
 | `streaming_episodes` | TEXT NOT NULL DEFAULT '[]' | JSON array, see below |
 | `platform_links` | TEXT NOT NULL DEFAULT '[]' | JSON array of enabled streaming platform links |
 | `manual_watch_url` | TEXT NULL | validated `https` |
+| `manual_watch_label` | TEXT NULL | optional display name (1–80 non-blank characters); shown as **Open in &lt;name&gt;** |
 | `is_following` | INTEGER NOT NULL DEFAULT 1 | 0/1 |
 | `is_favorite` | INTEGER NOT NULL DEFAULT 0 | 0/1; cleared on unfollow and preserved across metadata refreshes |
 | `notifications_muted` | INTEGER NOT NULL DEFAULT 0 | 0/1; cleared on unfollow and preserved across metadata refreshes |
@@ -110,6 +111,7 @@ SQL in `src-tauri/migrations/*.sql` via `include_str!`.
 - `8` – per-anime notification mute flag.
 - `9` – notification delay settings, per-anime overrides, and pending notification air times.
 - `10` – last watched episode per anime (integer 0–20000, default 0).
+- `11` – optional manual watch link label (non-blank, 1–80 characters, default null).
 
 The plugin records applied versions in `_sqlx_migrations`. Migration tests apply all
 migrations to an in-memory SQLite database and assert the resulting tables, indexes,
@@ -120,9 +122,9 @@ constraints, and version rows.
 ```json
 {
   "app": "aniping",
-  "version": 9,
+  "version": 10,
   "exportedAt": "2026-12-21T18:00:00.000Z",
-  "anime": [ { "...": "anime row fields including lastWatchedEpisode" } ],
+  "anime": [ { "...": "anime row fields including lastWatchedEpisode and manualWatchLabel" } ],
   "notifications": [ { "animeId": 21, "episodeNumber": 1180, "notifiedAt": 1798000000, "delivered": 1, "deliveryStatus": "delivered" } ],
   "settings": { "language": "en-US", "notifications_enabled": true, "notify_only_favorites": false, "notification_delay_minutes": 0, "check_interval_minutes": 60, "preferred_platforms": ["Crunchyroll"], "start_with_system": false }
 }
@@ -131,11 +133,13 @@ constraints, and version rows.
 Rules:
 
 - Maximum file size 5 MiB, maximum 500 anime and 5000 notification rows.
-- Current exports use the `aniping` app marker and version 9. Versions `1` through `8` remain
+- Current exports use the `aniping` app marker and version 10. Versions `1` through `9` remain
   accepted, including older marker values, so backups created before the AniPing rebrand or
   newer features can still be imported.
-- Older backups without watched progress default `lastWatchedEpisode` to `0`; version 9
+- Older backups without watched progress default `lastWatchedEpisode` to `0`; version 10
   backups preserve values in the 0–20000 range.
+- Older backups without a manual link name default `manualWatchLabel` to `null`; version 10
+  backups preserve names of 1–80 non-blank characters.
 - `settings.language` is `en-US` or `pt-BR`. If it is missing in a version 1 backup, it defaults
   to `en-US`.
 - `deliveryStatus` preserves notification retry state in version 2 exports; version 1 backups

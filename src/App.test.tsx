@@ -27,7 +27,7 @@ vi.mock("@/services/repositories/animeRepository", () => ({
   setAnimeLastWatchedEpisode: vi.fn(),
   setAnimeNotificationsMuted: vi.fn(),
   setAnimeNotificationDelay: vi.fn(),
-  setManualWatchUrl: vi.fn(),
+  setManualWatchLink: vi.fn(),
   getAnimeById: vi.fn(),
   refreshAnime: vi.fn(),
 }));

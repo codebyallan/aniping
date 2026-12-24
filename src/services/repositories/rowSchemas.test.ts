@@ -19,6 +19,18 @@ describe("animeRowSchema", () => {
     ).toBe(false);
   });
 
+  it("validates and trims the manual watch label", () => {
+    expect(
+      mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ manual_watch_label: "  Animesonline  " })))
+        .manualWatchLabel,
+    ).toBe("Animesonline");
+    expect(animeRowSchema.safeParse(makeAnimeRow({ manual_watch_label: null })).success).toBe(true);
+    expect(animeRowSchema.safeParse(makeAnimeRow({ manual_watch_label: "   " })).success).toBe(false);
+    expect(
+      animeRowSchema.safeParse(makeAnimeRow({ manual_watch_label: "a".repeat(81) })).success,
+    ).toBe(false);
+  });
+
   it("rejects unknown status and malformed JSON columns", () => {
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), status: "UNKNOWN" }).success).toBe(false);
     expect(animeRowSchema.safeParse(makeAnimeRow({ genres: "not json" })).success).toBe(false);

@@ -5,6 +5,7 @@ import { languageSchema } from "@/types/settings";
 import { httpsUrlSchema } from "@/services/url";
 import {
   animeMetadataSchema,
+  manualWatchLabelSchema,
   notificationDelayMinutesSchema,
   streamingPlatformLinkSchema,
   watchedEpisodeSchema,
@@ -24,6 +25,7 @@ const backupAnimeSchema = animeMetadataSchema
   .extend({
     platformLinks: z.array(streamingPlatformLinkSchema).max(100).default([]),
     manualWatchUrl: httpsUrlSchema.nullable(),
+    manualWatchLabel: manualWatchLabelSchema.nullable().default(null),
     isFollowing: z.boolean(),
     isFavorite: z.boolean().default(false),
     notificationsMuted: z.boolean().default(false),
@@ -81,6 +83,7 @@ export const backupSchema = z
       z.literal(7),
       z.literal(8),
       z.literal(9),
+      z.literal(10),
     ]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),

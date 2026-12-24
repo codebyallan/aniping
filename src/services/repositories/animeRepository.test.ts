@@ -10,7 +10,7 @@ import {
   setAnimeLastWatchedEpisode,
   setAnimeNotificationDelay,
   setAnimeNotificationsMuted,
-  setManualWatchUrl,
+  setManualWatchLink,
   unfollowAnime,
 } from "@/services/repositories/animeRepository";
 import type { NotificationDelayMinutes } from "@/types/domain";
@@ -76,6 +76,8 @@ describe("animeRepository", () => {
     expect(query).toContain(
       "last_watched_episode = CASE WHEN anime.is_following = 1 THEN anime.last_watched_episode ELSE 0 END",
     );
+    expect(query).not.toContain("manual_watch_url");
+    expect(query).not.toContain("manual_watch_label");
     expect(values).toHaveLength(24);
     expect(values?.[0]).toBe(21);
     expect(values?.[14]).toBe(JSON.stringify(makeAnimeMetadata().genres));
@@ -183,23 +185,52 @@ describe("animeRepository", () => {
     ).rejects.toThrow();
   });
 
-  it("validates manual watch links before writing", async () => {
+  it("validates manual watch links and labels before writing", async () => {
     const { execute } = mockExecutor();
     execute.mockResolvedValue({ rowsAffected: 1 });
 
-    await expect(setManualWatchUrl(21, "http://crunchyroll.com/watch/x", 10)).rejects.toThrow();
-    await expect(setManualWatchUrl(21, "javascript:alert(1)", 10)).rejects.toThrow();
+    await expect(
+      setManualWatchLink(21, { url: "http://crunchyroll.com/watch/x", label: "Crunchyroll" }, 10),
+    ).rejects.toThrow();
+    await expect(
+      setManualWatchLink(21, { url: "javascript:alert(1)", label: "Crunchyroll" }, 10),
+    ).rejects.toThrow();
+    await expect(
+      setManualWatchLink(21, { url: "https://www.crunchyroll.com/watch/x", label: "   " }, 10),
+    ).rejects.toThrow();
+    await expect(
+      setManualWatchLink(
+        21,
+        { url: "https://www.crunchyroll.com/watch/x", label: "a".repeat(81) },
+        10,
+      ),
+    ).rejects.toThrow();
     expect(execute).not.toHaveBeenCalled();
 
-    await setManualWatchUrl(21, "https://www.crunchyroll.com/watch/x", 10);
-    expect(execute).toHaveBeenCalledWith(expect.stringContaining("SET manual_watch_url = $2"), [
+    await setManualWatchLink(
       21,
-      "https://www.crunchyroll.com/watch/x",
+      { url: "https://www.crunchyroll.com/watch/x", label: "  Animesonline  " },
       10,
+    );
+    expect(execute).toHaveBeenCalledWith(
+      expect.stringContaining("SET manual_watch_url = $2, manual_watch_label = $3, updated_at = $4"),
+      [21, "https://www.crunchyroll.com/watch/x", "Animesonline", 10],
+    );
+
+    await setManualWatchLink(
+      21,
+      { url: "https://www.crunchyroll.com/watch/y", label: null },
+      11,
+    );
+    expect(execute).toHaveBeenLastCalledWith(expect.any(String), [
+      21,
+      "https://www.crunchyroll.com/watch/y",
+      null,
+      11,
     ]);
 
-    await setManualWatchUrl(21, null, 11);
-    expect(execute).toHaveBeenLastCalledWith(expect.any(String), [21, null, 11]);
+    await setManualWatchLink(21, null, 12);
+    expect(execute).toHaveBeenLastCalledWith(expect.any(String), [21, null, null, 12]);
   });
 
   it("refreshes metadata without touching follow, favorite, manual link, delay or watched progress state", async () => {
@@ -223,6 +254,7 @@ describe("animeRepository", () => {
     expect(query).toContain("WHERE id = $1 AND is_following = 1");
     expect(query).toContain("platform_links = $20");
     expect(query).not.toContain("manual_watch_url");
+    expect(query).not.toContain("manual_watch_label");
     expect(query).not.toContain("is_favorite");
     expect(query).not.toContain("notifications_muted");
     expect(query).not.toContain("notification_delay_minutes");

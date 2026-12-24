@@ -12,7 +12,7 @@ import {
   followAnime,
   listFollowing,
   setAnimeLastWatchedEpisode,
-  setManualWatchUrl,
+  setManualWatchLink,
   unfollowAnime,
 } from "@/services/repositories/animeRepository";
 import { makeAnimeMetadata } from "@/test/fixtures";
@@ -30,7 +30,7 @@ vi.mock("@/services/repositories/animeRepository", () => ({
   setAnimeNotificationsMuted: vi.fn(),
   setAnimeNotificationDelay: vi.fn(),
   setAnimeLastWatchedEpisode: vi.fn(),
-  setManualWatchUrl: vi.fn(),
+  setManualWatchLink: vi.fn(),
   getAnimeById: vi.fn(),
   refreshAnime: vi.fn(),
 }));
@@ -72,6 +72,7 @@ describe("SearchPage and follow flow", () => {
       store.set(metadata.id, {
         ...metadata,
         manualWatchUrl: null,
+        manualWatchLabel: null,
         isFavorite: false,
         notificationsMuted: false,
         notificationDelayMinutes: null,
@@ -87,7 +88,7 @@ describe("SearchPage and follow flow", () => {
       return Promise.resolve();
     });
     vi.mocked(setAnimeLastWatchedEpisode).mockResolvedValue(undefined);
-    vi.mocked(setManualWatchUrl).mockResolvedValue(undefined);
+    vi.mocked(setManualWatchLink).mockResolvedValue(undefined);
     vi.mocked(getAniListClient).mockReturnValue({ search: searchMock, fetchByIds: vi.fn() });
   });
 
@@ -139,6 +140,7 @@ describe("SearchPage and follow flow", () => {
     store.set(21, {
       ...anime,
       manualWatchUrl: null,
+      manualWatchLabel: null,
       isFavorite: false,
       notificationsMuted: false,
       notificationDelayMinutes: null,

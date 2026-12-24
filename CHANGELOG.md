@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Add named manual watch links: save a display name and https URL together in the details sheet, show **Open in name** in watch actions and open that URL, and include link names in version 10 backups with migration `0011_add_manual_watch_label.sql` while keeping older backups importable.
 - Add watched-episode tracking for followed anime with a persisted last watched episode: the details sheet shows watched progress, a progress bar, minus/plus and numeric controls, and **Mark all as watched** with undo; followed and upcoming cards show pending counts and a small progress bar without changing notifications or Home ordering.
 - Target the next unwatched episode in watch links (saved manual link first), fall back to platform series pages without claiming a specific episode, show **Up to date** when nothing is pending, and offer to mark an opened episode as watched without ever marking it automatically.
 - Add database migration `0010_add_watched_episode.sql` and include watched progress in version 9 backups while keeping older backups importable; metadata refreshes preserve progress, and unfollowing warns before clearing it.

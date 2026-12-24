@@ -23,7 +23,7 @@ pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 9;
+const BACKUP_VERSION: u32 = 10;
 const OTHER_PLATFORM_DEFAULT_VERSION: u32 = 5;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 const NOTIFICATION_DELAYS: [i64; 5] = [0, 60, 180, 360, 1440];
@@ -56,8 +56,8 @@ const SELECT_ANIME_SQL: &str = "
   SELECT id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-    manual_watch_url, is_following, is_favorite, notifications_muted, notification_delay_minutes,
-    last_watched_episode, followed_at, followed_at_episode, updated_at
+    manual_watch_url, manual_watch_label, is_following, is_favorite, notifications_muted,
+    notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at
   FROM anime
   ORDER BY id
 ";
@@ -73,11 +73,11 @@ const INSERT_ANIME_SQL: &str = "
     id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-    manual_watch_url, is_following, is_favorite, notifications_muted, notification_delay_minutes,
-    last_watched_episode, followed_at, followed_at_episode, updated_at
+    manual_watch_url, manual_watch_label, is_following, is_favorite, notifications_muted,
+    notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at
   ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-    $21, $22, $23, $24, $25, $26, $27, $28, $29
+    $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
   )
 ";
 
@@ -131,6 +131,8 @@ pub struct BackupAnime {
     #[serde(default)]
     pub platform_links: Vec<BackupPlatformLink>,
     pub manual_watch_url: Option<String>,
+    #[serde(default)]
+    pub manual_watch_label: Option<String>,
     pub is_following: bool,
     #[serde(default)]
     pub is_favorite: bool,
@@ -283,6 +285,9 @@ impl BackupAnime {
             link.validate()?;
         }
         validate_optional_url(self.manual_watch_url.as_deref(), "manualWatchUrl")?;
+        if let Some(label) = self.manual_watch_label.as_deref() {
+            validate_required_text(label, 80, "manualWatchLabel")?;
+        }
         if self.is_favorite && !self.is_following {
             return Err("Unfollowed anime cannot be favorited".to_owned());
         }
@@ -546,6 +551,7 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
             streaming_episodes,
             platform_links,
             manual_watch_url: row.try_get("manual_watch_url").map_err(row_error)?,
+            manual_watch_label: row.try_get("manual_watch_label").map_err(row_error)?,
             is_following: is_following != 0,
             is_favorite: is_favorite != 0 && is_following != 0,
             notifications_muted: notifications_muted != 0,
@@ -715,6 +721,7 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .bind(streaming_episodes)
             .bind(platform_links)
             .bind(anime.manual_watch_url.as_deref())
+            .bind(anime.manual_watch_label.as_deref())
             .bind(i64::from(anime.is_following))
             .bind(i64::from(anime.is_favorite && anime.is_following))
             .bind(i64::from(anime.notifications_muted))
@@ -981,6 +988,12 @@ mod tests {
             .execute(&pool)
             .await
             .expect("watched episode");
+        sqlx::raw_sql(include_str!(
+            "../migrations/0011_add_manual_watch_label.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("manual watch label");
         pool
     }
 
@@ -1021,7 +1034,8 @@ mod tests {
                     url: "https://www.crunchyroll.com/series/example".to_owned(),
                     language: Some("English".to_owned()),
                 }],
-                manual_watch_url: None,
+                manual_watch_url: Some("https://example.com/watch".to_owned()),
+                manual_watch_label: Some("Animesonline".to_owned()),
                 is_following: true,
                 is_favorite: true,
                 notifications_muted: false,
@@ -1184,6 +1198,44 @@ mod tests {
         assert_eq!(exported.anime[0].notification_delay_minutes, Some(360));
         assert_eq!(exported.anime[0].last_watched_episode, 1179);
         assert_eq!(exported.settings.notification_delay_minutes, 1440);
+        assert_eq!(
+            exported.anime[0].manual_watch_label.as_deref(),
+            Some("Animesonline")
+        );
+    }
+
+    #[test]
+    fn defaults_manual_watch_label_in_version_nine_backups_and_preserves_it_in_version_ten() {
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["version"] = 9.into();
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("manualWatchLabel");
+        let parsed: BackupFile = serde_json::from_value(legacy).expect("version nine backup");
+        parsed
+            .validate()
+            .expect("version nine backup remains valid");
+        assert_eq!(parsed.anime[0].manual_watch_label, None);
+
+        let current = sample_backup();
+        current.validate().expect("version ten backup");
+        let serialized = serde_json::to_value(&current).expect("serialize current backup");
+        assert_eq!(
+            serialized["anime"][0]["manualWatchLabel"],
+            serde_json::json!("Animesonline")
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_manual_watch_labels() {
+        let mut empty = sample_backup();
+        empty.anime[0].manual_watch_label = Some("   ".to_owned());
+        assert!(empty.validate().is_err());
+
+        let mut too_long = sample_backup();
+        too_long.anime[0].manual_watch_label = Some("a".repeat(81));
+        assert!(too_long.validate().is_err());
     }
 
     #[tokio::test]
@@ -1322,7 +1374,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 10;
+        backup.version = 11;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();

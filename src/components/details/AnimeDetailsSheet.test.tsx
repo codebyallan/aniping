@@ -235,10 +235,52 @@ describe("AnimeDetailsSheet", () => {
     await user.clear(input);
     await user.type(input, "  https://example.com/updated  ");
     await user.click(screen.getByRole("button", { name: ui.details.manualLinkSave }));
-    expect(onSaveManualLink).toHaveBeenCalledWith(21, "https://example.com/updated");
+    expect(onSaveManualLink).toHaveBeenCalledWith(21, {
+      url: "https://example.com/updated",
+      label: null,
+    });
 
     await user.click(screen.getByRole("button", { name: ui.details.manualLinkRemove }));
     expect(onSaveManualLink).toHaveBeenLastCalledWith(21, null);
+  });
+
+  it("saves and displays a named manual link with an Open in name button", async () => {
+    const anime = makeAnime({
+      manualWatchUrl: "https://animesonline.example/series/one-piece",
+      manualWatchLabel: "Animesonline",
+      nextEpisodeNumber: 13,
+      lastWatchedEpisode: 11,
+      streamingEpisodes: sampleStreamingEpisodes,
+    });
+    const { onSaveManualLink } = renderSheet(anime);
+    const user = userEvent.setup();
+    const section = screen.getByRole("region", { name: ui.details.watchLinksLabel });
+
+    expect(
+      within(section).getByRole("button", { name: ui.details.openManualLinkNamed("Animesonline") }),
+    ).toBeInTheDocument();
+    expect(within(section).queryByText(ui.details.watchSourceManual)).not.toBeInTheDocument();
+    expect(within(section).queryByRole("button", { name: ui.details.openManualLink })).not.toBeInTheDocument();
+
+    await user.click(
+      within(section).getByRole("button", { name: ui.details.openManualLinkNamed("Animesonline") }),
+    );
+    expect(openMock).toHaveBeenCalledWith("https://animesonline.example/series/one-piece");
+
+    const nameInput = screen.getByLabelText(ui.details.manualLinkNameLabel);
+    const urlInput = screen.getByLabelText(ui.details.manualLinkLabel);
+    expect(nameInput).toHaveValue("Animesonline");
+    expect(urlInput).toHaveValue("https://animesonline.example/series/one-piece");
+
+    await user.clear(nameInput);
+    await user.type(nameInput, "  Meu Site  ");
+    await user.clear(urlInput);
+    await user.type(urlInput, "https://meusite.example/one-piece");
+    await user.click(screen.getByRole("button", { name: ui.details.manualLinkSave }));
+    expect(onSaveManualLink).toHaveBeenCalledWith(21, {
+      url: "https://meusite.example/one-piece",
+      label: "Meu Site",
+    });
   });
 
   it("orders manual, episode, checked series pages, and AniList with link language", () => {

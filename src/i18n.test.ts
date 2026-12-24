@@ -43,6 +43,7 @@ describe("localization", () => {
     expect(ui.details.watchedUnknownTotal(1)).toBe("Watched 1 episode");
     expect(ui.details.watchedUnknownTotal(3)).toBe("Watched 3 episodes");
     expect(ui.details.markEpisodeWatched(4)).toBe("Mark episode 4 as watched");
+    expect(ui.details.openManualLinkNamed("Animesonline")).toBe("Open in Animesonline");
 
     setLanguage("pt-BR");
     expect(ui.anime.toWatch(1)).toBe("1 para assistir");
@@ -52,5 +53,6 @@ describe("localization", () => {
     expect(ui.details.watchedUnknownTotal(1)).toBe("1 episódio assistido");
     expect(ui.details.watchedUnknownTotal(3)).toBe("3 episódios assistidos");
     expect(ui.details.markEpisodeWatched(4)).toBe("Marcar episódio 4 como assistido");
+    expect(ui.details.openManualLinkNamed("Animesonline")).toBe("Abrir em Animesonline");
   });
 });

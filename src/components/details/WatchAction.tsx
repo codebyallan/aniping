@@ -64,6 +64,10 @@ export function WatchAction({
 
   const manualUrl =
     anime.manualWatchUrl !== null && isSafeHttpsUrl(anime.manualWatchUrl) ? anime.manualWatchUrl : null;
+  const manualLabel =
+    anime.manualWatchLabel !== null && anime.manualWatchLabel.trim().length > 0
+      ? anime.manualWatchLabel.trim()
+      : null;
   const aniListUrl = isAniListSiteUrl(anime.siteUrl) ? anime.siteUrl : null;
   const offerEpisode = nextEpisode;
 
@@ -137,8 +141,13 @@ export function WatchAction({
 
       {manualUrl !== null ? (
         <div>
-          {renderOpenButton(manualUrl, ui.details.openManualLink)}
-          <p className="mt-1 text-xs text-muted-foreground">{ui.details.watchSourceManual}</p>
+          {renderOpenButton(
+            manualUrl,
+            manualLabel !== null ? ui.details.openManualLinkNamed(manualLabel) : ui.details.openManualLink,
+          )}
+          {manualLabel === null ? (
+            <p className="mt-1 text-xs text-muted-foreground">{ui.details.watchSourceManual}</p>
+          ) : null}
         </div>
       ) : null}
 

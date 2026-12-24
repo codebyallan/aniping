@@ -1,15 +1,16 @@
 import { z } from "zod";
 
 import { getDb } from "@/services/db";
-import { httpsUrlSchema } from "@/services/url";
 import {
   animeMetadataSchema,
   followBaselineSchema,
+  manualWatchLinkSchema,
   notificationDelayMinutesSchema,
   watchedEpisodeSchema,
   type Anime,
   type AnimeMetadata,
   type FollowBaseline,
+  type ManualWatchLink,
   type NotificationDelayMinutes,
 } from "@/types/domain";
 
@@ -23,7 +24,7 @@ const ANIME_COLUMNS = `
   id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
   synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
   genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-  manual_watch_url, is_following, is_favorite, notifications_muted, notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at
+  manual_watch_url, manual_watch_label, is_following, is_favorite, notifications_muted, notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at
 `;
 
 const LIST_FOLLOWING_SQL = `
@@ -120,8 +121,8 @@ const SET_NOTIFICATION_DELAY_SQL = `
   UPDATE anime SET notification_delay_minutes = $2, updated_at = $3 WHERE id = $1 AND is_following = 1
 `;
 
-const SET_MANUAL_WATCH_URL_SQL = `
-  UPDATE anime SET manual_watch_url = $2, updated_at = $3 WHERE id = $1
+const SET_MANUAL_WATCH_LINK_SQL = `
+  UPDATE anime SET manual_watch_url = $2, manual_watch_label = $3, updated_at = $4 WHERE id = $1
 `;
 
 const animeIdSchema = z.number().int().positive();
@@ -285,11 +286,20 @@ export async function setAnimeLastWatchedEpisode(
   }
 }
 
-/** Saves or clears the manual watch link. Non-https URLs are rejected before SQL runs. */
-export async function setManualWatchUrl(id: number, url: string | null, updatedAt: number): Promise<void> {
+/** Saves or clears the manual watch link and its optional label. Invalid links are rejected before SQL runs. */
+export async function setManualWatchLink(
+  id: number,
+  link: ManualWatchLink | null,
+  updatedAt: number,
+): Promise<void> {
   const validId = animeIdSchema.parse(id);
-  const validUrl = httpsUrlSchema.nullable().parse(url);
+  const validLink = manualWatchLinkSchema.nullable().parse(link);
   const now = timestampSchema.parse(updatedAt);
   const db = await getDb();
-  await db.execute(SET_MANUAL_WATCH_URL_SQL, [validId, validUrl, now]);
+  await db.execute(SET_MANUAL_WATCH_LINK_SQL, [
+    validId,
+    validLink?.url ?? null,
+    validLink?.label ?? null,
+    now,
+  ]);
 }

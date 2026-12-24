@@ -44,6 +44,7 @@ export function makeAnime(overrides: Partial<Anime> = {}): Anime {
   return {
     ...makeAnimeMetadata(),
     manualWatchUrl: null,
+    manualWatchLabel: null,
     isFavorite: false,
     notificationsMuted: false,
     notificationDelayMinutes: null,
@@ -79,6 +80,7 @@ export function makeAnimeRow(overrides: Partial<AnimeRowInput> = {}): AnimeRowIn
     streaming_episodes: JSON.stringify(anime.streamingEpisodes),
     platform_links: JSON.stringify(anime.platformLinks),
     manual_watch_url: anime.manualWatchUrl,
+    manual_watch_label: anime.manualWatchLabel,
     is_following: 1,
     is_favorite: anime.isFavorite ? 1 : 0,
     notifications_muted: anime.notificationsMuted ? 1 : 0,

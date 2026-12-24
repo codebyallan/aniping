@@ -74,8 +74,20 @@ export type AnimeMetadata = z.infer<typeof animeMetadataSchema>;
 export const watchedEpisodeSchema = z.number().int().min(0).max(20_000);
 export type WatchedEpisode = z.infer<typeof watchedEpisodeSchema>;
 
+export const manualWatchLabelSchema = z.string().trim().min(1).max(80);
+export type ManualWatchLabel = z.infer<typeof manualWatchLabelSchema>;
+
+export const manualWatchLinkSchema = z
+  .object({
+    url: httpsUrlSchema,
+    label: manualWatchLabelSchema.nullable(),
+  })
+  .strict();
+export type ManualWatchLink = z.infer<typeof manualWatchLinkSchema>;
+
 export interface Anime extends AnimeMetadata {
   manualWatchUrl: string | null;
+  manualWatchLabel: string | null;
   isFavorite: boolean;
   notificationsMuted: boolean;
   notificationDelayMinutes: NotificationDelayMinutes | null;
