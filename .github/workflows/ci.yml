@@ -154,6 +154,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
       - uses: actions/download-artifact@v8
         with:
           name: aniping-linux
@@ -174,6 +178,14 @@ jobs:
           awk -v v="[${GITHUB_REF_NAME#v}]" '/^## /{p=index($0,v)>0; next} p' CHANGELOG.md > notes.md
           test -s notes.md
 
+      - name: Generate update manifest and checksums
+        run: |
+          node scripts/generate-update-manifest.mjs \
+            --tag "$GITHUB_REF_NAME" \
+            --packages packages \
+            --notes notes.md \
+            --output update-release
+
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -187,6 +199,8 @@ jobs:
             packages/pacman/PKGBUILD \
             packages/pacman/.SRCINFO \
             packages/windows/*.exe \
+            update-release/latest.json \
+            update-release/SHA256SUMS.txt \
             --title "AniPing $GITHUB_REF_NAME" \
             --notes-file notes.md \
             --verify-tag

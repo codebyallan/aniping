@@ -23,7 +23,7 @@ pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 10;
+const BACKUP_VERSION: u32 = 11;
 const OTHER_PLATFORM_DEFAULT_VERSION: u32 = 5;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 const NOTIFICATION_DELAYS: [i64; 5] = [0, 60, 180, 360, 1440];
@@ -191,6 +191,8 @@ pub struct BackupSettings {
     pub check_interval_minutes: i64,
     pub preferred_platforms: Vec<String>,
     pub start_with_system: bool,
+    #[serde(default)]
+    pub auto_update: bool,
 }
 
 impl BackupFile {
@@ -628,6 +630,7 @@ async fn export_settings(pool: &SqlitePool) -> Result<BackupSettings, String> {
         ],
     );
     let start_with_system = parse_setting(&values, "start_with_system", false);
+    let auto_update = parse_setting(&values, "auto_update", false);
 
     let valid_interval = u64::try_from(check_interval_minutes)
         .ok()
@@ -653,6 +656,7 @@ async fn export_settings(pool: &SqlitePool) -> Result<BackupSettings, String> {
         check_interval_minutes: i64::try_from(valid_interval).unwrap_or(60),
         preferred_platforms: valid_platforms,
         start_with_system,
+        auto_update,
     })
 }
 
@@ -783,6 +787,11 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
         (
             "start_with_system",
             serde_json::to_string(&backup.settings.start_with_system)
+                .map_err(|_| "Could not encode settings".to_owned())?,
+        ),
+        (
+            "auto_update",
+            serde_json::to_string(&backup.settings.auto_update)
                 .map_err(|_| "Could not encode settings".to_owned())?,
         ),
     ];
@@ -1086,6 +1095,7 @@ mod tests {
                     "Other platforms".to_owned(),
                 ],
                 start_with_system: false,
+                auto_update: false,
             },
         }
     }
@@ -1189,6 +1199,7 @@ mod tests {
         let mut backup = sample_backup();
         backup.anime[0].notifications_muted = true;
         backup.settings.notify_only_favorites = true;
+        backup.settings.auto_update = true;
         backup.validate().expect("valid backup");
 
         import_into_pool(&pool, &backup).await.expect("import");
@@ -1198,6 +1209,7 @@ mod tests {
         assert_eq!(exported.anime[0].notification_delay_minutes, Some(360));
         assert_eq!(exported.anime[0].last_watched_episode, 1179);
         assert_eq!(exported.settings.notification_delay_minutes, 1440);
+        assert!(exported.settings.auto_update);
         assert_eq!(
             exported.anime[0].manual_watch_label.as_deref(),
             Some("Animesonline")
@@ -1224,6 +1236,28 @@ mod tests {
         assert_eq!(
             serialized["anime"][0]["manualWatchLabel"],
             serde_json::json!("Animesonline")
+        );
+    }
+
+    #[test]
+    fn defaults_auto_update_in_version_ten_backups_and_preserves_it_in_version_eleven() {
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["version"] = 10.into();
+        legacy["settings"]
+            .as_object_mut()
+            .expect("settings object")
+            .remove("auto_update");
+        let parsed: BackupFile = serde_json::from_value(legacy).expect("version ten backup");
+        parsed.validate().expect("version ten backup remains valid");
+        assert!(!parsed.settings.auto_update);
+
+        let mut current = sample_backup();
+        current.settings.auto_update = true;
+        current.validate().expect("version eleven backup");
+        let serialized = serde_json::to_value(&current).expect("serialize current backup");
+        assert_eq!(
+            serialized["settings"]["auto_update"],
+            serde_json::json!(true)
         );
     }
 
@@ -1374,7 +1408,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 11;
+        backup.version = 12;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();

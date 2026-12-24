@@ -27,8 +27,10 @@ AniList, get notified when new episodes air, and open available streaming links.
 - Review delivered episode notifications, mark them as read, or hide them without losing duplicate-prevention history.
 - Open a saved manual link or the next unwatched episode link when provided, falling back to AniList-listed platform series pages without claiming a specific episode. After opening a watch link, AniPing offers to mark that episode as watched but never does so automatically; when nothing is pending, details show **Up to date**.
 - Choose preferred platforms (including **Other platforms**) or save a named manual `https` watch link; named links show **Open in <name>** and open the saved URL.
-- Configure notification delay, check interval, notifications, language, and start-with-system behavior.
-- Export and import validated JSON backups (up to 5 MiB, versions 1–10 supported).
+- Configure notification delay, check interval, notifications, automatic updates, language, and start-with-system behavior.
+- Check for new versions from the sidebar **Updates** page: see release notes and asset size, download with progress and cancel support, verify the SHA-256 checksum, and install with restart on Windows NSIS, AppImage, DEB, RPM, and Arch (pacman) installations. Unknown, development, or unverifiable builds show a link to the GitHub release page instead.
+- Enable **Settings → Automatic updates** (off by default) to check at startup at most once every 24 hours and download the matching update in the background. Installation always asks for confirmation, and Linux package installs may request administrator authorization.
+- Export and import validated JSON backups (up to 5 MiB, versions 1–11 supported).
 - Use a theme-matched custom title bar with minimize, maximize/restore, close, and drag controls.
 - Collapse the sidebar into an icon-only rail (click the logo or press `Ctrl+B`).
 - Keep AniPing running in the system tray when the window is closed.
@@ -138,6 +140,9 @@ cargo test
   - `pacman/` — `PKGBUILD`, `.SRCINFO`, and `.tar.gz`
 
   In CI, the `arch-package` job also builds the `.pkg.tar.zst` archive from the generated `PKGBUILD`.
+  Release CI also publishes `latest.json` (release notes, supported x86_64 asset names, sizes and
+  SHA-256 hashes) and `SHA256SUMS.txt`; the in-app updater reads the manifest and falls back to the
+  GitHub Releases API for older releases without a manifest.
 
 - **Windows:**
 
@@ -155,12 +160,17 @@ cargo test
 - **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs all frontend checks, Rust checks, and
   builds on both `ubuntu-24.04` (`.deb`, `.rpm`, `.AppImage`, `pacman`, `.pkg.tar.zst`) and
   `windows-latest` (`.exe` NSIS installer). Releases are published only if all build jobs succeed.
+  The release job validates that version files match the tag and generates/upload the updater
+  manifest and checksums with `scripts/generate-update-manifest.mjs`.
 
 ## Data and backup paths
 
 AniPing stores followed anime, settings, and notification history in a local SQLite database
-(`aniping.db`). It does not require an account and sends no analytics. Network requests go only to
+(`aniping.db`). It does not require an account and sends no analytics. Network requests go to
 AniList's GraphQL API (`https://graphql.anilist.co`) and its image hosts (`https://*.anilist.co`).
+Only when you check for updates or enable automatic updates, AniPing also requests release
+metadata and downloads update assets from GitHub (`github.com`, `api.github.com` and
+`*.githubusercontent.com`).
 
 The app identifier (`com.aniping.desktop`) is kept stable so existing installations keep their
 database and backups. On startup, AniPing automatically migrates legacy data from
@@ -189,6 +199,8 @@ replaces database contents inside a single transaction.
 - **Fedora/RHEL/openSUSE:** `sudo dnf remove aniping`
 - **Arch Linux:** `sudo pacman -R aniping-bin`
 - **AppImage:** delete the `.AppImage` file.
+- **Downloaded update installers:** clear `<app cache dir>/updates/` if needed; stale downloads
+  are also removed automatically on startup.
 
 To also delete your local database and backups, remove `~/.config/com.aniping.desktop/` and (if
 enabled) `~/.config/autostart/AniPing.desktop`.
@@ -222,6 +234,10 @@ also delete your local data, backups, and WebView2 cache:
 - **Start with system does not work:** on Linux, verify your desktop environment supports standard
   per-user `~/.config/autostart/` entries; on Windows, check **Task Manager → Startup apps** and
   verify the `AniPing` entry is enabled.
+- **Automatic update is unavailable:** development builds, non-x86_64 installations, unknown
+  package formats, and older releases without checksums cannot self-install. Use **Open release
+  page** on the **Updates** page. Linux package updates may prompt for administrator authorization;
+  cancelling it leaves the current version installed.
 
 ## Contributing
 

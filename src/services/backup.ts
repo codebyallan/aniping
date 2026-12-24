@@ -63,6 +63,7 @@ const backupSettingsSchema = z
     check_interval_minutes: checkIntervalSchema,
     preferred_platforms: preferredPlatformsSchema,
     start_with_system: z.boolean(),
+    auto_update: z.boolean().default(false),
   })
   .strict()
   .refine(
@@ -84,6 +85,7 @@ export const backupSchema = z
       z.literal(8),
       z.literal(9),
       z.literal(10),
+      z.literal(11),
     ]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
@@ -212,6 +214,7 @@ export function backupSettings(backup: Backup): Settings {
     checkIntervalMinutes: backup.settings.check_interval_minutes,
     preferredPlatforms,
     startWithSystem: backup.settings.start_with_system,
+    autoUpdate: backup.settings.auto_update,
   };
 }
 

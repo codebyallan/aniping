@@ -25,6 +25,21 @@ describe("localization", () => {
     expect(document.documentElement.lang).toBe("pt-BR");
   });
 
+  it("exposes updater labels and formats the runtime sidebar version", () => {
+    setLanguage("en-US");
+    expect(ui.nav.updates).toBe("Updates");
+    expect(ui.sidebar.footer("0.2.1")).toBe("Desktop • v0.2.1");
+    expect(ui.sidebar.footer(null)).toBe("Desktop");
+    expect(ui.updates.availableTitle("0.2.2")).toBe("AniPing 0.2.2 is available");
+    expect(ui.updates.errors.permissionDenied).toContain("not writable");
+
+    setLanguage("pt-BR");
+    expect(ui.nav.updates).toBe("Atualizações");
+    expect(ui.sidebar.footer("0.2.1")).toBe("Desktop • v0.2.1");
+    expect(ui.updates.availableTitle("0.2.2")).toBe("O AniPing 0.2.2 está disponível");
+    expect(ui.updates.errors.permissionDenied).toContain("não permite escrita");
+  });
+
   it("exposes favorite and notification labels in English", () => {
     setLanguage("en-US");
 

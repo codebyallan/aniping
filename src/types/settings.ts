@@ -55,6 +55,7 @@ export const settingsSchema = z.object({
   checkIntervalMinutes: checkIntervalSchema,
   preferredPlatforms: preferredPlatformsSchema,
   startWithSystem: z.boolean(),
+  autoUpdate: z.boolean(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -66,4 +67,5 @@ export const DEFAULT_SETTINGS: Settings = {
   checkIntervalMinutes: 60,
   preferredPlatforms: ["Crunchyroll", "Netflix", OTHER_PLATFORMS],
   startWithSystem: false,
+  autoUpdate: false,
 };

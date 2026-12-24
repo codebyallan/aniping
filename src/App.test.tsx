@@ -1,12 +1,19 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
 import { useSettings } from "@/hooks/useSettings";
+import type { UpdaterController } from "@/hooks/useUpdater";
 import { ui } from "@/i18n";
 import { listFollowing } from "@/services/repositories/animeRepository";
 import { makeAnime } from "@/test/fixtures";
+
+const useUpdaterMock = vi.hoisted(() => vi.fn());
+
+vi.mock("@/hooks/useUpdater", () => ({
+  useUpdater: useUpdaterMock,
+}));
 
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
@@ -61,6 +68,7 @@ vi.mock("@/hooks/useSettings", () => ({
       checkIntervalMinutes: 60,
       preferredPlatforms: ["Crunchyroll", "Netflix"],
       startWithSystem: false,
+      autoUpdate: false,
     },
     loading: false,
     error: false,
@@ -71,7 +79,38 @@ vi.mock("@/hooks/useSettings", () => ({
   })),
 }));
 
+function makeUpdaterController(overrides: Partial<UpdaterController> = {}): UpdaterController {
+  return {
+    context: {
+      currentVersion: "0.2.1",
+      os: "linux",
+      arch: "x86_64",
+      installKind: "deb",
+      canInstall: true,
+      releasesUrl: "https://github.com/codebyallan/aniping/releases/latest",
+    },
+    contextLoading: false,
+    contextError: false,
+    check: null,
+    phase: "idle",
+    progress: null,
+    error: null,
+    lastCheckedAt: null,
+    hasUpdate: false,
+    loadContext: vi.fn().mockResolvedValue(undefined),
+    checkNow: vi.fn().mockResolvedValue(undefined),
+    download: vi.fn().mockResolvedValue(undefined),
+    cancelDownload: vi.fn().mockResolvedValue(undefined),
+    install: vi.fn().mockResolvedValue(undefined),
+    ...overrides,
+  };
+}
+
 describe("App shell", () => {
+  beforeEach(() => {
+    useUpdaterMock.mockReturnValue(makeUpdaterController());
+  });
+
   it("renders the sidebar and navigates between pages", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -96,6 +135,36 @@ describe("App shell", () => {
 
     await user.click(screen.getByRole("button", { name: ui.nav.home }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
+  });
+
+  it("shows the runtime version, navigates to updates and marks available updates", async () => {
+    useUpdaterMock.mockReturnValue(
+      makeUpdaterController({
+        hasUpdate: true,
+        context: {
+          currentVersion: "0.2.1",
+          os: "linux",
+          arch: "x86_64",
+          installKind: "deb",
+          canInstall: true,
+          releasesUrl: "https://github.com/codebyallan/aniping/releases/latest",
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByText(ui.sidebar.footer("0.2.1"))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: ui.nav.updatesAvailable }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: ui.pages.updates.title }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.nav.updatesAvailable })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(await screen.findByText(ui.updates.formats.deb)).toBeInTheDocument();
+    expect(screen.getByText("0.2.1")).toBeInTheDocument();
   });
 
   it("opens the details sheet from a home card and closes it again", async () => {
@@ -157,6 +226,7 @@ describe("App shell", () => {
         checkIntervalMinutes: 60,
         preferredPlatforms: ["Netflix", "Crunchyroll"],
         startWithSystem: false,
+        autoUpdate: false,
       },
       loading: true,
       error: false,

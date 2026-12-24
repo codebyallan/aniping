@@ -12,6 +12,7 @@ import { useFollowing } from "@/hooks/useFollowing";
 import { useNotifications } from "@/hooks/useNotifications";
 import { usePauseLoopsWhenHidden } from "@/hooks/usePauseLoopsWhenHidden";
 import { useSettings } from "@/hooks/useSettings";
+import { useUpdater } from "@/hooks/useUpdater";
 import { useWindowControls } from "@/hooks/useWindowControls";
 import { ui } from "@/i18n";
 import type { Anime } from "@/types/domain";
@@ -37,6 +38,10 @@ const NotificationsPage = lazy(async () => {
   const module = await import("@/pages/NotificationsPage");
   return { default: module.NotificationsPage };
 });
+const UpdatesPage = lazy(async () => {
+  const module = await import("@/pages/UpdatesPage");
+  return { default: module.UpdatesPage };
+});
 
 function App() {
   const [page, setPage] = useState<PageId>("home");
@@ -46,7 +51,12 @@ function App() {
   const followingController = useFollowing();
   const notificationsController = useNotifications();
   const settingsController = useSettings();
-  const platformSettingsAvailable = !settingsController.loading && !settingsController.error;
+  const settingsReady = !settingsController.loading && !settingsController.error;
+  const updaterController = useUpdater({
+    autoUpdateEnabled: settingsReady && settingsController.settings.autoUpdate,
+    settingsReady,
+  });
+  const platformSettingsAvailable = settingsReady;
   const preferredPlatforms = platformSettingsAvailable
     ? settingsController.settings.preferredPlatforms
     : [];
@@ -92,6 +102,8 @@ function App() {
             currentPage={page}
             onNavigate={setPage}
             unreadCount={notificationsController.unreadCount}
+            hasUpdate={updaterController.hasUpdate}
+            version={updaterController.context?.currentVersion ?? null}
           />
           <m.main layoutScroll className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
@@ -137,6 +149,7 @@ function App() {
                       onOpenDetails={setSelectedAnime}
                     />
                   ) : null}
+                  {page === "updates" ? <UpdatesPage controller={updaterController} /> : null}
                   {page === "settings" ? (
                     <SettingsPage
                       controller={settingsController}

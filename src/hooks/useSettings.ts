@@ -12,7 +12,8 @@ export type SettingsUpdate =
   | { key: "notificationDelayMinutes"; value: Settings["notificationDelayMinutes"] }
   | { key: "checkIntervalMinutes"; value: Settings["checkIntervalMinutes"] }
   | { key: "preferredPlatforms"; value: Platform[] }
-  | { key: "startWithSystem"; value: boolean };
+  | { key: "startWithSystem"; value: boolean }
+  | { key: "autoUpdate"; value: boolean };
 
 export interface SettingsController {
   settings: Settings;
@@ -159,6 +160,10 @@ export function useSettings(): SettingsController {
         case "preferredPlatforms":
           await saveSetting("preferredPlatforms", change.value, nowSeconds());
           apply({ preferredPlatforms: change.value });
+          break;
+        case "autoUpdate":
+          await saveSetting("autoUpdate", change.value, nowSeconds());
+          apply({ autoUpdate: change.value });
           break;
         case "startWithSystem": {
           const previous = settingsRef.current.startWithSystem;

@@ -4,6 +4,7 @@ import { NotificationsPageSkeleton } from "@/components/skeletons/NotificationsP
 import { HomePageSkeleton } from "@/components/skeletons/HomePageSkeleton";
 import { SearchPageSkeleton } from "@/components/skeletons/SearchPageSkeleton";
 import { SettingsPageSkeleton } from "@/components/skeletons/SettingsPageSkeleton";
+import { UpdatesPageSkeleton } from "@/components/skeletons/UpdatesPageSkeleton";
 import type { PageId } from "@/types/navigation";
 
 export const PAGE_SKELETON_DELAY_MS = 150;
@@ -45,6 +46,9 @@ export function DelayedPageSkeleton({
   }
   if (page === "notifications") {
     return <NotificationsPageSkeleton hasNotifications={hasNotifications} />;
+  }
+  if (page === "updates") {
+    return <UpdatesPageSkeleton />;
   }
   return <SettingsPageSkeleton />;
 }

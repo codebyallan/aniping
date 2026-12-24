@@ -3,6 +3,7 @@ mod migrations;
 mod scheduler;
 mod text_guard;
 mod tray;
+mod updater;
 mod url_guard;
 
 use std::ffi::OsStr;
@@ -217,7 +218,12 @@ pub fn run() {
             is_autostart_enabled,
             backup::export_backup,
             backup::import_backup,
-            backup::open_backup_directory
+            backup::open_backup_directory,
+            updater::get_update_context,
+            updater::check_update,
+            updater::download_update,
+            updater::cancel_update_download,
+            updater::install_update
         ])
         .setup(move |app| {
             let legacy_directory = app.path().config_dir()?.join(LEGACY_APP_CONFIG_DIRECTORY);
@@ -226,6 +232,8 @@ pub fn run() {
 
             let scheduler = CheckScheduler::start(app.handle().clone());
             app.manage(scheduler);
+            app.manage(updater::UpdateState::default());
+            updater::cleanup_stale_downloads(app.handle());
 
             match tray::build(app) {
                 Ok(items) => {

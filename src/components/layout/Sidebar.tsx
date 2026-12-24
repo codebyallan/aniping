@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
 import {
   Bell,
+  Download,
   House,
   PanelLeftClose,
   PanelLeftOpen,
@@ -43,9 +44,17 @@ interface SidebarProps {
   currentPage: PageId;
   onNavigate: (page: PageId) => void;
   unreadCount: number;
+  hasUpdate?: boolean;
+  version?: string | null;
 }
 
-export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) {
+export function Sidebar({
+  currentPage,
+  onNavigate,
+  unreadCount,
+  hasUpdate = false,
+  version = null,
+}: SidebarProps) {
   useSyncExternalStore(subscribeToLanguage, getLanguage, getLanguage);
   const navId = useId();
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsedState);
@@ -96,6 +105,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
     { id: "home", label: ui.nav.home, icon: House },
     { id: "search", label: ui.nav.search, icon: Search },
     { id: "notifications", label: ui.nav.notifications, icon: Bell },
+    { id: "updates", label: ui.nav.updates, icon: Download },
     { id: "settings", label: ui.nav.settings, icon: Settings },
   ];
 
@@ -155,6 +165,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
         <nav id={navId} aria-label={ui.nav.ariaLabel} className="flex flex-col gap-1.5 px-3">
           {navItems.map((item) => {
             const active = item.id === currentPage;
+            const showUpdateBadge = item.id === "updates" && hasUpdate;
             const Icon = item.icon;
             return (
               <Tooltip key={item.id} disabled={!collapsed}>
@@ -162,6 +173,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
                   <button
                     type="button"
                     aria-current={active ? "page" : undefined}
+                    aria-label={showUpdateBadge ? ui.nav.updatesAvailable : undefined}
                     onClick={() => {
                       onNavigate(item.id);
                     }}
@@ -197,7 +209,19 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
                         {unreadCount}
                       </span>
                     ) : null}
-                    {active && !collapsed ? (
+                    {showUpdateBadge ? (
+                      <span
+                        role="status"
+                        aria-label={ui.nav.updateAvailable}
+                        className={cn(
+                          "shrink-0 rounded-full bg-primary shadow-[0_0_10px_rgba(240,108,168,0.8)]",
+                          collapsed
+                            ? "absolute top-1.5 right-1.5 size-2"
+                            : "ml-auto size-2",
+                        )}
+                      />
+                    ) : null}
+                    {active && !collapsed && !showUpdateBadge ? (
                       <span aria-hidden="true" className="absolute right-3 size-1.5 rounded-full bg-primary" />
                     ) : null}
                   </button>
@@ -216,7 +240,7 @@ export function Sidebar({ currentPage, onNavigate, unreadCount }: SidebarProps) 
           )}
         >
           <div className="w-[199px] truncate whitespace-nowrap rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-[11px] text-muted-foreground">
-            {ui.sidebar.footer}
+            {ui.sidebar.footer(version)}
           </div>
         </div>
       </aside>

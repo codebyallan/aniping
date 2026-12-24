@@ -20,6 +20,7 @@ const SETTING_KEYS: Record<keyof Settings, string> = {
   checkIntervalMinutes: "check_interval_minutes",
   preferredPlatforms: "preferred_platforms",
   startWithSystem: "start_with_system",
+  autoUpdate: "auto_update",
 };
 
 const SELECT_SETTINGS_SQL = "SELECT key, value FROM settings";
@@ -56,6 +57,7 @@ function encodeSetting<K extends keyof Settings>(key: K, value: Settings[K]): st
     case "notificationsEnabled":
     case "notifyOnlyFavorites":
     case "startWithSystem":
+    case "autoUpdate":
       return JSON.stringify(booleanSchema.parse(value));
     case "notificationDelayMinutes":
       return JSON.stringify(notificationDelayMinutesSchema.parse(value));
@@ -113,6 +115,11 @@ export async function loadSettings(): Promise<Settings> {
       values.get(SETTING_KEYS.startWithSystem),
       booleanSchema,
       DEFAULT_SETTINGS.startWithSystem,
+    ),
+    autoUpdate: decodeSetting(
+      values.get(SETTING_KEYS.autoUpdate),
+      booleanSchema,
+      DEFAULT_SETTINGS.autoUpdate,
     ),
   };
 }

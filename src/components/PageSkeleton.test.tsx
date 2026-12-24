@@ -93,9 +93,23 @@ describe("DelayedPageSkeleton", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("shows the updates skeleton with its loading label", () => {
+    vi.useFakeTimers();
+    render(<DelayedPageSkeleton page="updates" />);
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+
+    expect(
+      screen.getByRole("status", { name: ui.updates.loadingContext }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     ["search", ui.search.loading],
     ["notifications", ui.notifications.loading],
+    ["updates", ui.updates.loadingContext],
     ["settings", ui.common.loading],
   ] as const)("shows the %s skeleton with a translated status label", (page, label) => {
     vi.useFakeTimers();

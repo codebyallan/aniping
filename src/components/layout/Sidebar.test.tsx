@@ -26,6 +26,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Início" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notificações/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Atualizações" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Configurações" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Recolher menu" })).toHaveAttribute(
       "aria-expanded",
@@ -39,6 +40,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Updates" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Collapse menu" })).toHaveAttribute(
       "aria-expanded",
@@ -75,7 +77,7 @@ describe("Sidebar", () => {
     expect(aside).toHaveAttribute("data-state", "expanded");
     const tagline = screen.getByText(ui.app.tagline);
     const brandTextBlock = tagline.parentElement;
-    const footerText = screen.getByText(ui.sidebar.footer);
+    const footerText = screen.getByText(ui.sidebar.footer(null));
     const footerWrapper = footerText.parentElement;
     expect(brandTextBlock).not.toBeNull();
     expect(brandTextBlock).not.toHaveAttribute("aria-hidden", "true");
@@ -84,7 +86,7 @@ describe("Sidebar", () => {
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("shrink-0", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
     expect(footerText).toHaveClass("w-[199px]", "whitespace-nowrap");
-    expect(screen.getAllByRole("button")).toHaveLength(5);
+    expect(screen.getAllByRole("button")).toHaveLength(6);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
@@ -108,11 +110,11 @@ describe("Sidebar", () => {
 
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(5);
+    expect(screen.getAllByRole("button")).toHaveLength(6);
     expect(screen.getByText(ui.app.tagline)).toBe(tagline);
     expect(brandTextBlock).toHaveAttribute("aria-hidden", "true");
     expect(brandTextBlock).toHaveClass("opacity-0", "pointer-events-none");
-    expect(screen.getByText(ui.sidebar.footer)).toBe(footerText);
+    expect(screen.getByText(ui.sidebar.footer(null))).toBe(footerText);
     expect(footerWrapper).toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("opacity-0", "pointer-events-none");
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(3) })).toBeVisible();
@@ -120,6 +122,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: ui.nav.search })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.settings })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.nav.updates })).toBeInTheDocument();
 
     const expandButton = screen.getByRole("button", { name: ui.sidebar.expand });
     expect(expandButton).toHaveAttribute("aria-expanded", "false");
@@ -134,7 +137,7 @@ describe("Sidebar", () => {
     expect(screen.getByText(ui.app.tagline)).toBe(tagline);
     expect(brandTextBlock).not.toHaveAttribute("aria-hidden", "true");
     expect(brandTextBlock).toHaveClass("opacity-100");
-    expect(screen.getByText(ui.sidebar.footer)).toBe(footerText);
+    expect(screen.getByText(ui.sidebar.footer(null))).toBe(footerText);
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("opacity-100");
   });
@@ -206,7 +209,7 @@ describe("Sidebar", () => {
     const expandButton = screen.getByRole("button", { name: ui.sidebar.expand });
     expect(expandButton).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText(ui.app.tagline).parentElement).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText(ui.sidebar.footer).parentElement).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText(ui.sidebar.footer(null)).parentElement).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(2) })).toBeVisible();
 
     await user.hover(expandButton);
@@ -230,6 +233,23 @@ describe("Sidebar", () => {
 
     fireEvent.keyDown(searchButton, { key: "Escape" });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("shows the runtime version and an accessible update indicator", () => {
+    const { rerender } = render(
+      <Sidebar currentPage="updates" onNavigate={() => undefined} unreadCount={0} version="0.2.2" hasUpdate />,
+    );
+
+    expect(screen.getByText(ui.sidebar.footer("0.2.2"))).toBeInTheDocument();
+    const updatesButton = screen.getByRole("button", { name: ui.nav.updatesAvailable });
+    expect(updatesButton).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("status", { name: ui.nav.updateAvailable })).toBeInTheDocument();
+
+    rerender(
+      <Sidebar currentPage="updates" onNavigate={() => undefined} unreadCount={0} version="0.2.2" />,
+    );
+    expect(screen.getByRole("button", { name: ui.nav.updates })).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: ui.nav.updateAvailable })).not.toBeInTheDocument();
   });
 
   it("handles localStorage errors gracefully", async () => {

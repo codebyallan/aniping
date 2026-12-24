@@ -505,6 +505,32 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
 
           <Card>
             <CardHeader>
+              <CardTitle>{ui.settings.updates.title}</CardTitle>
+              <CardDescription>{ui.settings.updates.description}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <Label htmlFor="auto-update">{ui.settings.updates.autoUpdateLabel}</Label>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                    {ui.settings.updates.autoUpdateDescription}
+                  </p>
+                </div>
+                <Switch
+                  id="auto-update"
+                  checked={settings.autoUpdate}
+                  disabled={savingKey === "autoUpdate"}
+                  aria-label={ui.settings.updates.autoUpdateLabel}
+                  onCheckedChange={(checked) => {
+                    void handleChange({ key: "autoUpdate", value: checked });
+                  }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle>{ui.settings.backup.title}</CardTitle>
               <CardDescription>{ui.settings.backup.description}</CardDescription>
             </CardHeader>

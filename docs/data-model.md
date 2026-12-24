@@ -93,6 +93,7 @@ Key/value table. Values are JSON-encoded strings validated by the settings schem
 | `check_interval_minutes` | integer 15–1440 | `60` |
 | `preferred_platforms` | string[] | `["Crunchyroll", "Netflix", "Other platforms"]` |
 | `start_with_system` | boolean | `false` |
+| `auto_update` | boolean | `false` |
 
 Missing or invalid settings fall back to defaults individually and are rewritten on next save.
 
@@ -122,24 +123,26 @@ constraints, and version rows.
 ```json
 {
   "app": "aniping",
-  "version": 10,
+  "version": 11,
   "exportedAt": "2026-12-21T18:00:00.000Z",
   "anime": [ { "...": "anime row fields including lastWatchedEpisode and manualWatchLabel" } ],
   "notifications": [ { "animeId": 21, "episodeNumber": 1180, "notifiedAt": 1798000000, "delivered": 1, "deliveryStatus": "delivered" } ],
-  "settings": { "language": "en-US", "notifications_enabled": true, "notify_only_favorites": false, "notification_delay_minutes": 0, "check_interval_minutes": 60, "preferred_platforms": ["Crunchyroll"], "start_with_system": false }
+  "settings": { "language": "en-US", "notifications_enabled": true, "notify_only_favorites": false, "notification_delay_minutes": 0, "check_interval_minutes": 60, "preferred_platforms": ["Crunchyroll"], "start_with_system": false, "auto_update": false }
 }
 ```
 
 Rules:
 
 - Maximum file size 5 MiB, maximum 500 anime and 5000 notification rows.
-- Current exports use the `aniping` app marker and version 10. Versions `1` through `9` remain
+- Current exports use the `aniping` app marker and version 11. Versions `1` through `10` remain
   accepted, including older marker values, so backups created before the AniPing rebrand or
   newer features can still be imported.
-- Older backups without watched progress default `lastWatchedEpisode` to `0`; version 10
+- Older backups without watched progress default `lastWatchedEpisode` to `0`; version 11
   backups preserve values in the 0–20000 range.
-- Older backups without a manual link name default `manualWatchLabel` to `null`; version 10
+- Older backups without a manual link name default `manualWatchLabel` to `null`; version 11
   backups preserve names of 1–80 non-blank characters.
+- Older backups without `settings.auto_update` default it to `false`; version 11 backups preserve
+  the automatic updates preference.
 - `settings.language` is `en-US` or `pt-BR`. If it is missing in a version 1 backup, it defaults
   to `en-US`.
 - `deliveryStatus` preserves notification retry state in version 2 exports; version 1 backups
@@ -156,5 +159,8 @@ Rules:
 
 - Unfollowed anime rows stay for notification history; they are not shown in the UI.
 - Backup import is a full replacement, so it also clears stale unfollowed rows.
-- No analytics, accounts, telemetry or remote storage. The only network destination is the
-  AniList GraphQL API and its image CDN.
+- No analytics, accounts, telemetry or remote storage. Network destinations are the AniList
+  GraphQL API and its image CDN, plus GitHub only for update checks and downloads when the user
+  checks or enables automatic updates.
+- Downloaded update installers are cached under `<app cache dir>/updates/` until installed; only
+  the latest downloaded file is kept and stale files are removed on startup.

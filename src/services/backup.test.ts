@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 10,
+    version: 11,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -61,6 +61,7 @@ function makeBackup(): Backup {
       check_interval_minutes: 60,
       preferred_platforms: ["Crunchyroll", "Netflix", OTHER_PLATFORMS],
       start_with_system: false,
+      auto_update: false,
     },
   };
 }
@@ -99,7 +100,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 9 and current version 10 backups", () => {
+  it("accepts legacy versions 1 through 10 and current version 11 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -116,9 +117,29 @@ describe("backup validation", () => {
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 8 })).version).toBe(8);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 9 })).version).toBe(9);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 10 })).version).toBe(10);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 11 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 11 })).version).toBe(11);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 12 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("defaults automatic updates in version 10 backups and preserves them in version 11", () => {
+    const current = makeBackup();
+    current.settings.auto_update = true;
+    expect(backupSettings(parseBackupText(JSON.stringify(current))).autoUpdate).toBe(true);
+
+    const legacy = makeBackup();
+    legacy.version = 10;
+    const { auto_update: _autoUpdate, ...legacySettings } = legacy.settings;
+    const parsedLegacy = parseBackupText(
+      JSON.stringify({ ...legacy, settings: legacySettings }),
+    );
+    expect(backupSettings(parsedLegacy).autoUpdate).toBe(false);
+
+    const invalid = makeBackup();
+    // @ts-expect-error exercise runtime validation with a non-boolean value
+    invalid.settings.auto_update = "yes";
+    expect(() => parseBackupText(JSON.stringify(invalid))).toThrow(BackupError);
   });
 
   it("defaults manual link labels in old backups and preserves them in current ones", () => {

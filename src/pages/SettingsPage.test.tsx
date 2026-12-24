@@ -67,6 +67,7 @@ function makeBackup(): Backup {
       check_interval_minutes: 30,
       preferred_platforms: ["Netflix"],
       start_with_system: true,
+      auto_update: true,
     },
   };
 }
@@ -164,6 +165,31 @@ describe("SettingsPage", () => {
       key: "preferredPlatforms",
       value: ["Netflix", "Crunchyroll", "Other platforms"],
     });
+  });
+
+  it("autosaves the automatic updates switch", async () => {
+    const user = userEvent.setup();
+    const { controller, update } = makeController();
+    render(<SettingsPage controller={controller} onImported={vi.fn().mockResolvedValue(undefined)} />);
+
+    const toggle = screen.getByRole("switch", { name: ui.settings.updates.autoUpdateLabel });
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    expect(update).toHaveBeenCalledWith({ key: "autoUpdate", value: true });
+    expect(screen.getByText(ui.settings.updates.autoUpdateDescription)).toBeInTheDocument();
+  });
+
+  it("disables the automatic updates switch while saving", () => {
+    const { controller } = makeController({
+      ...DEFAULT_SETTINGS,
+      autoUpdate: true,
+    });
+    controller.savingKey = "autoUpdate";
+    render(<SettingsPage controller={controller} onImported={vi.fn().mockResolvedValue(undefined)} />);
+
+    const toggle = screen.getByRole("switch", { name: ui.settings.updates.autoUpdateLabel });
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeDisabled();
   });
 
   it("autosaves the selected app language", async () => {

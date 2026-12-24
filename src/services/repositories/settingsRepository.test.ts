@@ -34,6 +34,7 @@ describe("settingsRepository", () => {
       { key: "check_interval_minutes", value: "45" },
       { key: "preferred_platforms", value: '["Netflix","Crunchyroll"]' },
       { key: "start_with_system", value: "{not-json" },
+      { key: "auto_update", value: "oops" },
     ]);
 
     await expect(loadSettings()).resolves.toEqual({
@@ -44,7 +45,23 @@ describe("settingsRepository", () => {
       checkIntervalMinutes: DEFAULT_SETTINGS.checkIntervalMinutes,
       preferredPlatforms: ["Netflix", "Crunchyroll"],
       startWithSystem: DEFAULT_SETTINGS.startWithSystem,
+      autoUpdate: DEFAULT_SETTINGS.autoUpdate,
     });
+  });
+
+  it("loads and saves automatic update preference", async () => {
+    const { select, execute } = mockExecutor();
+    select.mockResolvedValueOnce([{ key: "auto_update", value: "true" }]);
+    execute.mockResolvedValueOnce({ rowsAffected: 1 });
+
+    await expect(loadSettings()).resolves.toMatchObject({ autoUpdate: true });
+    await saveSetting("autoUpdate", false, 1_700_000_000);
+
+    expect(execute).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (key) DO UPDATE"), [
+      "auto_update",
+      "false",
+      1_700_000_000,
+    ]);
   });
 
   it("loads and saves the favorites-only notification filter", async () => {

@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS: Settings = {
   checkIntervalMinutes: 60,
   preferredPlatforms: [],
   startWithSystem: false,
+  autoUpdate: false,
 };
 
 function createDeps(overrides: Partial<EpisodeCheckDependencies> = {}): EpisodeCheckDependencies {

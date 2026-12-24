@@ -25,6 +25,7 @@ const stored: Settings = {
   checkIntervalMinutes: 180,
   preferredPlatforms: ["Netflix", "Crunchyroll"],
   startWithSystem: false,
+  autoUpdate: false,
 };
 
 describe("useSettings", () => {
@@ -134,6 +135,21 @@ describe("useSettings", () => {
       expect.any(Number),
     );
     expect(result.current.settings.preferredPlatforms).toEqual(["Crunchyroll", "Netflix"]);
+    expect(result.current.savingKey).toBeNull();
+  });
+
+  it("persists the automatic update option", async () => {
+    const { result } = renderHook(() => useSettings());
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    await act(async () => {
+      await result.current.update({ key: "autoUpdate", value: true });
+    });
+
+    expect(saveMock).toHaveBeenCalledWith("autoUpdate", true, expect.any(Number));
+    expect(result.current.settings.autoUpdate).toBe(true);
     expect(result.current.savingKey).toBeNull();
   });
 

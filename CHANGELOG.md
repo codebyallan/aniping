@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Add an in-app **Updates** page and sidebar entry with a runtime version footer, update-available indicator, manual check, release notes and asset details, progress/cancel downloads, SHA-256 verification, install-and-restart, localized errors, and an **Open release page** fallback.
+- Support automatic installation for Windows NSIS, AppImage (atomic replace and relaunch), DEB, RPM, and Arch/pacman installations (x86_64 only, fixed no-shell commands, `pkexec` on Linux); development, unknown, unsupported, and unverifiable builds never self-install.
+- Add the **Settings → Automatic updates** switch (off by default): checks at startup at most once per 24 hours and when enabled, downloads the matching asset in the background, shows one toast per available version, and always asks for confirmation before installing.
+- Publish `latest.json` and `SHA256SUMS.txt` from release CI using `scripts/generate-update-manifest.mjs`, which validates release tags against `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
+- Include the automatic updates preference in version 11 backups while keeping versions 1–10 importable; older backups default it to off.
 - Add named manual watch links: save a display name and https URL together in the details sheet, show **Open in name** in watch actions and open that URL, and include link names in version 10 backups with migration `0011_add_manual_watch_label.sql` while keeping older backups importable.
 - Add watched-episode tracking for followed anime with a persisted last watched episode: the details sheet shows watched progress, a progress bar, minus/plus and numeric controls, and **Mark all as watched** with undo; followed and upcoming cards show pending counts and a small progress bar without changing notifications or Home ordering.
 - Target the next unwatched episode in watch links (saved manual link first), fall back to platform series pages without claiming a specific episode, show **Up to date** when nothing is pending, and offer to mark an opened episode as watched without ever marking it automatically.

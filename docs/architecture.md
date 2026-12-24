@@ -8,7 +8,7 @@ AniPing is a desktop application for Linux and Windows (experimental) built with
   persistence.
 - **SQLite** stores anime metadata, follow state, notification history, and settings.
 - **Rust** owns native notifications, tray and window behavior, autostart, external URL opening,
-  and backup file operations.
+  update checking/downloading/verification/installation, and backup file operations.
 - **Tauri IPC** is the boundary between the WebView and privileged native operations. Native
   commands validate their arguments; the WebView receives only the permissions it needs for
   events and the app database.
@@ -31,6 +31,30 @@ The AniList client uses a single GraphQL endpoint and static query documents. It
 timeouts, token-bucket rate limiting, bounded retries, batching, and schema validation. Search
 is debounced, and stale results do not replace newer searches.
 
+## In-app updates
+
+The Updates page compares the running app version with the latest stable GitHub release. Rust
+reads the release's `latest.json` manifest first (published by release CI with the notes, asset
+URLs, sizes and SHA-256 hashes), and falls back to the GitHub Releases API for older releases.
+Fallback assets without a published SHA-256 are shown for manual download only; the app never
+installs an unverified file.
+
+Downloads stream into the app cache directory under `updates/` with progress events sent over a
+Tauri channel. Rust enforces the manifest's size, rejects redirects outside GitHub release hosts,
+caps downloads at 512 MiB, writes with user-only permissions on Unix, and verifies the SHA-256
+again immediately before installation. Cancellation removes partial files.
+
+Supported automatic installation formats are Windows NSIS (`/S /UPDATE /R`), AppImage (atomic
+file replacement and relaunch), and DEB, RPM, and Arch packages through the system package
+manager with `pkexec` authorization. Commands are spawned without a shell. Development builds,
+other architectures, unknown packages and assets without a checksum never self-install; they
+show a link to the release page instead.
+
+The **Automatic updates** setting is off by default. When enabled, the app checks shortly after
+startup at most once every 24 hours (and when the setting is enabled), downloads the matching
+asset in the background, and shows one toast per available version. Installation always asks for
+confirmation in the Updates page, and Linux installs may still request administrator approval.
+
 ## Persistence and backups
 
 Repositories are the frontend's only database access layer. SQL values are parameterized, and
@@ -51,5 +75,10 @@ do not contain a language setting default to English (US).
 - External URLs must be valid HTTPS URLs and are checked again by the Rust opener command.
 - Notification text is bounded and validated in Rust.
 - Backup import has file-size and row-count limits and revalidates all data natively.
-- Production Content Security Policy restricts scripts and network connections.
-- The WebView does not receive direct opener, notification, or autostart plugin access.
+- Production Content Security Policy restricts scripts and network connections; update network
+  requests happen in Rust.
+- Update URLs are allow-listed to HTTPS GitHub release, API and asset hosts. Manifest fields,
+  asset names, sizes, checksums and release notes are validated before use; installation
+  commands are built from fixed argument lists rather than a shell.
+- The WebView does not receive direct opener, notification, autostart, or updater plugin access;
+  updater actions go through typed Tauri commands.

@@ -10,10 +10,13 @@ export const ptBR = {
     notifications: "Notificações",
     unreadCount: (count: number) =>
       count === 1 ? "1 notificação não lida" : `${String(count)} notificações não lidas`,
+    updates: "Atualizações",
+    updateAvailable: "Atualização disponível",
+    updatesAvailable: "Atualizações, atualização disponível",
     settings: "Configurações",
   },
   sidebar: {
-    footer: "Desktop • v0.2.1",
+    footer: (version: string | null) => (version === null ? "Desktop" : `Desktop • v${version}`),
     collapse: "Recolher menu",
     expand: "Expandir menu",
   },
@@ -51,6 +54,10 @@ export const ptBR = {
     notifications: {
       title: "Notificações",
       subtitle: "Notificações de episódios que você recebeu.",
+    },
+    updates: {
+      title: "Atualizações",
+      subtitle: "Verifique novas versões e atualize o AniPing pelo próprio aplicativo.",
     },
     settings: {
       title: "Configurações",
@@ -201,6 +208,79 @@ export const ptBR = {
     clearSuccess: "Notificações limpas.",
     actionError: "Não foi possível atualizar as notificações. Tente novamente.",
   },
+  updates: {
+    currentVersionLabel: "Versão atual",
+    packageLabel: "Instalação",
+    lastCheckedLabel: "Última verificação",
+    neverChecked: "Ainda não verificado",
+    loadingContext: "Carregando detalhes da atualização",
+    checkAction: "Verificar atualizações",
+    checking: "Verificando atualizações…",
+    upToDateTitle: "Você está atualizado",
+    upToDateDescription: (version: string) => `O AniPing ${version} é a versão mais recente disponível.`,
+    availableTitle: (version: string) => `O AniPing ${version} está disponível`,
+    availableDescription:
+      "Baixe e instale a atualização para reiniciar com a nova versão.",
+    availableToast: (version: string) => `O AniPing ${version} está disponível.`,
+    notesTitle: "Novidades",
+    assetLabel: (name: string, size: string) => `${name} • ${size}`,
+    downloadAction: "Baixar atualização",
+    downloadingTitle: (version: string) => `Baixando o AniPing ${version}`,
+    downloadProgressLabel: "Progresso do download da atualização",
+    downloadProgress: (downloaded: string, total: string) =>
+      `${downloaded} de ${total}`,
+    downloadProgressUnknown: (downloaded: string) => `${downloaded} baixados`,
+    cancelDownload: "Cancelar download",
+    readyTitle: "Atualização pronta para instalar",
+    readyDescription: (version: string) =>
+      `O AniPing ${version} foi baixado e verificado.`,
+    installAction: "Instalar e reiniciar",
+    installing: "Instalando atualização…",
+    installingDescription: "O AniPing será reiniciado quando a atualização terminar.",
+    installHint: "No Linux, a instalação pode pedir autorização de administrador.",
+    manualTitle: "Atualização manual necessária",
+    manualDescription:
+      "Esta instalação não pode ser atualizada automaticamente. Abra a página da versão para baixar a atualização.",
+    openRelease: "Abrir página da versão",
+    openReleaseError: "Não foi possível abrir a página da versão.",
+    formatUnavailable: "A instalação automática não está disponível para esta instalação.",
+    errorTitle: "Falha na atualização",
+    errors: {
+      networkUnavailable: "Não foi possível acessar o GitHub. Verifique sua conexão e tente novamente.",
+      invalidResponse: "O servidor de atualizações retornou uma resposta inválida.",
+      invalidVersion: "A versão da atualização não é válida.",
+      noUpdateAvailable: "Não há atualização disponível.",
+      noDownloadedUpdate:
+        "A atualização baixada não está mais disponível. Baixe novamente.",
+      unsupportedInstall:
+        "Esta instalação não pode ser atualizada automaticamente. Abra a página da versão para baixar a mais recente.",
+      sizeExceeded: "O arquivo de atualização é maior que o esperado.",
+      checksumMismatch: "O arquivo baixado falhou na verificação e não foi instalado.",
+      downloadFailed: "Não foi possível baixar a atualização. Tente novamente.",
+      downloadCancelled: "Download cancelado.",
+      authorizationCancelled: "A autorização de administrador foi cancelada.",
+      authorizationUnavailable:
+        "A autorização de administrador não está disponível. Abra a página da versão para instalar manualmente.",
+      permissionDenied:
+        "O AniPing não pode substituir o arquivo atual porque a pasta não permite escrita. Abra a página da versão para instalar manualmente.",
+      installFailed:
+        "Não foi possível instalar a atualização. Abra a página da versão para instalar manualmente.",
+      busy: "Outra ação de atualização já está em andamento.",
+      unknown: "Não foi possível concluir a atualização. Tente novamente.",
+    },
+    formats: {
+      windowsNsis: "Instalador do Windows (NSIS)",
+      appimage: "AppImage",
+      deb: "Pacote Debian/Ubuntu (DEB)",
+      rpm: "Pacote RPM",
+      pacman: "Pacote Arch Linux (pacman)",
+      development: "Build de desenvolvimento",
+      unsupported: "Instalação não suportada",
+    },
+    contextErrorTitle: "Não foi possível ler a versão do aplicativo",
+    contextErrorDescription:
+      "Os detalhes da versão e da instalação não estão disponíveis. Tente novamente.",
+  },
   settings: {
     language: {
       title: "Idioma",
@@ -267,6 +347,14 @@ export const ptBR = {
       startWithSystemDescription:
         "Abre o AniPing na bandeja ao entrar na sessão, sem mostrar a janela.",
       autostartError: "Não foi possível atualizar a inicialização automática.",
+    },
+    updates: {
+      title: "Atualizações",
+      description: "Escolha se o AniPing deve procurar novas versões automaticamente.",
+      autoUpdateLabel: "Atualizações automáticas",
+      autoUpdateDescription:
+        "Verifique atualizações ao iniciar e baixe novas versões em segundo plano. A instalação ainda pede confirmação.",
+      autoUpdateError: "Não foi possível atualizar a opção de atualizações automáticas.",
     },
     backup: {
       title: "Backup",
