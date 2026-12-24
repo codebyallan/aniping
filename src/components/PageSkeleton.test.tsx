@@ -36,7 +36,7 @@ describe("DelayedPageSkeleton", () => {
     });
 
     expect(container.querySelectorAll(".border-dashed")).toHaveLength(2);
-    expect(container.querySelector('[class*="h-[310px]"]')).toBeNull();
+    expect(container.querySelector('[class*="h-[332px]"]')).toBeNull();
     expect(container.querySelector('[class*="h-[320px]"]')).toBeNull();
   });
 
@@ -51,7 +51,7 @@ describe("DelayedPageSkeleton", () => {
     });
 
     expect(container.querySelectorAll(".border-dashed")).toHaveLength(0);
-    expect(container.querySelector('[class*="h-[310px]"]')).not.toBeNull();
+    expect(container.querySelector('[class*="h-[332px]"]')).not.toBeNull();
     expect(container.querySelector('[class*="h-[320px]"]')).not.toBeNull();
   });
 

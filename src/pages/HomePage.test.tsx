@@ -25,7 +25,7 @@ describe("HomePage", () => {
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
     expect(document.querySelector("[class*=\"animate-empty-state-\"]")).not.toBeInTheDocument();
     expect(document.querySelectorAll(".border-dashed")).toHaveLength(2);
-    expect(document.querySelector('[class*="h-[310px]"]')).toBeNull();
+    expect(document.querySelector('[class*="h-[332px]"]')).toBeNull();
   });
 
   it("shows card skeletons while reloading existing followed anime", () => {
@@ -44,7 +44,7 @@ describe("HomePage", () => {
     expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
     expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
     expect(document.querySelectorAll(".border-dashed")).toHaveLength(0);
-    expect(document.querySelector('[class*="h-[310px]"]')).not.toBeNull();
+    expect(document.querySelector('[class*="h-[332px]"]')).not.toBeNull();
     expect(document.querySelector('[class*="h-[320px]"]')).not.toBeNull();
   });
 

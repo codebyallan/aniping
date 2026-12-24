@@ -26,8 +26,8 @@ export function HomeContentSkeleton({
                 key={key}
                 className={
                   index > 0
-                    ? "hidden h-[310px] w-[318px] shrink-0 rounded-2xl md:block"
-                    : "h-[310px] w-[318px] shrink-0 rounded-2xl"
+                    ? "hidden h-[332px] w-[318px] shrink-0 rounded-2xl md:block"
+                    : "h-[332px] w-[318px] shrink-0 rounded-2xl"
                 }
               />
             ))}
