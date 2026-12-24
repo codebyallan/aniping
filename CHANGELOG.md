@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-24
 
 ### Added
 
@@ -26,6 +26,11 @@ All notable changes to this project are documented in this file.
 
 - Deliver new-episode notifications on the first check at or after the episode's air time plus delay, keeping waiting episodes pending across checks and restarts and delivering each exactly once. Changing delays never re-notifies delivered episodes; reducing a delay may send already-due waiting episodes once. Countdowns still show real air times, and the UI notes that delivery timing is approximate because it depends on the check interval.
 - Record episodes aired while an anime is muted or excluded by the favorites-only filter as `skipped`, and skip failed retries while excluded, so changing those controls later never sends old notifications.
+- Show loading skeletons for the Home, Search, Notifications, Settings, and Updates pages while their data loads, and show a checking spinner on the Updates page.
+
+### Fixed
+
+- Fix spacing above the upcoming card progress bar.
 
 ## [0.2.1] - 2026-12-23
 
