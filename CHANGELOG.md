@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Defer the Linux relaunch until the current process exits, so RPM, DEB, pacman, and AppImage updates reopen the new version instead of exiting as a remote GTK instance.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

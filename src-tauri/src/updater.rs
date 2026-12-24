@@ -1309,6 +1309,60 @@ fn map_appimage_io(context: &str, error: std::io::Error) -> UpdateError {
     UpdateError::new(code, format!("{context}: {error}"))
 }
 
+#[cfg(unix)]
+fn build_relaunch_command(
+    shell: &'static str,
+    program: &Path,
+    args: &[OsString],
+    current_pid: u32,
+) -> CommandSpec {
+    let mut shell_args = vec![
+        OsString::from("-c"),
+        OsString::from("while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; shift; exec \"$@\""),
+        OsString::from("sh"),
+        OsString::from(current_pid.to_string()),
+        program.as_os_str().to_owned(),
+    ];
+    shell_args.extend(args.iter().cloned());
+    CommandSpec {
+        program: shell,
+        args: shell_args,
+    }
+}
+
+#[cfg(unix)]
+fn launch_relaunch(program: &Path, remove_appimage_env: bool) -> Result<(), UpdateError> {
+    use std::os::unix::process::CommandExt;
+
+    // A replacement process started while the current one is still running
+    // collides with the GTK application ID (the new instance becomes remote
+    // and the old instance re-runs setup when activated). Wait for the current
+    // process to exit from a detached shell helper before starting the new one.
+    let shell = find_program(&["/bin/sh", "/usr/bin/sh"], &program_exists).ok_or_else(|| {
+        UpdateError::new(
+            "installFailed",
+            "Could not restart AniPing: no shell is available",
+        )
+    })?;
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let spec = build_relaunch_command(shell, program, &args, std::process::id());
+    let mut command = std::process::Command::new(spec.program);
+    command.args(spec.args).process_group(0);
+    if remove_appimage_env {
+        command
+            .env_remove("APPIMAGE")
+            .env_remove("APPDIR")
+            .env_remove("OWD");
+    }
+    command.spawn().map(|_| ()).map_err(|error| {
+        UpdateError::new(
+            "installFailed",
+            format!("Could not restart AniPing: {error}"),
+        )
+    })
+}
+
+#[cfg(not(unix))]
 fn launch_relaunch(program: &Path, remove_appimage_env: bool) -> Result<(), UpdateError> {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let mut command = std::process::Command::new(program);
@@ -1318,11 +1372,6 @@ fn launch_relaunch(program: &Path, remove_appimage_env: bool) -> Result<(), Upda
             .env_remove("APPIMAGE")
             .env_remove("APPDIR")
             .env_remove("OWD");
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
     }
     command.spawn().map(|_| ()).map_err(|error| {
         UpdateError::new(
@@ -1818,6 +1867,32 @@ mod tests {
         assert!(
             build_install_command(InstallKind::Pacman, path, &available(&["/usr/bin/pkexec"]))
                 .is_none()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn defers_relaunch_until_the_current_process_exits() {
+        let args = vec![
+            OsString::from("--hidden"),
+            OsString::from("value with spaces"),
+        ];
+        let spec = build_relaunch_command("/bin/sh", Path::new("/usr/bin/aniping"), &args, 4242);
+
+        assert_eq!(spec.program, "/bin/sh");
+        assert_eq!(
+            spec.args,
+            vec![
+                OsString::from("-c"),
+                OsString::from(
+                    "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; shift; exec \"$@\"",
+                ),
+                OsString::from("sh"),
+                OsString::from("4242"),
+                OsString::from("/usr/bin/aniping"),
+                OsString::from("--hidden"),
+                OsString::from("value with spaces"),
+            ]
         );
     }
 

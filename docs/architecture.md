@@ -45,10 +45,13 @@ caps downloads at 512 MiB, writes with user-only permissions on Unix, and verifi
 again immediately before installation. Cancellation removes partial files.
 
 Supported automatic installation formats are Windows NSIS (`/S /UPDATE /R`), AppImage (atomic
-file replacement and relaunch), and DEB, RPM, and Arch packages through the system package
-manager with `pkexec` authorization. Commands are spawned without a shell. Development builds,
-other architectures, unknown packages and assets without a checksum never self-install; they
-show a link to the release page instead.
+file replacement and deferred relaunch), and DEB, RPM, and Arch packages through the system
+package manager with `pkexec` authorization. Package install commands are spawned without a shell.
+Linux relaunches wait for the current process to exit before starting the replacement, because starting
+a second instance while the first still holds the GTK application ID would make the replacement
+exit as a remote instance and leave the app closed. Development builds, other architectures,
+unknown packages and assets without a checksum never self-install; they show a link to the
+release page instead.
 
 The **Automatic updates** setting is off by default. When enabled, the app checks shortly after
 startup at most once every 24 hours (and when the setting is enabled), downloads the matching
