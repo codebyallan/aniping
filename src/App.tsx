@@ -115,6 +115,7 @@ function App() {
                     hasUpcoming={hasUpcomingEpisodes}
                     hasFollowing={followingController.following.length > 0}
                     hasNotifications={notificationsController.notifications.length > 0}
+                    hasUpdate={updaterController.hasUpdate}
                   />
                 }
               >

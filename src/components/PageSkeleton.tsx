@@ -14,6 +14,7 @@ interface DelayedPageSkeletonProps {
   hasUpcoming?: boolean;
   hasFollowing?: boolean;
   hasNotifications?: boolean;
+  hasUpdate?: boolean;
 }
 
 /** Delays the Suspense fallback so fast page chunks never flash a skeleton. */
@@ -22,6 +23,7 @@ export function DelayedPageSkeleton({
   hasUpcoming = false,
   hasFollowing = false,
   hasNotifications = false,
+  hasUpdate = false,
 }: DelayedPageSkeletonProps) {
   const [visible, setVisible] = useState(false);
 
@@ -48,7 +50,7 @@ export function DelayedPageSkeleton({
     return <NotificationsPageSkeleton hasNotifications={hasNotifications} />;
   }
   if (page === "updates") {
-    return <UpdatesPageSkeleton />;
+    return <UpdatesPageSkeleton hasUpdate={hasUpdate} />;
   }
   return <SettingsPageSkeleton />;
 }

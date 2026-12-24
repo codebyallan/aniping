@@ -81,6 +81,21 @@ describe("DelayedPageSkeleton", () => {
     expect(container.querySelectorAll('[class*="h-20"]')).toHaveLength(2);
   });
 
+  it("switches updates between empty-state and update-card skeletons", () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<DelayedPageSkeleton page="updates" />);
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+    expect(container.querySelectorAll(".border-dashed")).toHaveLength(1);
+    expect(container.querySelector('[class*="h-36"]')).toBeNull();
+
+    rerender(<DelayedPageSkeleton page="updates" hasUpdate />);
+    expect(container.querySelectorAll(".border-dashed")).toHaveLength(0);
+    expect(container.querySelector('[class*="h-36"]')).not.toBeNull();
+  });
+
   it("does not render after unmounting before the delay", () => {
     vi.useFakeTimers();
     const { unmount } = render(<DelayedPageSkeleton page="settings" />);

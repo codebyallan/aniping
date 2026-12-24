@@ -3,16 +3,17 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Loader2,
   RefreshCw,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/PageHeader";
+import { UpdatesContentSkeleton } from "@/components/skeletons/UpdatesPageSkeleton";
 import { ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { UpdaterController } from "@/hooks/useUpdater";
 import { getLocale, ui } from "@/i18n";
 import { openExternalUrl, type InstallKind } from "@/services/native";
@@ -95,12 +96,19 @@ function formatCheckedAt(timestamp: number): string {
   }).format(new Date(timestamp));
 }
 
-function UpdatesLoadingSkeleton() {
+function UpdatesCheckingState() {
   return (
-    <div role="status" aria-label={ui.updates.loadingContext} className="space-y-4">
-      <Skeleton className="h-44 w-full rounded-2xl" />
-      <Skeleton className="h-36 w-full rounded-2xl" />
-    </div>
+    <Card role="status" aria-label={ui.updates.checking}>
+      <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
+        <div className="flex size-20 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <Loader2
+            className="size-10 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+        </div>
+        <p className="text-base font-semibold text-foreground">{ui.updates.checking}</p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -155,12 +163,14 @@ export function UpdatesPage({ controller }: UpdatesPageProps) {
             }}
           >
             <RefreshCw aria-hidden="true" />
-            {phase === "checking" ? ui.updates.checking : ui.updates.checkAction}
+            {ui.updates.checkAction}
           </Button>
         }
       />
 
-      {contextLoading ? <UpdatesLoadingSkeleton /> : null}
+      {contextLoading ? (
+        <UpdatesContentSkeleton hasUpdate={check?.available === true} />
+      ) : null}
 
       {!contextLoading && contextError ? (
         <ErrorState
@@ -210,7 +220,9 @@ export function UpdatesPage({ controller }: UpdatesPageProps) {
             </CardContent>
           </Card>
 
-          {errorMessage !== null ? (
+          {phase === "checking" ? <UpdatesCheckingState /> : null}
+
+          {phase !== "checking" && errorMessage !== null ? (
             <div
               role="alert"
               className="flex items-start gap-3 rounded-2xl border border-destructive/25 bg-destructive/[0.08] px-4 py-3.5"
@@ -249,7 +261,7 @@ export function UpdatesPage({ controller }: UpdatesPageProps) {
             </Card>
           ) : null}
 
-          {check?.available === true ? (
+          {phase !== "checking" && check?.available === true ? (
             <Card>
               <CardHeader>
                 <CardTitle>
@@ -363,7 +375,6 @@ export function UpdatesPage({ controller }: UpdatesPageProps) {
                   !downloaded ? (
                     <Button
                       type="button"
-                      disabled={phase === "checking"}
                       onClick={() => {
                         void controller.download();
                       }}

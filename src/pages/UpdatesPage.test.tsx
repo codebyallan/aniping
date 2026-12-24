@@ -90,7 +90,9 @@ describe("UpdatesPage", () => {
       <UpdatesPage controller={makeController({ context: null, contextLoading: true, loadContext })} />,
     );
 
-    expect(screen.getByRole("status", { name: ui.updates.loadingContext })).toBeInTheDocument();
+    const loadingStatus = screen.getByRole("status", { name: ui.updates.loadingContext });
+    expect(loadingStatus).toBeInTheDocument();
+    expect(loadingStatus.querySelectorAll(".border-dashed")).toHaveLength(1);
     expect(screen.getByRole("button", { name: ui.updates.checkAction })).toBeDisabled();
 
     const user = userEvent.setup();
@@ -104,10 +106,21 @@ describe("UpdatesPage", () => {
     expect(loadContext).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the checking state and up-to-date result", () => {
+  it("shows a large spinner and skeleton while checking and the up-to-date result", () => {
     const { rerender } = render(<UpdatesPage controller={makeController({ phase: "checking" })} />);
 
-    expect(screen.getByRole("button", { name: ui.updates.checking })).toBeDisabled();
+    const checkingButton = screen.getByRole("button", { name: ui.updates.checkAction });
+    expect(checkingButton).toBeDisabled();
+    expect(checkingButton).toHaveAttribute("aria-busy", "true");
+    expect(checkingButton.querySelector("svg.animate-spin")).toBeNull();
+
+    const checkingStatus = screen.getByRole("status", { name: ui.updates.checking });
+    const spinner = checkingStatus.querySelector("svg.animate-spin");
+    expect(spinner).not.toBeNull();
+    expect(spinner).toHaveClass("size-10");
+    expect(checkingStatus.querySelectorAll(".animate-pulse")).toHaveLength(0);
+    expect(checkingStatus.querySelectorAll(".border-dashed")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: ui.updates.downloadAction })).not.toBeInTheDocument();
 
     const check = makeCheck({ latestVersion: "0.2.1", available: false, asset: null });
     rerender(
@@ -122,7 +135,28 @@ describe("UpdatesPage", () => {
 
     expect(screen.getByText(ui.updates.upToDateTitle)).toBeInTheDocument();
     expect(screen.getByText(ui.updates.upToDateDescription("0.2.1"))).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: ui.updates.checking })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ui.updates.downloadAction })).not.toBeInTheDocument();
+    const idleButton = screen.getByRole("button", { name: ui.updates.checkAction });
+    expect(idleButton).not.toHaveAttribute("aria-busy", "true");
+    expect(idleButton.querySelector("svg.animate-spin")).toBeNull();
+  });
+
+  it("shows only the spinner while re-checking a known update", () => {
+    render(
+      <UpdatesPage
+        controller={makeController({
+          check: makeCheck(),
+          phase: "checking",
+          hasUpdate: true,
+        })}
+      />,
+    );
+
+    const status = screen.getByRole("status", { name: ui.updates.checking });
+    expect(status.querySelector("svg.animate-spin")).not.toBeNull();
+    expect(status.querySelectorAll(".animate-pulse")).toHaveLength(0);
+    expect(screen.queryByText(ui.updates.availableTitle("0.2.2"))).not.toBeInTheDocument();
   });
 
   it("shows release notes, asset details and starts a download", async () => {
