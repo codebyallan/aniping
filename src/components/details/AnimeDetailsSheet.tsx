@@ -8,7 +8,9 @@ import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
 import { useNow } from "@/hooks/useNow";
 import { ui } from "@/i18n";
 import { primaryTitle, secondaryTitle, statusBadgeVariant } from "@/lib/anime";
@@ -27,6 +29,7 @@ interface AnimeDetailsSheetProps {
   onFollow: (anime: Anime) => Promise<void>;
   onUnfollow: (id: number) => Promise<void>;
   onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
+  onToggleMuted: (id: number, notificationsMuted: boolean) => Promise<void>;
   onSaveManualLink: (id: number, url: string | null) => Promise<void>;
 }
 
@@ -40,10 +43,12 @@ export function AnimeDetailsSheet({
   onFollow,
   onUnfollow,
   onToggleFavorite,
+  onToggleMuted,
   onSaveManualLink,
 }: AnimeDetailsSheetProps) {
   const nowMs = useNow();
   const [followBusy, setFollowBusy] = useState(false);
+  const [muteBusy, setMuteBusy] = useState(false);
 
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
@@ -84,6 +89,18 @@ export function AnimeDetailsSheet({
       toast.error(isFollowed ? ui.details.unfollowError : ui.details.followError);
     } finally {
       setFollowBusy(false);
+    }
+  }
+
+  async function handleToggleMuted(nextMuted: boolean): Promise<void> {
+    setMuteBusy(true);
+    try {
+      await onToggleMuted(anime.id, nextMuted);
+    } catch (cause: unknown) {
+      console.error("Failed to update notification mute state", cause);
+      toast.error(ui.details.muteNotificationsError);
+    } finally {
+      setMuteBusy(false);
     }
   }
 
@@ -181,6 +198,28 @@ export function AnimeDetailsSheet({
               {isFollowed ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
               {isFollowed ? ui.common.following : ui.common.follow}
             </Button>
+
+            {isFollowed ? (
+              <div className="mt-3 flex items-start justify-between gap-4 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
+                <div className="min-w-0">
+                  <Label htmlFor={`mute-notifications-${String(anime.id)}`}>
+                    {ui.details.muteNotificationsLabel}
+                  </Label>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {ui.details.muteNotificationsDescription}
+                  </p>
+                </div>
+                <Switch
+                  id={`mute-notifications-${String(anime.id)}`}
+                  checked={anime.notificationsMuted}
+                  disabled={muteBusy}
+                  aria-label={ui.details.muteNotificationsLabel}
+                  onCheckedChange={(checked) => {
+                    void handleToggleMuted(checked);
+                  }}
+                />
+              </div>
+            ) : null}
 
             <section className="mt-6">
               <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">

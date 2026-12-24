@@ -39,6 +39,7 @@ export const languageSchema = z.enum(LANGUAGE_OPTIONS);
 export const settingsSchema = z.object({
   language: languageSchema,
   notificationsEnabled: z.boolean(),
+  notifyOnlyFavorites: z.boolean(),
   checkIntervalMinutes: checkIntervalSchema,
   preferredPlatforms: preferredPlatformsSchema,
   startWithSystem: z.boolean(),
@@ -48,6 +49,7 @@ export type Settings = z.infer<typeof settingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
   language: "en-US",
   notificationsEnabled: true,
+  notifyOnlyFavorites: false,
   checkIntervalMinutes: 60,
   preferredPlatforms: ["Crunchyroll", "Netflix", OTHER_PLATFORMS],
   startWithSystem: false,

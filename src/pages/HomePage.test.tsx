@@ -287,6 +287,50 @@ describe("HomePage", () => {
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
   });
 
+  it("shows a muted indicator on cards without changing Home ordering", () => {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const muted = makeAnime({
+      id: 1,
+      titleRomaji: "Muted Show",
+      titleEnglish: "Muted Show",
+      notificationsMuted: true,
+      nextEpisodeAiringAt: nowSeconds + 3600,
+    });
+    const loud = makeAnime({
+      id: 2,
+      titleRomaji: "Loud Show",
+      titleEnglish: "Loud Show",
+      notificationsMuted: false,
+      nextEpisodeAiringAt: nowSeconds + 1800,
+    });
+
+    render(
+      <HomePage
+        following={[muted, loud]}
+        loading={false}
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getAllByRole("img", { name: ui.anime.notificationsMuted })).toHaveLength(2);
+    const followingList = screen.getByRole("list", { name: ui.home.carouselLabelFollowing });
+    expect(
+      within(followingList)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Muted Show", "Loud Show"]);
+    const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
+    expect(
+      within(upcomingList)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Loud Show", "Muted Show"]);
+  });
+
   it("toggles favorite from cards without opening details or starting a carousel drag", async () => {
     const anime = makeAnime({ nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3600, isFavorite: false });
     const favAnime = makeAnime({

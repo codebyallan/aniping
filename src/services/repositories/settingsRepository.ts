@@ -14,6 +14,7 @@ import { settingRowSchema } from "./rowSchemas";
 const SETTING_KEYS: Record<keyof Settings, string> = {
   language: "language",
   notificationsEnabled: "notifications_enabled",
+  notifyOnlyFavorites: "notify_only_favorites",
   checkIntervalMinutes: "check_interval_minutes",
   preferredPlatforms: "preferred_platforms",
   startWithSystem: "start_with_system",
@@ -51,6 +52,7 @@ function encodeSetting<K extends keyof Settings>(key: K, value: Settings[K]): st
     case "language":
       return JSON.stringify(languageSchema.parse(value));
     case "notificationsEnabled":
+    case "notifyOnlyFavorites":
     case "startWithSystem":
       return JSON.stringify(booleanSchema.parse(value));
     case "checkIntervalMinutes":
@@ -82,6 +84,11 @@ export async function loadSettings(): Promise<Settings> {
       values.get(SETTING_KEYS.notificationsEnabled),
       booleanSchema,
       DEFAULT_SETTINGS.notificationsEnabled,
+    ),
+    notifyOnlyFavorites: decodeSetting(
+      values.get(SETTING_KEYS.notifyOnlyFavorites),
+      booleanSchema,
+      DEFAULT_SETTINGS.notifyOnlyFavorites,
     ),
     checkIntervalMinutes: decodeSetting(
       values.get(SETTING_KEYS.checkIntervalMinutes),

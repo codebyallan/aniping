@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 6,
+    version: 7,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -39,6 +39,7 @@ function makeBackup(): Backup {
         ],
         isFollowing: true,
         isFavorite: false,
+        notificationsMuted: false,
       },
     ],
     notifications: [
@@ -55,6 +56,7 @@ function makeBackup(): Backup {
     settings: {
       language: "en-US",
       notifications_enabled: true,
+      notify_only_favorites: false,
       check_interval_minutes: 60,
       preferred_platforms: ["Crunchyroll", "Netflix", OTHER_PLATFORMS],
       start_with_system: false,
@@ -96,7 +98,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 5 and current version 6 backups", () => {
+  it("accepts legacy versions 1 through 6 and current version 7 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -108,9 +110,41 @@ describe("backup validation", () => {
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 3 })).version).toBe(3);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 4 })).version).toBe(4);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 5 })).version).toBe(5);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 7 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 6 })).version).toBe(6);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 8 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("defaults mute and favorites-only when importing old backups and preserves them in new ones", () => {
+    const current = makeBackup();
+    const anime = current.anime[0];
+    if (anime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    anime.notificationsMuted = true;
+    current.settings.notify_only_favorites = true;
+    const parsedCurrent = parseBackupText(JSON.stringify(current));
+    expect(parsedCurrent.anime[0]?.notificationsMuted).toBe(true);
+    expect(backupSettings(parsedCurrent).notifyOnlyFavorites).toBe(true);
+
+    const legacy = makeBackup();
+    const legacyAnime = legacy.anime[0];
+    if (legacyAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    const { notificationsMuted: _notificationsMuted, ...legacyAnimeFields } = legacyAnime;
+    const { notify_only_favorites: _notifyOnlyFavorites, ...legacySettings } = legacy.settings;
+    const parsedLegacy = parseBackupText(
+      JSON.stringify({
+        ...legacy,
+        version: 6,
+        anime: [legacyAnimeFields],
+        settings: legacySettings,
+      }),
+    );
+    expect(parsedLegacy.anime[0]?.notificationsMuted).toBe(false);
+    expect(backupSettings(parsedLegacy).notifyOnlyFavorites).toBe(false);
   });
 
   it("defaults favorites when importing old backups, preserves them in new ones, and rejects unfollowed favorites", () => {

@@ -16,6 +16,7 @@ function resolved<T>(value: T) {
 const DEFAULT_SETTINGS: Settings = {
   language: "en-US",
   notificationsEnabled: true,
+  notifyOnlyFavorites: false,
   checkIntervalMinutes: 60,
   preferredPlatforms: [],
   startWithSystem: false,
@@ -217,6 +218,113 @@ describe("runEpisodeCheck", () => {
     });
     await expect(runEpisodeCheck(enabled)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("records new episodes as skipped for muted anime even when favorited", async () => {
+    const stored = makeAnime({ followedAtEpisode: 11, notificationsMuted: true, isFavorite: true });
+    const fresh = makeAnimeMetadata({ nextEpisodeNumber: 15 });
+    const claimNotification = dedupeClaim();
+    const notify = vi.fn<(title: string, body: string) => Promise<void>>().mockResolvedValue(undefined);
+    const deps = createDeps({
+      listFollowing: resolved([stored]),
+      fetchMetadata: resolved([fresh]),
+      claimNotification,
+      notify,
+    });
+
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 0 });
+    const claims = vi.mocked(claimNotification).mock.calls.map(([input]) => input);
+    expect(claims).toEqual([
+      { animeId: 21, episodeNumber: 12, notifiedAt: NOW, deliveryStatus: "skipped" },
+      { animeId: 21, episodeNumber: 13, notifiedAt: NOW, deliveryStatus: "skipped" },
+      { animeId: 21, episodeNumber: 14, notifiedAt: NOW, deliveryStatus: "skipped" },
+    ]);
+    expect(notify).not.toHaveBeenCalled();
+    expect(deps.listFailedNotifications).not.toHaveBeenCalled();
+  });
+
+  it("records new episodes as skipped when notifying only favorites and the anime is not a favorite", async () => {
+    const stored = makeAnime({ followedAtEpisode: 11, isFavorite: false });
+    const fresh = makeAnimeMetadata({ nextEpisodeNumber: 13 });
+    const notify = vi.fn<(title: string, body: string) => Promise<void>>().mockResolvedValue(undefined);
+    const deps = createDeps({
+      listFollowing: resolved([stored]),
+      fetchMetadata: resolved([fresh]),
+      loadSettings: resolved({ ...DEFAULT_SETTINGS, notifyOnlyFavorites: true }),
+      notify,
+    });
+
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 0 });
+    expect(deps.claimNotification).toHaveBeenCalledWith({
+      animeId: 21,
+      episodeNumber: 12,
+      notifiedAt: NOW,
+      deliveryStatus: "skipped",
+    });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("notifies favorites when favorites-only mode is enabled", async () => {
+    const stored = makeAnime({ followedAtEpisode: 11, isFavorite: true });
+    const fresh = makeAnimeMetadata({ nextEpisodeNumber: 13 });
+    const deps = createDeps({
+      listFollowing: resolved([stored]),
+      fetchMetadata: resolved([fresh]),
+      loadSettings: resolved({ ...DEFAULT_SETTINGS, notifyOnlyFavorites: true }),
+    });
+
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 1 });
+    expect(deps.claimNotification).toHaveBeenCalledWith({
+      animeId: 21,
+      episodeNumber: 12,
+      notifiedAt: NOW,
+      deliveryStatus: "pending",
+    });
+    expect(deps.notify).toHaveBeenCalledWith("One Piece", ui.notifications.newEpisodeBody(12));
+  });
+
+  it("does not send old episodes after unmuting or clearing the favorites-only filter", async () => {
+    const stored = makeAnime({ followedAtEpisode: 11, notificationsMuted: true, isFavorite: false });
+    const fresh = makeAnimeMetadata({ nextEpisodeNumber: 13 });
+    const claimNotification = dedupeClaim();
+    const notify = vi.fn<(title: string, body: string) => Promise<void>>().mockResolvedValue(undefined);
+    const base = {
+      listFollowing: resolved([stored]),
+      fetchMetadata: resolved([fresh]),
+      claimNotification,
+      notify,
+    };
+
+    const muted = createDeps({
+      ...base,
+      loadSettings: resolved({ ...DEFAULT_SETTINGS, notifyOnlyFavorites: true }),
+    });
+    await expect(runEpisodeCheck(muted)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 0 });
+    expect(notify).not.toHaveBeenCalled();
+
+    const unmuted = makeAnime({ followedAtEpisode: 11, notificationsMuted: false, isFavorite: true });
+    const unmutedDeps = createDeps({
+      ...base,
+      listFollowing: resolved([unmuted]),
+      loadSettings: resolved({ ...DEFAULT_SETTINGS, notifyOnlyFavorites: false }),
+    });
+    await expect(runEpisodeCheck(unmutedDeps)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("does not retry failed notifications while muted or filtered out", async () => {
+    const stored = makeAnime({ followedAtEpisode: 12, notificationsMuted: true });
+    const fresh = makeAnimeMetadata({ nextEpisodeNumber: 13 });
+    const deps = createDeps({
+      listFollowing: resolved([stored]),
+      fetchMetadata: resolved([fresh]),
+      listFailedNotifications: resolved([12]),
+    });
+
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
+    expect(deps.listFailedNotifications).not.toHaveBeenCalled();
+    expect(deps.claimNotification).not.toHaveBeenCalled();
+    expect(deps.notify).not.toHaveBeenCalled();
   });
 
   it("retries failed deliveries, including episodes before the latest one", async () => {

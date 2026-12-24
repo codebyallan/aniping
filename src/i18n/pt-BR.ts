@@ -137,6 +137,10 @@ export const ptBR = {
     manualLinkRequiresFollow: "Acompanhe o anime para salvar um link manual.",
     manualLinkInvalid: "Informe um endereço https válido, sem usuário ou senha.",
     manualLinkSaveError: "Não foi possível salvar o link manual.",
+    muteNotificationsLabel: "Silenciar notificações",
+    muteNotificationsDescription:
+      "Episódios exibidos enquanto silenciado são ignorados, então desativar o silêncio não envia notificações antigas.",
+    muteNotificationsError: "Não foi possível atualizar o silenciamento das notificações.",
   },
   favorites: {
     add: "Adicionar aos favoritos",
@@ -185,6 +189,9 @@ export const ptBR = {
       enabledLabel: "Avisar sobre novos episódios",
       enabledDescription:
         "A notificação é enviada uma única vez por episódio, mesmo que o aplicativo fique fechado por um tempo.",
+      notifyOnlyFavoritesLabel: "Notificar apenas favoritos",
+      notifyOnlyFavoritesDescription:
+        "Apenas animes acompanhados marcados como favoritos enviam notificações. Os outros são registrados como ignorados.",
       testTitle: "Notificação de teste",
       testDescription: "Envie uma notificação para conferir se o sistema está exibindo os avisos.",
       testAction: "Enviar notificação de teste",
@@ -250,6 +257,7 @@ export const ptBR = {
   },
   anime: {
     genresLabel: "Gêneros",
+    notificationsMuted: "Notificações silenciadas",
     score: (score: number) => `${String(score)}%`,
     duration: (minutes: number) => `${String(minutes)} min`,
     episode: (episode: number) => `Episódio ${String(episode)}`,

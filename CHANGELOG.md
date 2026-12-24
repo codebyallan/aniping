@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Add a per-anime **Mute notifications** toggle to the details sheet and a small muted indicator on followed and upcoming cards without changing countdowns or Home ordering.
+- Add a **Notify only favorites** setting (off by default) to send native notifications only for favorited followed anime.
+- Add database migration `0008_add_notification_mute.sql` and include per-anime mute state and the favorites-only setting in version 7 backups while keeping older backups importable.
+
+### Changed
+
+- Record episodes aired while an anime is muted or excluded by the favorites-only filter as `skipped`, and skip failed retries while excluded, so changing those controls later never sends old notifications.
+
 ## [0.2.1] - 2026-12-23
 
 ### Changed

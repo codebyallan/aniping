@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS, type Platform, type Settings } from "@/types/settings
 export type SettingsUpdate =
   | { key: "language"; value: Language }
   | { key: "notificationsEnabled"; value: boolean }
+  | { key: "notifyOnlyFavorites"; value: boolean }
   | { key: "checkIntervalMinutes"; value: Settings["checkIntervalMinutes"] }
   | { key: "preferredPlatforms"; value: Platform[] }
   | { key: "startWithSystem"; value: boolean };
@@ -136,6 +137,10 @@ export function useSettings(): SettingsController {
         case "notificationsEnabled":
           await saveSetting("notificationsEnabled", change.value, nowSeconds());
           apply({ notificationsEnabled: change.value });
+          break;
+        case "notifyOnlyFavorites":
+          await saveSetting("notifyOnlyFavorites", change.value, nowSeconds());
+          apply({ notifyOnlyFavorites: change.value });
           break;
         case "checkIntervalMinutes":
           await saveSetting("checkIntervalMinutes", change.value, nowSeconds());

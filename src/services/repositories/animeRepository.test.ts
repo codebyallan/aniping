@@ -7,6 +7,7 @@ import {
   listFollowing,
   refreshAnime,
   setAnimeFavorite,
+  setAnimeNotificationsMuted,
   setManualWatchUrl,
   unfollowAnime,
 } from "@/services/repositories/animeRepository";
@@ -63,6 +64,9 @@ describe("animeRepository", () => {
     expect(query).toContain("ON CONFLICT (id) DO UPDATE");
     expect(query).toContain("CASE WHEN anime.is_following = 1 THEN anime.followed_at ELSE excluded.followed_at END");
     expect(query).toContain("is_favorite = CASE WHEN anime.is_following = 1 THEN anime.is_favorite ELSE 0 END");
+    expect(query).toContain(
+      "notifications_muted = CASE WHEN anime.is_following = 1 THEN anime.notifications_muted ELSE 0 END",
+    );
     expect(values).toHaveLength(24);
     expect(values?.[0]).toBe(21);
     expect(values?.[14]).toBe(JSON.stringify(makeAnimeMetadata().genres));
@@ -84,14 +88,14 @@ describe("animeRepository", () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it("soft-deletes on unfollow, clears favorite, and keeps the row for history", async () => {
+  it("soft-deletes on unfollow, clears favorite and mute, and keeps the row for history", async () => {
     const { execute } = mockExecutor();
     execute.mockResolvedValueOnce({ rowsAffected: 1 });
 
     await unfollowAnime(21, 1_700_000_900);
 
     const [query, values] = execute.mock.calls[0] ?? [];
-    expect(query).toContain("SET is_following = 0, is_favorite = 0");
+    expect(query).toContain("SET is_following = 0, is_favorite = 0, notifications_muted = 0");
     expect(query).not.toContain("DELETE");
     expect(values).toEqual([21, 1_700_000_900]);
   });
@@ -109,6 +113,23 @@ describe("animeRepository", () => {
 
     execute.mockResolvedValueOnce({ rowsAffected: 0 });
     await expect(setAnimeFavorite(21, true, 102)).rejects.toThrow("Anime must be followed");
+  });
+
+  it("toggles notification mute only for followed anime", async () => {
+    const { execute } = mockExecutor();
+    execute.mockResolvedValueOnce({ rowsAffected: 1 }).mockResolvedValueOnce({ rowsAffected: 1 });
+
+    await setAnimeNotificationsMuted(21, true, 100);
+    expect(execute.mock.calls[0]?.[0]).toContain(
+      "SET notifications_muted = $2, updated_at = $3 WHERE id = $1 AND is_following = 1",
+    );
+    expect(execute.mock.calls[0]?.[1]).toEqual([21, 1, 100]);
+
+    await setAnimeNotificationsMuted(21, false, 101);
+    expect(execute.mock.calls[1]?.[1]).toEqual([21, 0, 101]);
+
+    execute.mockResolvedValueOnce({ rowsAffected: 0 });
+    await expect(setAnimeNotificationsMuted(21, true, 102)).rejects.toThrow("Anime must be followed");
   });
 
   it("validates manual watch links before writing", async () => {
@@ -152,6 +173,7 @@ describe("animeRepository", () => {
     expect(query).toContain("platform_links = $20");
     expect(query).not.toContain("manual_watch_url");
     expect(query).not.toContain("is_favorite");
+    expect(query).not.toContain("notifications_muted");
     expect(query).not.toContain("is_following = 0");
     expect(values).toHaveLength(21);
     expect(values?.[0]).toBe(21);

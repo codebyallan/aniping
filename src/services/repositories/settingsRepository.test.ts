@@ -38,10 +38,26 @@ describe("settingsRepository", () => {
     await expect(loadSettings()).resolves.toEqual({
       language: DEFAULT_SETTINGS.language,
       notificationsEnabled: false,
+      notifyOnlyFavorites: DEFAULT_SETTINGS.notifyOnlyFavorites,
       checkIntervalMinutes: DEFAULT_SETTINGS.checkIntervalMinutes,
       preferredPlatforms: ["Netflix", "Crunchyroll"],
       startWithSystem: DEFAULT_SETTINGS.startWithSystem,
     });
+  });
+
+  it("loads and saves the favorites-only notification filter", async () => {
+    const { select, execute } = mockExecutor();
+    select.mockResolvedValueOnce([{ key: "notify_only_favorites", value: "true" }]);
+    execute.mockResolvedValueOnce({ rowsAffected: 1 });
+
+    await expect(loadSettings()).resolves.toMatchObject({ notifyOnlyFavorites: true });
+    await saveSetting("notifyOnlyFavorites", false, 1_700_000_000);
+
+    expect(execute).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (key) DO UPDATE"), [
+      "notify_only_favorites",
+      "false",
+      1_700_000_000,
+    ]);
   });
 
   it("rejects invalid rows returned by the database", async () => {

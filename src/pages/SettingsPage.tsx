@@ -286,6 +286,26 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
                 />
               </div>
 
+              <div className="flex items-start justify-between gap-4 border-t border-white/[0.06] pt-4">
+                <div className="min-w-0">
+                  <Label htmlFor="notify-only-favorites">
+                    {ui.settings.notifications.notifyOnlyFavoritesLabel}
+                  </Label>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                    {ui.settings.notifications.notifyOnlyFavoritesDescription}
+                  </p>
+                </div>
+                <Switch
+                  id="notify-only-favorites"
+                  checked={settings.notifyOnlyFavorites}
+                  disabled={savingKey === "notifyOnlyFavorites"}
+                  aria-label={ui.settings.notifications.notifyOnlyFavoritesLabel}
+                  onCheckedChange={(checked) => {
+                    void handleChange({ key: "notifyOnlyFavorites", value: checked });
+                  }}
+                />
+              </div>
+
               <div className="border-t border-white/[0.06] pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">

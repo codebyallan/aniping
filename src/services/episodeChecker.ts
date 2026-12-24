@@ -72,7 +72,12 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
     try {
       await deps.refreshAnime(fresh, now);
 
-      if (settings.notificationsEnabled) {
+      const notificationsAllowed =
+        settings.notificationsEnabled &&
+        !stored.notificationsMuted &&
+        (!settings.notifyOnlyFavorites || stored.isFavorite);
+
+      if (notificationsAllowed) {
         try {
           const failedEpisodes = await deps.listFailedNotifications(stored.id);
           for (const episodeNumber of failedEpisodes) {
@@ -111,7 +116,7 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
         animeId: stored.id,
         episodeNumber: latest,
         notifiedAt: now,
-        deliveryStatus: settings.notificationsEnabled ? "pending" : "skipped",
+        deliveryStatus: notificationsAllowed ? "pending" : "skipped",
       };
       const claimed = await deps.claimNotification(claim);
       if (!claimed) {
@@ -119,7 +124,7 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
       }
       newEpisodes += 1;
 
-      if (!settings.notificationsEnabled) {
+      if (!notificationsAllowed) {
         continue;
       }
 

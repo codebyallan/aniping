@@ -20,6 +20,7 @@ vi.mock("@/services/native", () => ({
 const stored: Settings = {
   language: "pt-BR",
   notificationsEnabled: false,
+  notifyOnlyFavorites: true,
   checkIntervalMinutes: 180,
   preferredPlatforms: ["Netflix", "Crunchyroll"],
   startWithSystem: false,
@@ -96,7 +97,7 @@ describe("useSettings", () => {
     expect(result.current.settings.language).toBe("en-US");
   });
 
-  it("persists notifications and platform changes before updating state", async () => {
+  it("persists notifications, favorite filter and platform changes before updating state", async () => {
     const { result } = renderHook(() => useSettings());
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
@@ -107,6 +108,12 @@ describe("useSettings", () => {
     });
     expect(saveMock).toHaveBeenCalledWith("notificationsEnabled", true, expect.any(Number));
     expect(result.current.settings.notificationsEnabled).toBe(true);
+
+    await act(async () => {
+      await result.current.update({ key: "notifyOnlyFavorites", value: false });
+    });
+    expect(saveMock).toHaveBeenCalledWith("notifyOnlyFavorites", false, expect.any(Number));
+    expect(result.current.settings.notifyOnlyFavorites).toBe(false);
 
     await act(async () => {
       await result.current.update({

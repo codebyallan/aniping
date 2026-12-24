@@ -139,6 +139,10 @@ export const enUS = {
     manualLinkRequiresFollow: "Follow the anime before saving a manual link.",
     manualLinkInvalid: "Enter a valid https URL without a username or password.",
     manualLinkSaveError: "Could not save the manual link.",
+    muteNotificationsLabel: "Mute notifications",
+    muteNotificationsDescription:
+      "Episodes that air while muted are skipped, so unmuting will not send old notifications.",
+    muteNotificationsError: "Could not update notification mute state.",
   },
   favorites: {
     add: "Add to favorites",
@@ -186,6 +190,9 @@ export const enUS = {
       enabledLabel: "Notify about new episodes",
       enabledDescription:
         "Each episode triggers a notification only once, even if the app has been closed for a while.",
+      notifyOnlyFavoritesLabel: "Notify only favorites",
+      notifyOnlyFavoritesDescription:
+        "Only followed anime marked as favorites send notifications. Others are recorded as skipped.",
       testTitle: "Test notification",
       testDescription: "Send a notification to check that your system displays alerts.",
       testAction: "Send test notification",
@@ -248,6 +255,7 @@ export const enUS = {
   },
   anime: {
     genresLabel: "Genres",
+    notificationsMuted: "Notifications muted",
     score: (score: number) => `${String(score)}%`,
     duration: (minutes: number) => `${String(minutes)} min`,
     episode: (episode: number) => `Episode ${String(episode)}`,

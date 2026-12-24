@@ -64,6 +64,7 @@ export type AnimeMetadata = z.infer<typeof animeMetadataSchema>;
 export interface Anime extends AnimeMetadata {
   manualWatchUrl: string | null;
   isFavorite: boolean;
+  notificationsMuted: boolean;
   followedAt: number;
   followedAtEpisode: number | null;
   updatedAt: number;

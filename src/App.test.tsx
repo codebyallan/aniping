@@ -24,6 +24,7 @@ vi.mock("@/services/repositories/animeRepository", () => ({
   followAnime: vi.fn(),
   unfollowAnime: vi.fn(),
   setAnimeFavorite: vi.fn(),
+  setAnimeNotificationsMuted: vi.fn(),
   setManualWatchUrl: vi.fn(),
   getAnimeById: vi.fn(),
   refreshAnime: vi.fn(),
@@ -53,6 +54,7 @@ vi.mock("@/hooks/useSettings", () => ({
     settings: {
       language: "en-US",
       notificationsEnabled: true,
+      notifyOnlyFavorites: false,
       checkIntervalMinutes: 60,
       preferredPlatforms: ["Crunchyroll", "Netflix"],
       startWithSystem: false,
@@ -147,6 +149,7 @@ describe("App shell", () => {
       settings: {
         language: "en-US",
         notificationsEnabled: true,
+        notifyOnlyFavorites: false,
         checkIntervalMinutes: 60,
         preferredPlatforms: ["Netflix", "Crunchyroll"],
         startWithSystem: false,

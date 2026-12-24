@@ -67,11 +67,18 @@ describe("animeRowSchema", () => {
   it("rejects invalid follow and notification flags", () => {
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), is_following: 2 }).success).toBe(false);
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), is_favorite: 2 }).success).toBe(false);
+    expect(animeRowSchema.safeParse({ ...makeAnimeRow(), notifications_muted: 2 }).success).toBe(false);
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), followed_at: -1 }).success).toBe(false);
   });
 
-  it("maps the favorite flag to a boolean", () => {
+  it("maps favorite and mute flags to booleans", () => {
     expect(mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ is_favorite: 0 }))).isFavorite).toBe(false);
     expect(mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ is_favorite: 1 }))).isFavorite).toBe(true);
+    expect(mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ notifications_muted: 0 }))).notificationsMuted).toBe(
+      false,
+    );
+    expect(mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ notifications_muted: 1 }))).notificationsMuted).toBe(
+      true,
+    );
   });
 });

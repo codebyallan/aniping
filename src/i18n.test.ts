@@ -25,10 +25,12 @@ describe("localization", () => {
     expect(document.documentElement.lang).toBe("pt-BR");
   });
 
-  it("exposes favorite labels in English", () => {
+  it("exposes favorite and notification labels in English", () => {
     setLanguage("en-US");
 
     expect(ui.favorites.add).toBe("Add to favorites");
     expect(ui.favorites.remove).toBe("Remove from favorites");
+    expect(ui.details.muteNotificationsLabel).toBe("Mute notifications");
+    expect(ui.settings.notifications.notifyOnlyFavoritesLabel).toBe("Notify only favorites");
   });
 });

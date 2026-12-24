@@ -18,13 +18,15 @@ AniList, get notified when new episodes air, and open available streaming links.
 
 - Search AniList and follow anime locally without an account.
 - Favorite followed anime to keep them first in the **Following** row without changing **Upcoming** order.
+- Mute notifications per followed anime from its details sheet; muted shown cards keep countdowns and ordering and display a small muted indicator.
+- Choose **Notify only favorites** in Settings to send notifications only for favorited followed anime.
 - Track upcoming episodes with live countdowns.
-- Receive one native notification per new episode.
+- Receive one native notification per new episode; episodes aired while muted or filtered out are recorded as skipped so changing controls later never replays them.
 - Review delivered episode notifications, mark them as read, or hide them without losing duplicate-prevention history.
 - Open AniList-listed streaming platform series pages and latest aired episode links when provided.
 - Choose preferred platforms (including **Other platforms**) or save a manual `https` watch link.
 - Configure check interval, notifications, language, and start-with-system behavior.
-- Export and import validated JSON backups (up to 5 MiB, versions 1–6 supported).
+- Export and import validated JSON backups (up to 5 MiB, versions 1–7 supported).
 - Use a theme-matched custom title bar with minimize, maximize/restore, close, and drag controls.
 - Collapse the sidebar into an icon-only rail (click the logo or press `Ctrl+B`).
 - Keep AniPing running in the system tray when the window is closed.

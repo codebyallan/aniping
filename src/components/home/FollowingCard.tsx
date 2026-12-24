@@ -1,4 +1,4 @@
-import { Clock, Tv2 } from "lucide-react";
+import { BellOff, Clock, Tv2 } from "lucide-react";
 
 import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
@@ -44,7 +44,19 @@ export function FollowingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }:
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="truncate text-sm leading-5 font-semibold text-foreground">{title}</h3>
+        <div className="flex items-center gap-1">
+          <h3 className="min-w-0 flex-1 truncate text-sm leading-5 font-semibold text-foreground">{title}</h3>
+          {anime.notificationsMuted ? (
+            <span
+              role="img"
+              aria-label={ui.anime.notificationsMuted}
+              title={ui.anime.notificationsMuted}
+              className="shrink-0 text-muted-foreground"
+            >
+              <BellOff className="size-3.5" aria-hidden="true" />
+            </span>
+          ) : null}
+        </div>
         <p aria-hidden={secondary === null} className="mt-0.5 h-4 truncate text-xs leading-4 text-muted-foreground">
           {secondary ?? "\u00a0"}
         </p>

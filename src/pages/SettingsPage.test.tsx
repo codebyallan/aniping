@@ -62,6 +62,7 @@ function makeBackup(): Backup {
     settings: {
       language: "en-US",
       notifications_enabled: false,
+      notify_only_favorites: false,
       check_interval_minutes: 30,
       preferred_platforms: ["Netflix"],
       start_with_system: true,
@@ -117,6 +118,13 @@ describe("SettingsPage", () => {
     expect(toggle).toBeChecked();
     await user.click(toggle);
     expect(update).toHaveBeenCalledWith({ key: "notificationsEnabled", value: false });
+
+    const favoritesOnly = screen.getByRole("switch", {
+      name: ui.settings.notifications.notifyOnlyFavoritesLabel,
+    });
+    expect(favoritesOnly).not.toBeChecked();
+    await user.click(favoritesOnly);
+    expect(update).toHaveBeenCalledWith({ key: "notifyOnlyFavorites", value: true });
 
     await user.click(
       screen.getByRole("button", { name: ui.settings.notifications.testAction }),

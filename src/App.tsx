@@ -160,6 +160,7 @@ function App() {
               onFollow={followingController.follow}
               onUnfollow={followingController.unfollow}
               onToggleFavorite={followingController.setFavorite}
+              onToggleMuted={followingController.setNotificationsMuted}
               onSaveManualLink={followingController.saveManualLink}
             />
           </Suspense>

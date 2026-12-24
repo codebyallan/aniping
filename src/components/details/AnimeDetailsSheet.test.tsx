@@ -25,6 +25,7 @@ function renderSheet(anime: Anime, overrides: Partial<Parameters<typeof AnimeDet
     onFollow: vi.fn().mockResolvedValue(undefined),
     onUnfollow: vi.fn().mockResolvedValue(undefined),
     onToggleFavorite: vi.fn().mockResolvedValue(undefined),
+    onToggleMuted: vi.fn().mockResolvedValue(undefined),
     onSaveManualLink: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -325,6 +326,31 @@ describe("AnimeDetailsSheet", () => {
 
     await user.click(screen.getByRole("button", { name: ui.details.followAction("One Piece") }));
     expect(toastSpy).toHaveBeenCalledWith(ui.details.followError);
+  });
+
+  it("toggles notification mute only for followed anime and reports errors", async () => {
+    const unfollowed = renderSheet(makeAnime(), { isFollowed: false });
+    expect(
+      screen.queryByRole("switch", { name: ui.details.muteNotificationsLabel }),
+    ).not.toBeInTheDocument();
+    unfollowed.unmount();
+
+    const user = userEvent.setup();
+    const props = renderSheet(makeAnime({ notificationsMuted: false }));
+    const toggle = screen.getByRole("switch", { name: ui.details.muteNotificationsLabel });
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText(ui.details.muteNotificationsDescription)).toBeInTheDocument();
+    await user.click(toggle);
+    expect(props.onToggleMuted).toHaveBeenCalledWith(21, true);
+    props.unmount();
+
+    const toastSpy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const second = renderSheet(makeAnime({ notificationsMuted: true }));
+    const mutedToggle = screen.getByRole("switch", { name: ui.details.muteNotificationsLabel });
+    expect(mutedToggle).toBeChecked();
+    vi.mocked(second.onToggleMuted).mockRejectedValueOnce(new Error("db error"));
+    await user.click(mutedToggle);
+    expect(toastSpy).toHaveBeenCalledWith(ui.details.muteNotificationsError);
   });
 
   it("closes through the close button", async () => {

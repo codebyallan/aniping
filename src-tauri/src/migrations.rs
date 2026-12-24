@@ -48,6 +48,12 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0007_add_favorite_anime.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 8,
+            description: "add per-anime notification mute flag",
+            sql: include_str!("../migrations/0008_add_notification_mute.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -114,7 +120,7 @@ mod tests {
                 .fetch_all(&pool)
                 .await
                 .expect("migration versions");
-        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7]);
+        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8]);
 
         let mut tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -445,6 +451,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn notification_mute_migration_defaults_existing_anime_to_unmuted_and_enforces_flag() {
+        let pool = memory_pool().await;
+        for migration in [
+            include_str!("../migrations/0001_initial.sql"),
+            include_str!("../migrations/0002_notification_history_index.sql"),
+            include_str!("../migrations/0003_notification_delivery_status.sql"),
+            include_str!("../migrations/0004_add_platform_links.sql"),
+            include_str!("../migrations/0005_notification_read_hidden_state.sql"),
+            include_str!("../migrations/0006_add_other_platform_default.sql"),
+            include_str!("../migrations/0007_add_favorite_anime.sql"),
+        ] {
+            sqlx::raw_sql(migration)
+                .execute(&pool)
+                .await
+                .expect("legacy migrations");
+        }
+        sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) \
+             VALUES (21, 'ONE PIECE', 'RELEASING', 'https://anilist.co/anime/21', 1000, 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert existing anime");
+
+        sqlx::raw_sql(include_str!("../migrations/0008_add_notification_mute.sql"))
+            .execute(&pool)
+            .await
+            .expect("notification mute migration");
+
+        let notifications_muted: i64 =
+            sqlx::query_scalar("SELECT notifications_muted FROM anime WHERE id = 21")
+                .fetch_one(&pool)
+                .await
+                .expect("read migrated mute flag");
+        assert_eq!(notifications_muted, 0);
+
+        let invalid = sqlx::query("UPDATE anime SET notifications_muted = 2 WHERE id = 21")
+            .execute(&pool)
+            .await;
+        assert!(invalid.is_err(), "notifications_muted must be 0 or 1");
+    }
+
+    #[tokio::test]
     async fn data_and_migration_versions_survive_reconnect() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -495,7 +544,7 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .expect("count migrations");
-            assert_eq!(applied, 7, "migrations are recorded once");
+            assert_eq!(applied, 8, "migrations are recorded once");
             pool.close().await;
         }
 

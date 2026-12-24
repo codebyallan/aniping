@@ -20,7 +20,7 @@ const ANIME_COLUMNS = `
   id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
   synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
   genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-  manual_watch_url, is_following, is_favorite, followed_at, followed_at_episode, updated_at
+  manual_watch_url, is_following, is_favorite, notifications_muted, followed_at, followed_at_episode, updated_at
 `;
 
 const LIST_FOLLOWING_SQL = `
@@ -64,6 +64,7 @@ const FOLLOW_ANIME_SQL = `
     platform_links = excluded.platform_links,
     is_following = 1,
     is_favorite = CASE WHEN anime.is_following = 1 THEN anime.is_favorite ELSE 0 END,
+    notifications_muted = CASE WHEN anime.is_following = 1 THEN anime.notifications_muted ELSE 0 END,
     followed_at = CASE WHEN anime.is_following = 1 THEN anime.followed_at ELSE excluded.followed_at END,
     followed_at_episode = CASE WHEN anime.is_following = 1 THEN anime.followed_at_episode ELSE excluded.followed_at_episode END,
     updated_at = excluded.updated_at
@@ -95,11 +96,15 @@ const REFRESH_ANIME_SQL = `
 `;
 
 const UNFOLLOW_ANIME_SQL = `
-  UPDATE anime SET is_following = 0, is_favorite = 0, updated_at = $2 WHERE id = $1
+  UPDATE anime SET is_following = 0, is_favorite = 0, notifications_muted = 0, updated_at = $2 WHERE id = $1
 `;
 
 const SET_FAVORITE_SQL = `
   UPDATE anime SET is_favorite = $2, updated_at = $3 WHERE id = $1 AND is_following = 1
+`;
+
+const SET_NOTIFICATIONS_MUTED_SQL = `
+  UPDATE anime SET notifications_muted = $2, updated_at = $3 WHERE id = $1 AND is_following = 1
 `;
 
 const SET_MANUAL_WATCH_URL_SQL = `
@@ -216,6 +221,22 @@ export async function setAnimeFavorite(
   const result = await db.execute(SET_FAVORITE_SQL, [validId, validFavorite ? 1 : 0, now]);
   if (result.rowsAffected !== 1) {
     throw new Error("Anime must be followed to update favorite state");
+  }
+}
+
+/** Updates notification mute state for a followed anime without changing follow, favorite, or metadata. */
+export async function setAnimeNotificationsMuted(
+  id: number,
+  notificationsMuted: boolean,
+  updatedAt: number,
+): Promise<void> {
+  const validId = animeIdSchema.parse(id);
+  const validMuted = z.boolean().parse(notificationsMuted);
+  const now = timestampSchema.parse(updatedAt);
+  const db = await getDb();
+  const result = await db.execute(SET_NOTIFICATIONS_MUTED_SQL, [validId, validMuted ? 1 : 0, now]);
+  if (result.rowsAffected !== 1) {
+    throw new Error("Anime must be followed to update notification mute state");
   }
 }
 
