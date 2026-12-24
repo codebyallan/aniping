@@ -7,6 +7,7 @@ import {
   animeMetadataSchema,
   notificationDelayMinutesSchema,
   streamingPlatformLinkSchema,
+  watchedEpisodeSchema,
 } from "@/types/domain";
 import {
   checkIntervalSchema,
@@ -27,6 +28,7 @@ const backupAnimeSchema = animeMetadataSchema
     isFavorite: z.boolean().default(false),
     notificationsMuted: z.boolean().default(false),
     notificationDelayMinutes: notificationDelayMinutesSchema.nullable().default(null),
+    lastWatchedEpisode: watchedEpisodeSchema.default(0),
     followedAt: z.number().int().nonnegative(),
     followedAtEpisode: z.number().int().nonnegative().nullable(),
     updatedAt: z.number().int().nonnegative(),
@@ -78,6 +80,7 @@ export const backupSchema = z
       z.literal(6),
       z.literal(7),
       z.literal(8),
+      z.literal(9),
     ]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),

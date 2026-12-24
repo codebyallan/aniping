@@ -2,12 +2,14 @@ import { BellOff, Clock, Tv2 } from "lucide-react";
 
 import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
+import { WatchProgressMeter } from "@/components/WatchProgressMeter";
 import { Badge } from "@/components/ui/badge";
 import { ui } from "@/i18n";
 import { primaryTitle, secondaryTitle } from "@/lib/anime";
 import { countdownValue } from "@/lib/countdown";
 import { latestAiredEpisode } from "@/services/episodes";
 import { getCountdown } from "@/services/countdown";
+import { getWatchProgress } from "@/services/watchProgress";
 import type { Anime } from "@/types/domain";
 
 interface FollowingCardProps {
@@ -22,6 +24,7 @@ export function FollowingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }:
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
   const latest = latestAiredEpisode(anime);
+  const progress = getWatchProgress(anime);
   const airingAt = anime.nextEpisodeAiringAt;
   const nextNumber = anime.nextEpisodeNumber;
   const countdown = airingAt !== null ? getCountdown(airingAt, nowMs) : null;
@@ -34,7 +37,7 @@ export function FollowingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }:
   }
 
   return (
-    <article className="anime-card group relative flex h-[296px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
+    <article className="anime-card group relative flex h-[320px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
       <div className="anime-card__cover relative h-[176px] w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
         <CoverImage src={anime.coverUrl} fallbackIcon={Tv2} />
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
@@ -63,6 +66,18 @@ export function FollowingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }:
 
         <div className="mt-auto pt-2 text-xs text-muted-foreground">
           {episodeLine !== null ? <p className="line-clamp-1">{episodeLine}</p> : null}
+          {progress.remaining !== null && progress.remaining > 0 ? (
+            <div className="mt-1.5">
+              <p className="text-[11px] leading-3 font-medium text-primary">
+                {ui.anime.toWatch(progress.remaining)}
+              </p>
+              <WatchProgressMeter
+                watched={progress.watched}
+                max={progress.barMax}
+                className="mt-1 h-1"
+              />
+            </div>
+          ) : null}
           {countdown !== null ? (
             countdown.kind === "available" ? (
               <p className="mt-1 text-xs font-semibold text-success">{countdownValue(countdown)}</p>

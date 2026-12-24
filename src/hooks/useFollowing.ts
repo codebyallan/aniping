@@ -5,6 +5,7 @@ import {
   followAnime,
   listFollowing,
   setAnimeFavorite,
+  setAnimeLastWatchedEpisode,
   setAnimeNotificationDelay,
   setAnimeNotificationsMuted,
   setManualWatchUrl,
@@ -23,6 +24,7 @@ export interface FollowingController {
   setFavorite: (id: number, isFavorite: boolean) => Promise<void>;
   setNotificationsMuted: (id: number, notificationsMuted: boolean) => Promise<void>;
   setNotificationDelay: (id: number, delayMinutes: NotificationDelayMinutes | null) => Promise<void>;
+  setLastWatchedEpisode: (id: number, episode: number) => Promise<void>;
   saveManualLink: (id: number, url: string | null) => Promise<void>;
 }
 
@@ -136,6 +138,14 @@ export function useFollowing(): FollowingController {
     [refresh],
   );
 
+  const setLastWatchedEpisode = useCallback(
+    async (id: number, episode: number): Promise<void> => {
+      await setAnimeLastWatchedEpisode(id, episode, nowSeconds());
+      await refresh();
+    },
+    [refresh],
+  );
+
   const saveManualLink = useCallback(
     async (id: number, url: string | null): Promise<void> => {
       await setManualWatchUrl(id, url, nowSeconds());
@@ -155,6 +165,7 @@ export function useFollowing(): FollowingController {
     setFavorite,
     setNotificationsMuted,
     setNotificationDelay,
+    setLastWatchedEpisode,
     saveManualLink,
   };
 }

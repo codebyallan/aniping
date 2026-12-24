@@ -11,6 +11,7 @@ import { getAniListClient, type AniListClient } from "@/services/anilist";
 import {
   followAnime,
   listFollowing,
+  setAnimeLastWatchedEpisode,
   setManualWatchUrl,
   unfollowAnime,
 } from "@/services/repositories/animeRepository";
@@ -28,6 +29,7 @@ vi.mock("@/services/repositories/animeRepository", () => ({
   setAnimeFavorite: vi.fn(),
   setAnimeNotificationsMuted: vi.fn(),
   setAnimeNotificationDelay: vi.fn(),
+  setAnimeLastWatchedEpisode: vi.fn(),
   setManualWatchUrl: vi.fn(),
   getAnimeById: vi.fn(),
   refreshAnime: vi.fn(),
@@ -39,9 +41,14 @@ const searchMock = vi.fn<AniListClient["search"]>();
 function SearchHarness() {
   const following = useFollowing();
   const followedIds = useMemo(() => new Set(following.following.map((anime) => anime.id)), [following.following]);
+  const watchedProgressById = useMemo(
+    () => new Map(following.following.map((anime) => [anime.id, anime.lastWatchedEpisode])),
+    [following.following],
+  );
   return (
     <SearchPage
       followedIds={followedIds}
+      watchedProgressById={watchedProgressById}
       onFollow={following.follow}
       onUnfollow={following.unfollow}
     />
@@ -68,6 +75,7 @@ describe("SearchPage and follow flow", () => {
         isFavorite: false,
         notificationsMuted: false,
         notificationDelayMinutes: null,
+        lastWatchedEpisode: 0,
         followedAt: baseline.followedAt,
         followedAtEpisode: baseline.followedAtEpisode,
         updatedAt: baseline.followedAt,
@@ -78,6 +86,7 @@ describe("SearchPage and follow flow", () => {
       store.delete(id);
       return Promise.resolve();
     });
+    vi.mocked(setAnimeLastWatchedEpisode).mockResolvedValue(undefined);
     vi.mocked(setManualWatchUrl).mockResolvedValue(undefined);
     vi.mocked(getAniListClient).mockReturnValue({ search: searchMock, fetchByIds: vi.fn() });
   });
@@ -123,6 +132,43 @@ describe("SearchPage and follow flow", () => {
     expect(await screen.findByRole("button", { name: ui.search.followAction("One Piece") })).toBeInTheDocument();
     expect(store.size).toBe(0);
     expect(unfollowAnime).toHaveBeenCalledWith(21, expect.any(Number));
+  });
+
+  it("warns before unfollowing a result with watched progress and allows cancel", async () => {
+    const anime = makeAnimeMetadata();
+    store.set(21, {
+      ...anime,
+      manualWatchUrl: null,
+      isFavorite: false,
+      notificationsMuted: false,
+      notificationDelayMinutes: null,
+      lastWatchedEpisode: 5,
+      followedAt: 1,
+      followedAtEpisode: 1181,
+      updatedAt: 1,
+    });
+    searchMock.mockResolvedValue({ results: [anime], hasNextPage: false });
+    render(<SearchHarness />);
+
+    const user = await typeSearch("one piece");
+    await user.click(
+      await screen.findByRole("button", { name: ui.search.unfollowAction("One Piece") }),
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(ui.details.unfollowProgressWarning);
+    expect(unfollowAnime).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: ui.common.cancel }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(store.has(21)).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: ui.search.unfollowAction("One Piece") }));
+    await user.click(screen.getByRole("button", { name: ui.details.unfollowProgressConfirm }));
+
+    await waitFor(() => {
+      expect(unfollowAnime).toHaveBeenCalledWith(21, expect.any(Number));
+    });
+    expect(store.has(21)).toBe(false);
   });
 
   it("shows the empty state when the search has no results", async () => {

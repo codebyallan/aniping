@@ -23,7 +23,7 @@ pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 8;
+const BACKUP_VERSION: u32 = 9;
 const OTHER_PLATFORM_DEFAULT_VERSION: u32 = 5;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 const NOTIFICATION_DELAYS: [i64; 5] = [0, 60, 180, 360, 1440];
@@ -57,7 +57,7 @@ const SELECT_ANIME_SQL: &str = "
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
     manual_watch_url, is_following, is_favorite, notifications_muted, notification_delay_minutes,
-    followed_at, followed_at_episode, updated_at
+    last_watched_episode, followed_at, followed_at_episode, updated_at
   FROM anime
   ORDER BY id
 ";
@@ -74,10 +74,10 @@ const INSERT_ANIME_SQL: &str = "
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
     manual_watch_url, is_following, is_favorite, notifications_muted, notification_delay_minutes,
-    followed_at, followed_at_episode, updated_at
+    last_watched_episode, followed_at, followed_at_episode, updated_at
   ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-    $21, $22, $23, $24, $25, $26, $27, $28
+    $21, $22, $23, $24, $25, $26, $27, $28, $29
   )
 ";
 
@@ -138,6 +138,8 @@ pub struct BackupAnime {
     pub notifications_muted: bool,
     #[serde(default)]
     pub notification_delay_minutes: Option<i64>,
+    #[serde(default)]
+    pub last_watched_episode: i64,
     pub followed_at: i64,
     pub followed_at_episode: Option<i64>,
     pub updated_at: i64,
@@ -288,6 +290,10 @@ impl BackupAnime {
             && !NOTIFICATION_DELAYS.contains(&delay)
         {
             return Err("Anime notification delay is invalid".to_owned());
+        }
+        validate_nonnegative(self.last_watched_episode, "lastWatchedEpisode")?;
+        if self.last_watched_episode > 20_000 {
+            return Err("lastWatchedEpisode is out of range".to_owned());
         }
         validate_nonnegative(self.followed_at, "followedAt")?;
         validate_optional_nonnegative(self.followed_at_episode, "followedAtEpisode")?;
@@ -544,6 +550,7 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
             is_favorite: is_favorite != 0 && is_following != 0,
             notifications_muted: notifications_muted != 0,
             notification_delay_minutes,
+            last_watched_episode: row.try_get("last_watched_episode").map_err(row_error)?,
             followed_at: row.try_get("followed_at").map_err(row_error)?,
             followed_at_episode: row.try_get("followed_at_episode").map_err(row_error)?,
             updated_at: row.try_get("updated_at").map_err(row_error)?,
@@ -712,6 +719,7 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .bind(i64::from(anime.is_favorite && anime.is_following))
             .bind(i64::from(anime.notifications_muted))
             .bind(anime.notification_delay_minutes)
+            .bind(anime.last_watched_episode)
             .bind(anime.followed_at)
             .bind(anime.followed_at_episode)
             .bind(anime.updated_at)
@@ -969,6 +977,10 @@ mod tests {
         .execute(&pool)
         .await
         .expect("notification delay");
+        sqlx::raw_sql(include_str!("../migrations/0010_add_watched_episode.sql"))
+            .execute(&pool)
+            .await
+            .expect("watched episode");
         pool
     }
 
@@ -1014,6 +1026,7 @@ mod tests {
                 is_favorite: true,
                 notifications_muted: false,
                 notification_delay_minutes: Some(360),
+                last_watched_episode: 1179,
                 followed_at: 1_700_000_000,
                 followed_at_episode: Some(1181),
                 updated_at: 1_700_000_000,
@@ -1101,6 +1114,10 @@ mod tests {
             .as_object_mut()
             .expect("anime object")
             .remove("notificationDelayMinutes");
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("lastWatchedEpisode");
         legacy["settings"]
             .as_object_mut()
             .expect("settings object")
@@ -1111,6 +1128,7 @@ mod tests {
         assert!(!parsed.anime[0].notifications_muted);
         assert!(!parsed.settings.notify_only_favorites);
         assert_eq!(parsed.anime[0].notification_delay_minutes, None);
+        assert_eq!(parsed.anime[0].last_watched_episode, 0);
         assert_eq!(parsed.settings.notification_delay_minutes, 0);
 
         let mut version_seven = sample_backup();
@@ -1127,6 +1145,17 @@ mod tests {
             exported["anime"][0]["notificationDelayMinutes"],
             serde_json::json!(360)
         );
+    }
+
+    #[test]
+    fn rejects_invalid_watched_progress() {
+        let mut backup = sample_backup();
+        backup.anime[0].last_watched_episode = -1;
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.anime[0].last_watched_episode = 20_001;
+        assert!(backup.validate().is_err());
     }
 
     #[test]
@@ -1153,7 +1182,31 @@ mod tests {
         assert!(exported.anime[0].notifications_muted);
         assert!(exported.settings.notify_only_favorites);
         assert_eq!(exported.anime[0].notification_delay_minutes, Some(360));
+        assert_eq!(exported.anime[0].last_watched_episode, 1179);
         assert_eq!(exported.settings.notification_delay_minutes, 1440);
+    }
+
+    #[tokio::test]
+    async fn imports_version_eight_backup_without_watched_progress() {
+        let pool = memory_pool().await;
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["version"] = 8.into();
+        legacy["anime"][0]
+            .as_object_mut()
+            .expect("anime object")
+            .remove("lastWatchedEpisode");
+
+        let parsed: BackupFile = serde_json::from_value(legacy).expect("version eight backup");
+        parsed
+            .validate()
+            .expect("version eight backup remains valid");
+        assert_eq!(parsed.anime[0].last_watched_episode, 0);
+
+        import_into_pool(&pool, &parsed)
+            .await
+            .expect("import version eight backup");
+        let exported = export_from_pool(&pool).await.expect("export");
+        assert_eq!(exported.anime[0].last_watched_episode, 0);
     }
 
     #[test]
@@ -1269,7 +1322,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 9;
+        backup.version = 10;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();

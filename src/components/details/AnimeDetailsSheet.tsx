@@ -1,9 +1,10 @@
-import { Check, Clock, Plus, Star, Tv2 } from "lucide-react";
+import { AlertTriangle, Check, Clock, Plus, Star, Tv2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ManualLinkEditor } from "@/components/details/ManualLinkEditor";
 import { WatchAction } from "@/components/details/WatchAction";
+import { WatchProgressEditor } from "@/components/details/WatchProgressEditor";
 import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +44,7 @@ interface AnimeDetailsSheetProps {
   onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
   onToggleMuted: (id: number, notificationsMuted: boolean) => Promise<void>;
   onSetNotificationDelay: (id: number, delayMinutes: NotificationDelayMinutes | null) => Promise<void>;
+  onSetLastWatchedEpisode: (id: number, episode: number) => Promise<void>;
   onSaveManualLink: (id: number, url: string | null) => Promise<void>;
 }
 
@@ -58,12 +60,14 @@ export function AnimeDetailsSheet({
   onToggleFavorite,
   onToggleMuted,
   onSetNotificationDelay,
+  onSetLastWatchedEpisode,
   onSaveManualLink,
 }: AnimeDetailsSheetProps) {
   const nowMs = useNow();
   const [followBusy, setFollowBusy] = useState(false);
   const [muteBusy, setMuteBusy] = useState(false);
   const [delayBusy, setDelayBusy] = useState(false);
+  const [confirmUnfollow, setConfirmUnfollow] = useState(false);
 
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
@@ -90,8 +94,9 @@ export function AnimeDetailsSheet({
       : null;
 
   const followLabel = isFollowed ? ui.details.unfollowAction(title) : ui.details.followAction(title);
+  const hasWatchedProgress = anime.lastWatchedEpisode > 0;
 
-  async function handleToggleFollow(): Promise<void> {
+  async function performFollowToggle(): Promise<void> {
     setFollowBusy(true);
     try {
       if (isFollowed) {
@@ -105,6 +110,15 @@ export function AnimeDetailsSheet({
     } finally {
       setFollowBusy(false);
     }
+  }
+
+  function handleToggleFollow(): void {
+    if (isFollowed && hasWatchedProgress && !confirmUnfollow) {
+      setConfirmUnfollow(true);
+      return;
+    }
+    setConfirmUnfollow(false);
+    void performFollowToggle();
   }
 
   async function handleToggleMuted(nextMuted: boolean): Promise<void> {
@@ -210,8 +224,10 @@ export function AnimeDetailsSheet({
               <WatchAction
                 key={`${String(anime.id)}:${preferredPlatforms.join("\u0000")}`}
                 anime={anime}
+                isFollowed={isFollowed}
                 preferredPlatforms={preferredPlatforms}
                 platformSettingsAvailable={platformSettingsAvailable}
+                onMarkWatched={(episode) => onSetLastWatchedEpisode(anime.id, episode)}
               />
             </div>
 
@@ -223,19 +239,55 @@ export function AnimeDetailsSheet({
                   ? "mt-3 w-full border-primary/40 bg-primary/10 text-primary hover:border-primary/60 hover:bg-primary/15"
                   : "mt-3 w-full"
               }
-              disabled={followBusy}
+              disabled={followBusy || confirmUnfollow}
               aria-busy={followBusy}
               aria-label={followLabel}
-              onClick={() => {
-                void handleToggleFollow();
-              }}
+              onClick={handleToggleFollow}
             >
               {isFollowed ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
               {isFollowed ? ui.common.following : ui.common.follow}
             </Button>
 
+            {isFollowed && confirmUnfollow ? (
+              <div
+                role="alert"
+                className="mt-3 space-y-3 rounded-xl border border-destructive/30 bg-destructive/[0.08] px-4 py-3"
+              >
+                <p className="flex items-start gap-2 text-xs leading-relaxed text-foreground">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+                  {ui.details.unfollowProgressWarning}
+                </p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setConfirmUnfollow(false)}
+                  >
+                    {ui.common.cancel}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={followBusy}
+                    onClick={() => {
+                      setConfirmUnfollow(false);
+                      void performFollowToggle();
+                    }}
+                  >
+                    {ui.details.unfollowProgressConfirm}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
             {isFollowed ? (
               <>
+                <WatchProgressEditor
+                  anime={anime}
+                  onSetWatched={(episode) => onSetLastWatchedEpisode(anime.id, episode)}
+                />
                 <div className="mt-3 flex items-start justify-between gap-4 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
                   <div className="min-w-0">
                     <Label htmlFor={`mute-notifications-${String(anime.id)}`}>

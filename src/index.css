@@ -151,6 +151,17 @@
   .anime-card:hover .anime-card__cover img {
     transform: scale(var(--motion-scale-cover-hover));
   }
+
+  .watch-progress-input {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  .watch-progress-input::-webkit-inner-spin-button,
+  .watch-progress-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
 }
 
 @keyframes star-pop {

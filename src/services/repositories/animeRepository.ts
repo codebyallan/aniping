@@ -6,6 +6,7 @@ import {
   animeMetadataSchema,
   followBaselineSchema,
   notificationDelayMinutesSchema,
+  watchedEpisodeSchema,
   type Anime,
   type AnimeMetadata,
   type FollowBaseline,
@@ -22,7 +23,7 @@ const ANIME_COLUMNS = `
   id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
   synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
   genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-  manual_watch_url, is_following, is_favorite, notifications_muted, notification_delay_minutes, followed_at, followed_at_episode, updated_at
+  manual_watch_url, is_following, is_favorite, notifications_muted, notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at
 `;
 
 const LIST_FOLLOWING_SQL = `
@@ -70,6 +71,7 @@ const FOLLOW_ANIME_SQL = `
     notification_delay_minutes = CASE WHEN anime.is_following = 1 THEN anime.notification_delay_minutes ELSE NULL END,
     followed_at = CASE WHEN anime.is_following = 1 THEN anime.followed_at ELSE excluded.followed_at END,
     followed_at_episode = CASE WHEN anime.is_following = 1 THEN anime.followed_at_episode ELSE excluded.followed_at_episode END,
+    last_watched_episode = CASE WHEN anime.is_following = 1 THEN anime.last_watched_episode ELSE 0 END,
     updated_at = excluded.updated_at
 `;
 
@@ -99,7 +101,11 @@ const REFRESH_ANIME_SQL = `
 `;
 
 const UNFOLLOW_ANIME_SQL = `
-  UPDATE anime SET is_following = 0, is_favorite = 0, notifications_muted = 0, notification_delay_minutes = NULL, updated_at = $2 WHERE id = $1
+  UPDATE anime SET is_following = 0, is_favorite = 0, notifications_muted = 0, notification_delay_minutes = NULL, last_watched_episode = 0, updated_at = $2 WHERE id = $1
+`;
+
+const SET_LAST_WATCHED_EPISODE_SQL = `
+  UPDATE anime SET last_watched_episode = $2, updated_at = $3 WHERE id = $1 AND is_following = 1
 `;
 
 const SET_FAVORITE_SQL = `
@@ -260,6 +266,22 @@ export async function setAnimeNotificationDelay(
   const result = await db.execute(SET_NOTIFICATION_DELAY_SQL, [validId, validDelay, now]);
   if (result.rowsAffected !== 1) {
     throw new Error("Anime must be followed to update notification delay");
+  }
+}
+
+/** Updates the last watched episode for a followed anime without changing metadata or notifications. */
+export async function setAnimeLastWatchedEpisode(
+  id: number,
+  episode: number,
+  updatedAt: number,
+): Promise<void> {
+  const validId = animeIdSchema.parse(id);
+  const validEpisode = watchedEpisodeSchema.parse(episode);
+  const now = timestampSchema.parse(updatedAt);
+  const db = await getDb();
+  const result = await db.execute(SET_LAST_WATCHED_EPISODE_SQL, [validId, validEpisode, now]);
+  if (result.rowsAffected !== 1) {
+    throw new Error("Anime must be followed to update watched progress");
   }
 }
 

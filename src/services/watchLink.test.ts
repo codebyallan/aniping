@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { orderPlatformLinks, parseStreamingEpisodeNumber, resolveWatchLink } from "@/services/watchLink";
+import {
+  orderPlatformLinks,
+  parseStreamingEpisodeNumber,
+  resolveEpisodeLink,
+  resolveNextEpisodeLink,
+  resolveWatchLink,
+} from "@/services/watchLink";
 import { makeAnime } from "@/test/fixtures";
 
 const SERIES_URL = "https://anilist.co/anime/21";
@@ -240,6 +246,112 @@ describe("resolveWatchLink", () => {
     });
   });
 
+});
+
+describe("resolveNextEpisodeLink", () => {
+  it("targets the next unwatched episode instead of the latest aired one", () => {
+    const anime = makeAnime({
+      nextEpisodeNumber: 13,
+      lastWatchedEpisode: 3,
+      streamingEpisodes: [
+        { title: "Episode 4 - New", url: NETFLIX_12, site: "Netflix" },
+        { title: "Episode 12 - Finale", url: CRUNCHYROLL_12, site: "Crunchyroll" },
+      ],
+    });
+
+    expect(resolveNextEpisodeLink(anime, ["Crunchyroll", "Netflix"])).toEqual({
+      episodeNumber: 4,
+      link: {
+        url: NETFLIX_12,
+        source: "streaming",
+        site: "Netflix",
+      },
+    });
+  });
+
+  it("returns null when a known aired count has no remaining episodes", () => {
+    const finished = makeAnime({
+      status: "FINISHED",
+      nextEpisodeNumber: null,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 12,
+    });
+
+    expect(resolveNextEpisodeLink(finished, ["Crunchyroll"])).toBeNull();
+  });
+
+  it("returns null when every known total episode is watched even if aired counts are unknown", () => {
+    const releasing = makeAnime({
+      status: "RELEASING",
+      nextEpisodeNumber: null,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 12,
+    });
+
+    expect(resolveNextEpisodeLink(releasing, ["Crunchyroll"])).toBeNull();
+  });
+
+  it("targets episode one for a never-watched finished series", () => {
+    const finished = makeAnime({
+      status: "FINISHED",
+      nextEpisodeNumber: null,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 0,
+      streamingEpisodes: [
+        { title: "Episode 1 - Start", url: "https://www.crunchyroll.com/watch/example-1", site: "Crunchyroll" },
+        { title: "Episode 12 - Finale", url: CRUNCHYROLL_12, site: "Crunchyroll" },
+      ],
+    });
+
+    expect(resolveNextEpisodeLink(finished, ["Crunchyroll"])).toEqual({
+      episodeNumber: 1,
+      link: {
+        url: "https://www.crunchyroll.com/watch/example-1",
+        source: "streaming",
+        site: "Crunchyroll",
+      },
+    });
+  });
+
+  it("offers the next number without a link when counts or episode links are unknown", () => {
+    const unknown = makeAnime({
+      status: "RELEASING",
+      nextEpisodeNumber: null,
+      totalEpisodes: null,
+      lastWatchedEpisode: 3,
+      streamingEpisodes: [
+        { title: "Episode 2 - Old", url: CRUNCHYROLL_12, site: "Crunchyroll" },
+      ],
+    });
+
+    expect(resolveNextEpisodeLink(unknown, ["Crunchyroll"])).toEqual({
+      episodeNumber: 4,
+      link: null,
+    });
+  });
+
+  it("rejects unsafe links and unchecked platforms for the next episode", () => {
+    const anime = makeAnime({
+      nextEpisodeNumber: 13,
+      lastWatchedEpisode: 3,
+      streamingEpisodes: [
+        { title: "Episode 4", url: "http://www.netflix.com/watch/old", site: "Netflix" },
+        { title: "Episode 4", url: CRUNCHYROLL_12, site: "Crunchyroll" },
+      ],
+    });
+
+    expect(resolveEpisodeLink(anime, ["Netflix", "Crunchyroll"], 4)).toEqual({
+      url: CRUNCHYROLL_12,
+      source: "streaming",
+      site: "Crunchyroll",
+    });
+    expect(resolveNextEpisodeLink(anime, ["Netflix"])).toEqual({
+      episodeNumber: 4,
+      link: null,
+    });
+    expect(resolveEpisodeLink(anime, ["Crunchyroll"], 0)).toBeNull();
+    expect(resolveEpisodeLink(anime, ["Crunchyroll"], 4.5)).toBeNull();
+  });
 });
 
 describe("orderPlatformLinks", () => {

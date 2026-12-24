@@ -22,12 +22,13 @@ AniList, get notified when new episodes air, and open available streaming links.
 - Choose **Notify only favorites** in Settings to send notifications only for favorited followed anime.
 - Choose a **Notify me** delay in Settings (**As soon as it airs**, **1h**, **3h**, **6h**, or **1 day later**) and override it per followed anime from its details sheet, with **Use default** falling back to the global setting.
 - Track upcoming episodes with live countdowns; countdowns always show the real air time, not the delayed notification time.
+- Track watched episodes for each followed anime: set the last watched episode from the details sheet with minus/plus buttons, a numeric input, or **Mark all as watched** with undo. Followed and upcoming cards show pending counts and a small progress bar without changing notifications or Home ordering, and unfollowing warns before clearing progress.
 - Receive one native notification per new episode on the first check at or after the episode's air time plus delay, so delivery timing is approximate and depends on the check interval. Delayed episodes stay pending across checks and restarts, and episodes aired while muted or filtered out are recorded as skipped so changing controls later never replays them.
 - Review delivered episode notifications, mark them as read, or hide them without losing duplicate-prevention history.
-- Open AniList-listed streaming platform series pages and latest aired episode links when provided.
+- Open a saved manual link or the next unwatched episode link when provided, falling back to AniList-listed platform series pages without claiming a specific episode. After opening a watch link, AniPing offers to mark that episode as watched but never does so automatically; when nothing is pending, details show **Up to date**.
 - Choose preferred platforms (including **Other platforms**) or save a manual `https` watch link.
 - Configure notification delay, check interval, notifications, language, and start-with-system behavior.
-- Export and import validated JSON backups (up to 5 MiB, versions 1–8 supported).
+- Export and import validated JSON backups (up to 5 MiB, versions 1–9 supported).
 - Use a theme-matched custom title bar with minimize, maximize/restore, close, and drag controls.
 - Collapse the sidebar into an icon-only rail (click the logo or press `Ctrl+B`).
 - Keep AniPing running in the system tray when the window is closed.

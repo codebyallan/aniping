@@ -14,13 +14,14 @@ import type { AnimeMetadata } from "@/types/domain";
 
 interface SearchPageProps {
   followedIds: ReadonlySet<number>;
+  watchedProgressById: ReadonlyMap<number, number>;
   onFollow: (anime: AnimeMetadata) => Promise<void>;
   onUnfollow: (id: number) => Promise<void>;
 }
 
 const SEARCH_INPUT_ID = "anime-search-input";
 
-export function SearchPage({ followedIds, onFollow, onUnfollow }: SearchPageProps) {
+export function SearchPage({ followedIds, watchedProgressById, onFollow, onUnfollow }: SearchPageProps) {
   const search = useAnimeSearch();
   const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set());
   const mountedRef = useRef(true);
@@ -171,6 +172,7 @@ export function SearchPage({ followedIds, onFollow, onUnfollow }: SearchPageProp
                 key={anime.id}
                 anime={anime}
                 isFollowed={followedIds.has(anime.id)}
+                hasWatchedProgress={(watchedProgressById.get(anime.id) ?? 0) > 0}
                 busy={pendingIds.has(anime.id)}
                 onFollow={handleFollow}
                 onUnfollow={handleUnfollow}

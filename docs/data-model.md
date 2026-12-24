@@ -38,8 +38,13 @@ notification history survives and re-following cannot replay old episodes.
 | `next_episode_number` | INTEGER NULL | from `nextAiringEpisode` |
 | `next_episode_airing_at` | INTEGER NULL | Unix seconds |
 | `streaming_episodes` | TEXT NOT NULL DEFAULT '[]' | JSON array, see below |
+| `platform_links` | TEXT NOT NULL DEFAULT '[]' | JSON array of enabled streaming platform links |
 | `manual_watch_url` | TEXT NULL | validated `https` |
 | `is_following` | INTEGER NOT NULL DEFAULT 1 | 0/1 |
+| `is_favorite` | INTEGER NOT NULL DEFAULT 0 | 0/1; cleared on unfollow and preserved across metadata refreshes |
+| `notifications_muted` | INTEGER NOT NULL DEFAULT 0 | 0/1; cleared on unfollow and preserved across metadata refreshes |
+| `notification_delay_minutes` | INTEGER NULL | `NULL` uses the global delay; otherwise `0`, `60`, `180`, `360`, or `1440`; cleared on unfollow |
+| `last_watched_episode` | INTEGER NOT NULL DEFAULT 0 | 0–20000; last watched episode; cleared on unfollow and preserved across metadata refreshes |
 | `followed_at` | INTEGER NOT NULL | Unix seconds |
 | `followed_at_episode` | INTEGER NULL | latest aired episode when followed; notification baseline |
 | `updated_at` | INTEGER NOT NULL | Unix seconds |
@@ -82,8 +87,10 @@ Key/value table. Values are JSON-encoded strings validated by the settings schem
 | --- | --- | --- |
 | `language` | string | `"en-US"` |
 | `notifications_enabled` | boolean | `true` |
+| `notify_only_favorites` | boolean | `false` |
+| `notification_delay_minutes` | integer | `0` (as soon as it airs); `60`, `180`, `360`, or `1440` |
 | `check_interval_minutes` | integer 15–1440 | `60` |
-| `preferred_platforms` | string[] | `["Crunchyroll", "Netflix"]` |
+| `preferred_platforms` | string[] | `["Crunchyroll", "Netflix", "Other platforms"]` |
 | `start_with_system` | boolean | `false` |
 
 Missing or invalid settings fall back to defaults individually and are rewritten on next save.
@@ -96,29 +103,39 @@ SQL in `src-tauri/migrations/*.sql` via `include_str!`.
 - `1` – initial schema, indexes.
 - `2` – index on `episode_notifications(anime_id, notified_at DESC)` for history lookups.
 - `3` – notification delivery status, marking old enabled rows as unknown and disabled rows as skipped.
+- `4` – store AniList streaming platform links on anime rows.
+- `5` – notification read and hidden state.
+- `6` – include **Other platforms** in non-empty saved platform preferences.
+- `7` – favorite flag for followed anime.
+- `8` – per-anime notification mute flag.
+- `9` – notification delay settings, per-anime overrides, and pending notification air times.
+- `10` – last watched episode per anime (integer 0–20000, default 0).
 
 The plugin records applied versions in `_sqlx_migrations`. Migration tests apply all
-migrations to an in-memory SQLite database and assert the resulting tables, indexes and
-version rows.
+migrations to an in-memory SQLite database and assert the resulting tables, indexes,
+constraints, and version rows.
 
 ## Backup format
 
 ```json
 {
   "app": "aniping",
-  "version": 2,
+  "version": 9,
   "exportedAt": "2026-12-21T18:00:00.000Z",
-  "anime": [ { "...": "anime row fields" } ],
+  "anime": [ { "...": "anime row fields including lastWatchedEpisode" } ],
   "notifications": [ { "animeId": 21, "episodeNumber": 1180, "notifiedAt": 1798000000, "delivered": 1, "deliveryStatus": "delivered" } ],
-  "settings": { "language": "en-US", "notifications_enabled": true, "check_interval_minutes": 60, "preferred_platforms": ["Crunchyroll"], "start_with_system": false }
+  "settings": { "language": "en-US", "notifications_enabled": true, "notify_only_favorites": false, "notification_delay_minutes": 0, "check_interval_minutes": 60, "preferred_platforms": ["Crunchyroll"], "start_with_system": false }
 }
 ```
 
 Rules:
 
 - Maximum file size 5 MiB, maximum 500 anime and 5000 notification rows.
-- Current exports use the `aniping` app marker. Versions `1` and `2` remain accepted, including
-  older marker values, so backups created before the AniPing rebrand can still be imported.
+- Current exports use the `aniping` app marker and version 9. Versions `1` through `8` remain
+  accepted, including older marker values, so backups created before the AniPing rebrand or
+  newer features can still be imported.
+- Older backups without watched progress default `lastWatchedEpisode` to `0`; version 9
+  backups preserve values in the 0–20000 range.
 - `settings.language` is `en-US` or `pt-BR`. If it is missing in a version 1 backup, it defaults
   to `en-US`.
 - `deliveryStatus` preserves notification retry state in version 2 exports; version 1 backups

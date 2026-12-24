@@ -71,11 +71,15 @@ export const animeMetadataSchema = z.object({
 });
 export type AnimeMetadata = z.infer<typeof animeMetadataSchema>;
 
+export const watchedEpisodeSchema = z.number().int().min(0).max(20_000);
+export type WatchedEpisode = z.infer<typeof watchedEpisodeSchema>;
+
 export interface Anime extends AnimeMetadata {
   manualWatchUrl: string | null;
   isFavorite: boolean;
   notificationsMuted: boolean;
   notificationDelayMinutes: NotificationDelayMinutes | null;
+  lastWatchedEpisode: number;
   followedAt: number;
   followedAtEpisode: number | null;
   updatedAt: number;

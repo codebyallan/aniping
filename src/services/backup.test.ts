@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 8,
+    version: 9,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -99,7 +99,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 7 and current version 8 backups", () => {
+  it("accepts legacy versions 1 through 8 and current version 9 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -113,9 +113,41 @@ describe("backup validation", () => {
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 5 })).version).toBe(5);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 6 })).version).toBe(6);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 7 })).version).toBe(7);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 9 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 8 })).version).toBe(8);
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 9 })).version).toBe(9);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 10 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("defaults watched progress in old backups and preserves it in current ones", () => {
+    const current = makeBackup();
+    const currentAnime = current.anime[0];
+    if (currentAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    currentAnime.lastWatchedEpisode = 11;
+    expect(parseBackupText(JSON.stringify(current)).anime[0]?.lastWatchedEpisode).toBe(11);
+
+    const legacy = makeBackup();
+    const legacyAnime = legacy.anime[0];
+    if (legacyAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    legacy.version = 8;
+    const { lastWatchedEpisode: _watched, ...legacyAnimeFields } = legacyAnime;
+    expect(
+      parseBackupText(JSON.stringify({ ...legacy, anime: [legacyAnimeFields] })).anime[0]
+        ?.lastWatchedEpisode,
+    ).toBe(0);
+
+    const invalid = makeBackup();
+    const invalidAnime = invalid.anime[0];
+    if (invalidAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    invalidAnime.lastWatchedEpisode = 20_001;
+    expect(() => parseBackupText(JSON.stringify(invalid))).toThrow(BackupError);
   });
 
   it("defaults notification delays in old backups and preserves them in current ones", () => {

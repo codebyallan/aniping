@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Add watched-episode tracking for followed anime with a persisted last watched episode: the details sheet shows watched progress, a progress bar, minus/plus and numeric controls, and **Mark all as watched** with undo; followed and upcoming cards show pending counts and a small progress bar without changing notifications or Home ordering.
+- Target the next unwatched episode in watch links (saved manual link first), fall back to platform series pages without claiming a specific episode, show **Up to date** when nothing is pending, and offer to mark an opened episode as watched without ever marking it automatically.
+- Add database migration `0010_add_watched_episode.sql` and include watched progress in version 9 backups while keeping older backups importable; metadata refreshes preserve progress, and unfollowing warns before clearing it.
 - Add a global **Notify me** delay setting (as soon as it airs by default, 1h, 3h, 6h, or 1 day later) with a per-anime override and **Use default** option in the details sheet.
 - Add database migration `0009_add_notification_delay.sql` for the global delay setting, per-anime overrides, and pending notification air times.
 - Add per-anime **Mute notifications** toggle to the details sheet and a small muted indicator on followed and upcoming cards without changing countdowns or Home ordering.

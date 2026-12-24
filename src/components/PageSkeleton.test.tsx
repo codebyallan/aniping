@@ -37,7 +37,7 @@ describe("DelayedPageSkeleton", () => {
 
     expect(container.querySelectorAll(".border-dashed")).toHaveLength(2);
     expect(container.querySelector('[class*="h-[310px]"]')).toBeNull();
-    expect(container.querySelector('[class*="h-[296px]"]')).toBeNull();
+    expect(container.querySelector('[class*="h-[320px]"]')).toBeNull();
   });
 
   it("uses data skeletons when the page already has data", () => {
@@ -52,7 +52,7 @@ describe("DelayedPageSkeleton", () => {
 
     expect(container.querySelectorAll(".border-dashed")).toHaveLength(0);
     expect(container.querySelector('[class*="h-[310px]"]')).not.toBeNull();
-    expect(container.querySelector('[class*="h-[296px]"]')).not.toBeNull();
+    expect(container.querySelector('[class*="h-[320px]"]')).not.toBeNull();
   });
 
   it("uses the search empty-state skeleton instead of result cards", () => {

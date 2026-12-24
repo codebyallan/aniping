@@ -27,6 +27,7 @@ function renderSheet(anime: Anime, overrides: Partial<Parameters<typeof AnimeDet
     onToggleFavorite: vi.fn().mockResolvedValue(undefined),
     onToggleMuted: vi.fn().mockResolvedValue(undefined),
     onSetNotificationDelay: vi.fn().mockResolvedValue(undefined),
+    onSetLastWatchedEpisode: vi.fn().mockResolvedValue(undefined),
     onSaveManualLink: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -106,19 +107,21 @@ describe("AnimeDetailsSheet", () => {
   it("uses the preferred streaming platform for the latest aired episode", async () => {
     const anime = makeAnime({
       nextEpisodeNumber: 13,
+      lastWatchedEpisode: 11,
       streamingEpisodes: sampleStreamingEpisodes,
     });
     renderSheet(anime);
     const user = userEvent.setup();
 
     expect(screen.getByText(ui.details.watchSourceStreaming("Netflix"))).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: ui.details.watchEpisode }));
+    await user.click(screen.getByRole("button", { name: ui.details.watchEpisodeNumber(12) }));
     expect(openMock).toHaveBeenCalledWith("https://www.netflix.com/watch/example-12");
   });
 
   it("uses the latest episode link from a checked platform after reopening with updated settings", async () => {
     const anime = makeAnime({
       nextEpisodeNumber: 13,
+      lastWatchedEpisode: 11,
       streamingEpisodes: sampleStreamingEpisodes,
       platformLinks: [
         { site: "Netflix", url: "https://www.netflix.com/title/one-piece", language: null },
@@ -136,7 +139,7 @@ describe("AnimeDetailsSheet", () => {
     expect(screen.queryByRole("button", { name: ui.details.openPlatformSeries("Netflix") })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.details.openPlatformSeries("Crunchyroll") })).toBeInTheDocument();
     expect(screen.getByText(ui.details.watchSourceStreaming("Crunchyroll"))).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: ui.details.watchEpisode }));
+    await user.click(screen.getByRole("button", { name: ui.details.watchEpisodeNumber(12) }));
     expect(openMock).toHaveBeenCalledWith("https://www.crunchyroll.com/watch/example-12");
   });
 
@@ -200,7 +203,7 @@ describe("AnimeDetailsSheet", () => {
 
     await user.click(screen.getByRole("button", { name: ui.details.showOtherPlatforms }));
     expect(screen.getByRole("button", { name: ui.details.openPlatformSeries("HIDIVE") })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: ui.details.watchEpisode })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.watchEpisodeNumber(1) })).not.toBeInTheDocument();
     expect(screen.getByText(ui.details.showOtherPlatformsDescription)).toBeInTheDocument();
   });
 
@@ -208,6 +211,7 @@ describe("AnimeDetailsSheet", () => {
     const anime = makeAnime({
       manualWatchUrl: "https://example.com/manual",
       nextEpisodeNumber: 13,
+      lastWatchedEpisode: 11,
       streamingEpisodes: sampleStreamingEpisodes,
     });
     const { onSaveManualLink } = renderSheet(anime);
@@ -216,7 +220,7 @@ describe("AnimeDetailsSheet", () => {
     expect(screen.getByText(ui.details.watchSourceManual)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: ui.details.openManualLink }));
     expect(openMock).toHaveBeenCalledWith("https://example.com/manual");
-    await user.click(screen.getByRole("button", { name: ui.details.watchEpisode }));
+    await user.click(screen.getByRole("button", { name: ui.details.watchEpisodeNumber(12) }));
     expect(openMock).toHaveBeenLastCalledWith("https://www.netflix.com/watch/example-12");
 
     const input = screen.getByLabelText(ui.details.manualLinkLabel);
@@ -241,6 +245,7 @@ describe("AnimeDetailsSheet", () => {
     const anime = makeAnime({
       manualWatchUrl: "https://example.com/manual",
       nextEpisodeNumber: 13,
+      lastWatchedEpisode: 11,
       streamingEpisodes: sampleStreamingEpisodes,
       platformLinks: [
         {
@@ -268,7 +273,7 @@ describe("AnimeDetailsSheet", () => {
 
     expect(labels).toEqual([
       ui.details.openManualLink,
-      ui.details.watchEpisode,
+      ui.details.watchEpisodeNumber(12),
       ui.details.openPlatformSeries("Netflix"),
       ui.details.openPlatformSeries("Crunchyroll"),
       ui.details.viewOnAniList,
@@ -317,6 +322,148 @@ describe("AnimeDetailsSheet", () => {
     await user.click(screen.getByRole("button", { name: ui.details.unfollowAction("One Piece") }));
     expect(props.onUnfollow).toHaveBeenCalledWith(21);
     expect(props.onFollow).not.toHaveBeenCalled();
+  });
+
+  it("shows up to date for a finished series with every episode watched", () => {
+    renderSheet(
+      makeAnime({
+        status: "FINISHED",
+        nextEpisodeNumber: null,
+        nextEpisodeAiringAt: null,
+        totalEpisodes: 12,
+        lastWatchedEpisode: 12,
+        streamingEpisodes: sampleStreamingEpisodes,
+      }),
+    );
+
+    expect(screen.getByText(ui.details.upToDate)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.watchEpisode })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.watchEpisodeNumber(12) })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.markEpisodeWatched(12) })).not.toBeInTheDocument();
+  });
+
+  it("targets episode one for a never-watched finished series", () => {
+    const anime = makeAnime({
+      status: "FINISHED",
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 0,
+      streamingEpisodes: [
+        { title: "Episode 1 - Start", url: "https://www.crunchyroll.com/watch/example-1", site: "Crunchyroll" },
+        { title: "Episode 12 - Finale", url: "https://www.crunchyroll.com/watch/example-12", site: "Crunchyroll" },
+      ],
+    });
+    renderSheet(anime);
+
+    expect(screen.getByText(ui.details.watchedOf(0, 12))).toBeInTheDocument();
+    expect(screen.getByText(ui.anime.toWatch(12))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.details.watchEpisodeNumber(1) })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.upToDate })).not.toBeInTheDocument();
+  });
+
+  it("opens the platform series page without claiming the episode when no exact link exists", async () => {
+    const anime = makeAnime({
+      status: "FINISHED",
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 0,
+      streamingEpisodes: [
+        { title: "Episode 12 - Finale", url: "https://www.crunchyroll.com/watch/example-12", site: "Crunchyroll" },
+      ],
+      platformLinks: [
+        { site: "Netflix", url: "https://www.netflix.com/title/one-piece", language: null },
+      ],
+    });
+    renderSheet(anime, { preferredPlatforms: ["Netflix"] });
+    const user = userEvent.setup();
+
+    expect(screen.queryByRole("button", { name: ui.details.watchEpisodeNumber(1) })).not.toBeInTheDocument();
+    const seriesButton = screen.getByRole("button", { name: ui.details.openPlatformSeries("Netflix") });
+    expect(seriesButton).not.toHaveTextContent(/episode|episódio/i);
+    await user.click(seriesButton);
+    expect(openMock).toHaveBeenCalledWith("https://www.netflix.com/title/one-piece");
+    expect(screen.queryByRole("button", { name: ui.details.markEpisodeWatched(1) })).not.toBeInTheDocument();
+  });
+
+  it("offers to mark episode N as watched after opening a watch link but never marks automatically", async () => {
+    const anime = makeAnime({
+      nextEpisodeNumber: 13,
+      lastWatchedEpisode: 11,
+      streamingEpisodes: sampleStreamingEpisodes,
+    });
+    const props = renderSheet(anime);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.details.watchEpisodeNumber(12) }));
+    expect(openMock).toHaveBeenCalledWith("https://www.netflix.com/watch/example-12");
+    expect(props.onSetLastWatchedEpisode).not.toHaveBeenCalled();
+
+    const markButton = await screen.findByRole("button", {
+      name: ui.details.markEpisodeWatched(12),
+    });
+    await user.click(markButton);
+    expect(props.onSetLastWatchedEpisode).toHaveBeenCalledWith(21, 12);
+  });
+
+  it("shows progress for unknown counts without inventing totals or pending numbers", () => {
+    renderSheet(
+      makeAnime({
+        status: "RELEASING",
+        nextEpisodeNumber: null,
+        nextEpisodeAiringAt: null,
+        totalEpisodes: null,
+        lastWatchedEpisode: 3,
+        streamingEpisodes: [],
+        platformLinks: [
+          { site: "Netflix", url: "https://www.netflix.com/title/one-piece", language: null },
+        ],
+      }),
+      { preferredPlatforms: ["Netflix"] },
+    );
+
+    expect(screen.getByText(ui.details.watchedUnknownTotal(3))).toBeInTheDocument();
+    expect(screen.queryByText(ui.details.watchedOf(3, 3))).not.toBeInTheDocument();
+    expect(screen.queryByText(ui.anime.toWatch(3))).not.toBeInTheDocument();
+    const progressbar = screen.getByRole("progressbar", { name: ui.anime.watchProgressLabel });
+    expect(progressbar).not.toHaveAttribute("aria-valuemax");
+    expect(progressbar).not.toHaveAttribute("aria-valuenow");
+    expect(
+      screen.getByRole("button", { name: ui.details.openPlatformSeries("Netflix") }),
+    ).toBeInTheDocument();
+  });
+
+  it("warns before unfollowing an anime with watched progress and allows cancelling", async () => {
+    const anime = makeAnime({ lastWatchedEpisode: 5 });
+    const props = renderSheet(anime);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.details.unfollowAction("One Piece") }));
+    expect(screen.getByRole("alert")).toHaveTextContent(ui.details.unfollowProgressWarning);
+    expect(props.onUnfollow).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: ui.common.cancel }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(props.onUnfollow).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: ui.details.unfollowAction("One Piece") }));
+    await user.click(screen.getByRole("button", { name: ui.details.unfollowProgressConfirm }));
+    expect(props.onUnfollow).toHaveBeenCalledWith(21);
+  });
+
+  it("shows watched progress controls only for followed anime", () => {
+    const unfollowed = renderSheet(makeAnime({ lastWatchedEpisode: 5 }), { isFollowed: false });
+    expect(
+      screen.queryByRole("region", { name: ui.details.watchProgressTitle }),
+    ).not.toBeInTheDocument();
+    unfollowed.unmount();
+
+    renderSheet(makeAnime({ lastWatchedEpisode: 5 }));
+    expect(
+      screen.getByRole("region", { name: ui.details.watchProgressTitle }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.details.markAllWatched })).toBeInTheDocument();
   });
 
   it("reports a failed follow action with an error toast", async () => {

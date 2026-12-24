@@ -2,12 +2,14 @@ import { BellOff, Clock, Tv2 } from "lucide-react";
 
 import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
+import { WatchProgressMeter } from "@/components/WatchProgressMeter";
 import { Badge } from "@/components/ui/badge";
 import { ui } from "@/i18n";
 import { primaryTitle, secondaryTitle } from "@/lib/anime";
 import { countdownValue } from "@/lib/countdown";
 import { formatAiringDate } from "@/lib/datetime";
 import { getCountdown } from "@/services/countdown";
+import { getWatchProgress } from "@/services/watchProgress";
 import type { Anime } from "@/types/domain";
 
 export type UpcomingAnime = Anime & { nextEpisodeAiringAt: number };
@@ -24,6 +26,7 @@ export function UpcomingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }: 
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
   const countdown = getCountdown(anime.nextEpisodeAiringAt, nowMs);
+  const progress = getWatchProgress(anime);
   const imageUrl = anime.bannerUrl ?? anime.coverUrl;
   const episodeLabel =
     anime.nextEpisodeNumber !== null ? ui.anime.nextEpisode(anime.nextEpisodeNumber) : ui.anime.status[anime.status];
@@ -58,6 +61,14 @@ export function UpcomingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }: 
 
         <div className="mt-auto rounded-xl border border-primary/20 bg-primary/[0.07] px-3 py-2.5">
           <p className="text-xs font-semibold text-foreground/90">{episodeLabel}</p>
+          {progress.remaining !== null && progress.remaining > 0 ? (
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="shrink-0 text-[11px] font-medium text-primary">
+                {ui.anime.toWatch(progress.remaining)}
+              </span>
+              <WatchProgressMeter watched={progress.watched} max={progress.barMax} className="h-1" />
+            </div>
+          ) : null}
           {countdown.kind === "available" ? (
             <p className="mt-1.5 text-sm font-bold text-success">{countdownValue(countdown)}</p>
           ) : (

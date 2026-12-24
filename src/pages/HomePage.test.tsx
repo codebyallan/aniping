@@ -45,7 +45,7 @@ describe("HomePage", () => {
     expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
     expect(document.querySelectorAll(".border-dashed")).toHaveLength(0);
     expect(document.querySelector('[class*="h-[310px]"]')).not.toBeNull();
-    expect(document.querySelector('[class*="h-[296px]"]')).not.toBeNull();
+    expect(document.querySelector('[class*="h-[320px]"]')).not.toBeNull();
   });
 
   it("shows an error state with retry when loading failed and nothing is stored", async () => {
@@ -329,6 +329,82 @@ describe("HomePage", () => {
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual(["Loud Show", "Muted Show"]);
+  });
+
+  it("shows pending counts and progress bars on cards without changing Home ordering", () => {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const alpha = makeAnime({
+      id: 1,
+      titleRomaji: "Alpha",
+      titleEnglish: "Alpha",
+      nextEpisodeNumber: 5,
+      nextEpisodeAiringAt: nowSeconds + 3600,
+      totalEpisodes: null,
+      lastWatchedEpisode: 2,
+    });
+    const beta = makeAnime({
+      id: 2,
+      titleRomaji: "Beta",
+      titleEnglish: "Beta",
+      status: "FINISHED",
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 12,
+    });
+    const gamma = makeAnime({
+      id: 3,
+      titleRomaji: "Gamma",
+      titleEnglish: "Gamma",
+      status: "FINISHED",
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 0,
+    });
+
+    render(
+      <HomePage
+        following={[beta, gamma, alpha]}
+        loading={false}
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const followingList = screen.getByRole("list", { name: ui.home.carouselLabelFollowing });
+    expect(
+      within(followingList)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Beta", "Gamma", "Alpha"]);
+    expect(within(followingList).getByText(ui.anime.toWatch(2))).toBeInTheDocument();
+    expect(within(followingList).getByText(ui.anime.toWatch(12))).toBeInTheDocument();
+    expect(within(followingList).queryByText(ui.anime.toWatch(0))).not.toBeInTheDocument();
+
+    const followingBars = within(followingList).getAllByRole("progressbar", {
+      name: ui.anime.watchProgressLabel,
+    });
+    expect(followingBars).toHaveLength(2);
+    expect(followingBars[0]).toHaveAttribute("aria-valuemax", "12");
+    expect(followingBars[0]).toHaveAttribute("aria-valuenow", "0");
+    expect(followingBars[1]).toHaveAttribute("aria-valuemax", "4");
+    expect(followingBars[1]).toHaveAttribute("aria-valuenow", "2");
+
+    const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
+    expect(
+      within(upcomingList)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Alpha"]);
+    expect(within(upcomingList).getByText(ui.anime.toWatch(2))).toBeInTheDocument();
+    expect(within(upcomingList).getByRole("progressbar", { name: ui.anime.watchProgressLabel })).toHaveAttribute(
+      "aria-valuenow",
+      "2",
+    );
   });
 
   it("toggles favorite from cards without opening details or starting a carousel drag", async () => {

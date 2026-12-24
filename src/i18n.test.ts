@@ -33,4 +33,24 @@ describe("localization", () => {
     expect(ui.details.muteNotificationsLabel).toBe("Mute notifications");
     expect(ui.settings.notifications.notifyOnlyFavoritesLabel).toBe("Notify only favorites");
   });
+
+  it("pluralizes watched-progress and pending labels in both languages", () => {
+    setLanguage("en-US");
+    expect(ui.anime.toWatch(1)).toBe("1 to watch");
+    expect(ui.anime.toWatch(3)).toBe("3 to watch");
+    expect(ui.details.watchedOf(1, 12)).toBe("Watched 1 of 12");
+    expect(ui.details.watchedOf(3, 12)).toBe("Watched 3 of 12");
+    expect(ui.details.watchedUnknownTotal(1)).toBe("Watched 1 episode");
+    expect(ui.details.watchedUnknownTotal(3)).toBe("Watched 3 episodes");
+    expect(ui.details.markEpisodeWatched(4)).toBe("Mark episode 4 as watched");
+
+    setLanguage("pt-BR");
+    expect(ui.anime.toWatch(1)).toBe("1 para assistir");
+    expect(ui.anime.toWatch(3)).toBe("3 para assistir");
+    expect(ui.details.watchedOf(1, 12)).toBe("Assistido 1 de 12");
+    expect(ui.details.watchedOf(3, 12)).toBe("Assistidos 3 de 12");
+    expect(ui.details.watchedUnknownTotal(1)).toBe("1 episódio assistido");
+    expect(ui.details.watchedUnknownTotal(3)).toBe("3 episódios assistidos");
+    expect(ui.details.markEpisodeWatched(4)).toBe("Marcar episódio 4 como assistido");
+  });
 });

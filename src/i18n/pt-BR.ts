@@ -107,6 +107,26 @@ export const ptBR = {
     noSynopsis: "Sinopse não disponível.",
     watchLinksLabel: "Links para assistir",
     watchEpisode: "Assistir episódio",
+    watchEpisodeNumber: (episode: number) => `Assistir episódio ${String(episode)}`,
+    upToDate: "Em dia",
+    markEpisodeWatched: (episode: number) =>
+      `Marcar episódio ${String(episode)} como assistido`,
+    markEpisodeSuccess: "Episódio marcado como assistido.",
+    watchProgressTitle: "Progresso de episódios",
+    watchedOf: (watched: number, total: number) =>
+      `${watched === 1 ? "Assistido" : "Assistidos"} ${String(watched)} de ${String(total)}`,
+    watchedUnknownTotal: (watched: number) =>
+      watched === 1 ? "1 episódio assistido" : `${String(watched)} episódios assistidos`,
+    decreaseWatched: "Diminuir último episódio assistido",
+    increaseWatched: "Aumentar último episódio assistido",
+    watchedInputLabel: "Último episódio assistido",
+    markAllWatched: "Marcar todos como assistidos",
+    markAllWatchedDone: "Todos os episódios exibidos marcados como assistidos.",
+    undoMarkAllWatched: "Desfazer marcar todos como assistidos",
+    watchProgressError: "Não foi possível atualizar o progresso de episódios.",
+    unfollowProgressWarning:
+      "Deixar de acompanhar apaga seu progresso de episódios assistidos deste anime.",
+    unfollowProgressConfirm: "Deixar de acompanhar e apagar progresso",
     openManualLink: "Abrir link manual salvo",
     openPlatformSeries: (platform: string) => `Abrir página da série em ${platform}`,
     viewOnAniList: "Ver no AniList",
@@ -276,6 +296,9 @@ export const ptBR = {
   anime: {
     genresLabel: "Gêneros",
     notificationsMuted: "Notificações silenciadas",
+    watchProgressLabel: "Progresso de episódios assistidos",
+    toWatch: (count: number) =>
+      count === 1 ? "1 para assistir" : `${String(count)} para assistir`,
     score: (score: number) => `${String(score)}%`,
     duration: (minutes: number) => `${String(minutes)} min`,
     episode: (episode: number) => `Episódio ${String(episode)}`,

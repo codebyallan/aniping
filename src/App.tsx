@@ -59,6 +59,13 @@ function App() {
     () => new Set(followingController.following.map((anime) => anime.id)),
     [followingController.following],
   );
+  const watchedProgressById = useMemo(
+    () =>
+      new Map(
+        followingController.following.map((anime) => [anime.id, anime.lastWatchedEpisode]),
+      ),
+    [followingController.following],
+  );
   const hasUpcomingEpisodes = followingController.following.some(
     (anime) => anime.nextEpisodeAiringAt !== null,
   );
@@ -118,6 +125,7 @@ function App() {
                   {page === "search" ? (
                     <SearchPage
                       followedIds={followedIds}
+                      watchedProgressById={watchedProgressById}
                       onFollow={followingController.follow}
                       onUnfollow={followingController.unfollow}
                     />
@@ -162,6 +170,7 @@ function App() {
               onToggleFavorite={followingController.setFavorite}
               onToggleMuted={followingController.setNotificationsMuted}
               onSetNotificationDelay={followingController.setNotificationDelay}
+              onSetLastWatchedEpisode={followingController.setLastWatchedEpisode}
               onSaveManualLink={followingController.saveManualLink}
             />
           </Suspense>

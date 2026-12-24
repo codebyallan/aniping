@@ -7,6 +7,7 @@ import {
   listFollowing,
   refreshAnime,
   setAnimeFavorite,
+  setAnimeLastWatchedEpisode,
   setAnimeNotificationDelay,
   setAnimeNotificationsMuted,
   setManualWatchUrl,
@@ -72,6 +73,9 @@ describe("animeRepository", () => {
     expect(query).toContain(
       "notification_delay_minutes = CASE WHEN anime.is_following = 1 THEN anime.notification_delay_minutes ELSE NULL END",
     );
+    expect(query).toContain(
+      "last_watched_episode = CASE WHEN anime.is_following = 1 THEN anime.last_watched_episode ELSE 0 END",
+    );
     expect(values).toHaveLength(24);
     expect(values?.[0]).toBe(21);
     expect(values?.[14]).toBe(JSON.stringify(makeAnimeMetadata().genres));
@@ -93,7 +97,7 @@ describe("animeRepository", () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it("soft-deletes on unfollow, clears favorite and mute, and keeps the row for history", async () => {
+  it("soft-deletes on unfollow, clears favorite, mute, delay and watched progress, and keeps the row for history", async () => {
     const { execute } = mockExecutor();
     execute.mockResolvedValueOnce({ rowsAffected: 1 });
 
@@ -101,10 +105,30 @@ describe("animeRepository", () => {
 
     const [query, values] = execute.mock.calls[0] ?? [];
     expect(query).toContain(
-      "SET is_following = 0, is_favorite = 0, notifications_muted = 0, notification_delay_minutes = NULL",
+      "SET is_following = 0, is_favorite = 0, notifications_muted = 0, notification_delay_minutes = NULL, last_watched_episode = 0",
     );
     expect(query).not.toContain("DELETE");
     expect(values).toEqual([21, 1_700_000_900]);
+  });
+
+  it("updates watched progress only for followed anime and validates its range", async () => {
+    const { execute } = mockExecutor();
+    execute.mockResolvedValueOnce({ rowsAffected: 1 }).mockResolvedValueOnce({ rowsAffected: 1 });
+
+    await setAnimeLastWatchedEpisode(21, 12, 100);
+    expect(execute.mock.calls[0]?.[0]).toContain(
+      "SET last_watched_episode = $2, updated_at = $3 WHERE id = $1 AND is_following = 1",
+    );
+    expect(execute.mock.calls[0]?.[1]).toEqual([21, 12, 100]);
+
+    await setAnimeLastWatchedEpisode(21, 0, 101);
+    expect(execute.mock.calls[1]?.[1]).toEqual([21, 0, 101]);
+
+    execute.mockResolvedValueOnce({ rowsAffected: 0 });
+    await expect(setAnimeLastWatchedEpisode(21, 3, 102)).rejects.toThrow("Anime must be followed");
+    await expect(setAnimeLastWatchedEpisode(21, -1, 103)).rejects.toThrow();
+    await expect(setAnimeLastWatchedEpisode(21, 20_001, 104)).rejects.toThrow();
+    await expect(setAnimeLastWatchedEpisode(21, 1.5, 105)).rejects.toThrow();
   });
 
   it("toggles favorite only for followed anime", async () => {
@@ -178,7 +202,7 @@ describe("animeRepository", () => {
     expect(execute).toHaveBeenLastCalledWith(expect.any(String), [21, null, 11]);
   });
 
-  it("refreshes metadata without touching follow, favorite, or manual link state", async () => {
+  it("refreshes metadata without touching follow, favorite, manual link, delay or watched progress state", async () => {
     const { execute } = mockExecutor();
     execute.mockResolvedValueOnce({ rowsAffected: 1 });
 
@@ -202,6 +226,7 @@ describe("animeRepository", () => {
     expect(query).not.toContain("is_favorite");
     expect(query).not.toContain("notifications_muted");
     expect(query).not.toContain("notification_delay_minutes");
+    expect(query).not.toContain("last_watched_episode");
     expect(query).not.toContain("is_following = 0");
     expect(values).toHaveLength(21);
     expect(values?.[0]).toBe(21);

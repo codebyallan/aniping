@@ -71,6 +71,9 @@ describe("animeRowSchema", () => {
     expect(
       animeRowSchema.safeParse({ ...makeAnimeRow(), notification_delay_minutes: 45 }).success,
     ).toBe(false);
+    expect(animeRowSchema.safeParse({ ...makeAnimeRow(), last_watched_episode: -1 }).success).toBe(false);
+    expect(animeRowSchema.safeParse({ ...makeAnimeRow(), last_watched_episode: 20_001 }).success).toBe(false);
+    expect(animeRowSchema.safeParse({ ...makeAnimeRow(), last_watched_episode: 1.5 }).success).toBe(false);
     expect(animeRowSchema.safeParse({ ...makeAnimeRow(), followed_at: -1 }).success).toBe(false);
   });
 
@@ -91,5 +94,8 @@ describe("animeRowSchema", () => {
       mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ notification_delay_minutes: 360 })))
         .notificationDelayMinutes,
     ).toBe(360);
+    expect(mapAnimeRow(animeRowSchema.parse(makeAnimeRow({ last_watched_episode: 12 }))).lastWatchedEpisode).toBe(
+      12,
+    );
   });
 });

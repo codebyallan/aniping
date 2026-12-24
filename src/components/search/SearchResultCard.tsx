@@ -1,4 +1,5 @@
-import { Check, Plus, Star, Tv2 } from "lucide-react";
+import { AlertTriangle, Check, Plus, Star, Tv2 } from "lucide-react";
+import { useState } from "react";
 
 import { CoverImage } from "@/components/CoverImage";
 import { Badge } from "@/components/ui/badge";
@@ -11,15 +12,24 @@ import type { AnimeMetadata } from "@/types/domain";
 interface SearchResultCardProps {
   anime: AnimeMetadata;
   isFollowed: boolean;
+  hasWatchedProgress: boolean;
   busy: boolean;
   onFollow: (anime: AnimeMetadata) => void;
   onUnfollow: (anime: AnimeMetadata) => void;
 }
 
 /** One search result. Purely presentational: all data and callbacks come from props. */
-export function SearchResultCard({ anime, isFollowed, busy, onFollow, onUnfollow }: SearchResultCardProps) {
+export function SearchResultCard({
+  anime,
+  isFollowed,
+  hasWatchedProgress,
+  busy,
+  onFollow,
+  onUnfollow,
+}: SearchResultCardProps) {
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
+  const [confirmUnfollow, setConfirmUnfollow] = useState(false);
 
   const meta: string[] = [];
   if (anime.seasonYear !== null) {
@@ -52,11 +62,16 @@ export function SearchResultCard({ anime, isFollowed, busy, onFollow, onUnfollow
             type="button"
             size="sm"
             variant={isFollowed ? "outline" : "default"}
-            disabled={busy}
+            disabled={busy || confirmUnfollow}
             aria-busy={busy}
             aria-label={actionLabel}
             onClick={() => {
               if (isFollowed) {
+                if (hasWatchedProgress && !confirmUnfollow) {
+                  setConfirmUnfollow(true);
+                  return;
+                }
+                setConfirmUnfollow(false);
                 onUnfollow(anime);
               } else {
                 onFollow(anime);
@@ -95,6 +110,39 @@ export function SearchResultCard({ anime, isFollowed, busy, onFollow, onUnfollow
 
         {anime.synopsis.length > 0 ? (
           <p className="mt-2.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">{anime.synopsis}</p>
+        ) : null}
+
+        {isFollowed && confirmUnfollow ? (
+          <div
+            role="alert"
+            className="mt-3 space-y-2 rounded-lg border border-destructive/30 bg-destructive/[0.08] px-3 py-2.5"
+          >
+            <p className="flex items-start gap-2 text-xs leading-relaxed text-foreground">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+              {ui.details.unfollowProgressWarning}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmUnfollow(false)}
+              >
+                {ui.common.cancel}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setConfirmUnfollow(false);
+                  onUnfollow(anime);
+                }}
+              >
+                {ui.details.unfollowProgressConfirm}
+              </Button>
+            </div>
+          </div>
         ) : null}
       </div>
     </article>
