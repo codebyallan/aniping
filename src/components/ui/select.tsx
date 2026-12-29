@@ -1,7 +1,9 @@
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import type * as React from "react";
+import { useState } from "react";
 
+import { OverlayScrollbar } from "@/components/ui/overlay-scrollbar";
 import { cn } from "@/lib/utils";
 
 const Select = SelectPrimitive.Root;
@@ -31,6 +33,8 @@ function SelectContent({
   position = "popper",
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -43,6 +47,7 @@ function SelectContent({
         {...props}
       >
         <SelectPrimitive.Viewport
+          ref={setViewport}
           className={cn(
             "p-1",
             position === "popper" && "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]",
@@ -50,6 +55,7 @@ function SelectContent({
         >
           {children}
         </SelectPrimitive.Viewport>
+        <OverlayScrollbar viewport={viewport} />
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );

@@ -26,6 +26,43 @@ Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
   value: () => undefined,
 });
 
+// Radix ScrollArea relies on ResizeObserver and pointer capture, which jsdom lacks.
+class ResizeObserverMock implements ResizeObserver {
+  observe(): void {
+    // Resize notifications are not simulated in jsdom.
+  }
+  unobserve(): void {
+    // No-op for the jsdom observer mock.
+  }
+  disconnect(): void {
+    // No-op for the jsdom observer mock.
+  }
+}
+
+Object.defineProperty(globalThis, "ResizeObserver", {
+  writable: true,
+  configurable: true,
+  value: ResizeObserverMock,
+});
+
+Object.defineProperty(Element.prototype, "setPointerCapture", {
+  writable: true,
+  configurable: true,
+  value: () => undefined,
+});
+
+Object.defineProperty(Element.prototype, "releasePointerCapture", {
+  writable: true,
+  configurable: true,
+  value: () => undefined,
+});
+
+Object.defineProperty(Element.prototype, "hasPointerCapture", {
+  writable: true,
+  configurable: true,
+  value: () => false,
+});
+
 // jsdom does not implement matchMedia; components use it for reduced motion.
 Object.defineProperty(window, "matchMedia", {
   writable: true,

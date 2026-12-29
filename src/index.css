@@ -162,6 +162,48 @@
     -webkit-appearance: none;
     margin: 0;
   }
+
+  .app-scrollbar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    width: 10px;
+    padding: 2px;
+    touch-action: none;
+    user-select: none;
+    pointer-events: none;
+    background-color: transparent;
+    opacity: 0;
+    transition:
+      opacity 150ms var(--motion-ease-out),
+      width 150ms var(--motion-ease-out);
+  }
+
+  .app-scrollbar[data-visible="true"]:not([data-overflow="false"]) {
+    pointer-events: auto;
+    opacity: 1;
+  }
+
+  .app-scrollbar:hover,
+  .app-scrollbar[data-dragging="true"] {
+    width: 12px;
+  }
+
+  .app-scrollbar__thumb {
+    flex: 1 1 0%;
+    min-width: 0;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+    transition: background-color 150ms var(--motion-ease-out);
+  }
+
+  .app-scrollbar:hover .app-scrollbar__thumb,
+  .app-scrollbar[data-dragging="true"] .app-scrollbar__thumb {
+    background-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
+  }
 }
 
 @keyframes star-pop {
@@ -340,5 +382,10 @@
   .group:hover .motion-arrow-right,
   .group:focus-visible .motion-arrow-right {
     transform: none;
+  }
+
+  .app-scrollbar,
+  .app-scrollbar__thumb {
+    transition: none;
   }
 }

@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Add a minimal auto-hiding custom vertical scrollbar across page content, details sheet, dialogs, release notes, and select menus, with translucent pink styling, hover/drag emphasis, reduced-motion support, and native scrolling behavior preserved.
+
 ## [0.3.1] - 2026-12-24
 
 ### Fixed

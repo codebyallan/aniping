@@ -7,6 +7,7 @@ import { DelayedPageSkeleton } from "@/components/PageSkeleton";
 import { PageTransition } from "@/components/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { WindowTitleBar } from "@/components/layout/WindowTitleBar";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
 import { useFollowing } from "@/hooks/useFollowing";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -105,7 +106,14 @@ function App() {
             hasUpdate={updaterController.hasUpdate}
             version={updaterController.context?.currentVersion ?? null}
           />
-          <m.main layoutScroll className="min-w-0 flex-1 overflow-y-auto">
+          <ScrollArea
+            className="min-h-0 min-w-0 flex-1"
+            renderViewport={(content) => (
+              <m.main layoutScroll className="size-full overflow-y-auto">
+                {content}
+              </m.main>
+            )}
+          >
             <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
               <Suspense
                 fallback={
@@ -166,7 +174,7 @@ function App() {
                 </PageTransition>
               </Suspense>
             </div>
-          </m.main>
+          </ScrollArea>
         </div>
 
         {displayedAnime !== null ? (

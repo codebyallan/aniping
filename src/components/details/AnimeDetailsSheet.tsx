@@ -10,6 +10,7 @@ import { FavoriteButton } from "@/components/FavoriteButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -172,7 +173,7 @@ export function AnimeDetailsSheet({
             onToggle={(nextFavorite) => onToggleFavorite(anime.id, nextFavorite)}
           />
         ) : null}
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <ScrollArea className="min-h-0 flex-1">
           <div className="relative h-40 w-full shrink-0 overflow-hidden bg-gradient-to-br from-[#3a2748] to-[#241830]">
             {anime.bannerUrl !== null ? <CoverImage src={anime.bannerUrl} fallbackIcon={Tv2} loading="eager" /> : null}
             <div className="absolute inset-0 bg-gradient-to-t from-[#1f1629] via-[#1f1629]/45 to-transparent" />
@@ -421,7 +422,7 @@ export function AnimeDetailsSheet({
               </p>
             )}
           </div>
-        </div>
+        </ScrollArea>
       </SheetContent>
     </Sheet>
   );

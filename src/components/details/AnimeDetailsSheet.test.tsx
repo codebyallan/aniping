@@ -56,6 +56,12 @@ describe("AnimeDetailsSheet", () => {
     const { onClose } = renderSheet(anime);
 
     const dialog = screen.getByRole("dialog");
+    const scrollViewport = dialog.querySelector<HTMLElement>("[data-radix-scroll-area-viewport]");
+    expect(scrollViewport).not.toBeNull();
+    if (scrollViewport !== null) {
+      scrollViewport.scrollTop = 120;
+      expect(scrollViewport.scrollTop).toBe(120);
+    }
     expect(within(dialog).getByRole("heading", { level: 2, name: "One Piece" })).toBeInTheDocument();
     expect(within(dialog).getByText("ONE PIECE")).toBeInTheDocument();
     expect(within(dialog).getByText("ワンピース")).toBeInTheDocument();

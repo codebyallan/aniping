@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NotificationsContentSkeleton } from "@/components/skeletons/NotificationsPageSkeleton";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useNow } from "@/hooks/useNow";
 import type { NotificationsController } from "@/hooks/useNotifications";
 import { ui } from "@/i18n";
@@ -203,25 +204,31 @@ export function NotificationsPage({
       <DialogPrimitive.Root open={confirmClearAll} onOpenChange={setConfirmClearAll}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/70" />
-          <DialogPrimitive.Content className="fixed top-1/2 left-1/2 z-[71] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/10 bg-[#261b30] p-6 shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
-              {ui.notifications.clearAllTitle}
-            </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {ui.notifications.clearAllDescription}
-            </DialogPrimitive.Description>
-            <div className="mt-6 flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setConfirmClearAll(false)}
-              >
-                {ui.common.cancel}
-              </Button>
-              <Button type="button" variant="destructive" onClick={() => void clearNotifications()}>
-                {ui.notifications.confirmClearAll}
-              </Button>
-            </div>
+          <DialogPrimitive.Content className="fixed top-1/2 left-1/2 z-[71] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/10 bg-[#261b30] shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ScrollArea
+              className="overflow-hidden rounded-[inherit]"
+              viewportClassName="max-h-[calc(100vh-2rem)]"
+              contentClassName="p-6"
+            >
+              <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
+                {ui.notifications.clearAllTitle}
+              </DialogPrimitive.Title>
+              <DialogPrimitive.Description className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {ui.notifications.clearAllDescription}
+              </DialogPrimitive.Description>
+              <div className="mt-6 flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setConfirmClearAll(false)}
+                >
+                  {ui.common.cancel}
+                </Button>
+                <Button type="button" variant="destructive" onClick={() => void clearNotifications()}>
+                  {ui.notifications.confirmClearAll}
+                </Button>
+              </div>
+            </ScrollArea>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

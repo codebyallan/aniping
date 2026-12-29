@@ -14,6 +14,7 @@ import { UpdatesContentSkeleton } from "@/components/skeletons/UpdatesPageSkelet
 import { ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { UpdaterController } from "@/hooks/useUpdater";
 import { getLocale, ui } from "@/i18n";
 import { openExternalUrl, type InstallKind } from "@/services/native";
@@ -285,9 +286,15 @@ export function UpdatesPage({ controller }: UpdatesPageProps) {
                     <h3 className="text-sm font-semibold text-foreground">
                       {ui.updates.notesTitle}
                     </h3>
-                    <p className="mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
-                      {check.notes.trim()}
-                    </p>
+                    <ScrollArea
+                      className="mt-1.5 rounded-xl border border-white/[0.06] bg-white/[0.02]"
+                      viewportClassName="max-h-[calc(16rem-2px)]"
+                      contentClassName="px-4 py-3"
+                    >
+                      <p className="text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+                        {check.notes.trim()}
+                      </p>
+                    </ScrollArea>
                   </div>
                 ) : null}
 
