@@ -25,6 +25,7 @@ describe("Sidebar", () => {
 
     expect(screen.getByRole("button", { name: "Início" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Descobrir" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notificações/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Atualizações" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Configurações" })).toBeInTheDocument();
@@ -39,6 +40,7 @@ describe("Sidebar", () => {
 
     expect(screen.getByRole("button", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Discover" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Updates" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
@@ -46,6 +48,11 @@ describe("Sidebar", () => {
       "aria-expanded",
       "true",
     );
+
+    const navLabels = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent?.trim() ?? "");
+    expect(navLabels.indexOf("Discover")).toBe(navLabels.indexOf("Search") + 1);
   });
 
 
@@ -86,7 +93,7 @@ describe("Sidebar", () => {
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("shrink-0", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
     expect(footerText).toHaveClass("w-[199px]", "whitespace-nowrap");
-    expect(screen.getAllByRole("button")).toHaveLength(6);
+    expect(screen.getAllByRole("button")).toHaveLength(7);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
@@ -110,7 +117,7 @@ describe("Sidebar", () => {
 
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(6);
+    expect(screen.getAllByRole("button")).toHaveLength(7);
     expect(screen.getByText(ui.app.tagline)).toBe(tagline);
     expect(brandTextBlock).toHaveAttribute("aria-hidden", "true");
     expect(brandTextBlock).toHaveClass("opacity-0", "pointer-events-none");
@@ -120,6 +127,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(3) })).toBeVisible();
     expect(screen.getByRole("button", { name: ui.nav.home })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.search })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.nav.discover })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.settings })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.updates })).toBeInTheDocument();

@@ -10,6 +10,7 @@ export const enUS = {
     ariaLabel: "Main navigation",
     home: "Home",
     search: "Search",
+    discover: "Discover",
     notifications: "Notifications",
     unreadCount: (count: number) => (count === 1 ? "1 unread notification" : `${String(count)} unread notifications`),
     updates: "Updates",
@@ -52,6 +53,10 @@ export const enUS = {
     search: {
       title: "Search",
       subtitle: "Find anime on AniList and follow them with one click.",
+    },
+    discover: {
+      title: "Discover",
+      subtitle: "Anime recommendations based on the anime you follow.",
     },
     notifications: {
       title: "Notifications",
@@ -107,6 +112,40 @@ export const enUS = {
     unfollowAction: (title: string) => `Unfollow ${title}`,
     followError: "Could not follow this anime.",
     unfollowError: "Could not unfollow this anime.",
+  },
+  discover: {
+    loading: "Loading recommendations",
+    listLabel: "Anime recommendations",
+    refresh: "Refresh recommendations",
+    refreshing: "Refreshing…",
+    reason: (title: string, moreCount: number) =>
+      moreCount > 0
+        ? `Because you follow ${title} and ${String(moreCount)} more`
+        : `Because you follow ${title}`,
+    followError: "Could not follow this anime.",
+    unfollowError: "Could not unfollow this anime.",
+    followedToast: (title: string) => `Following ${title}.`,
+    notInterested: "Not interested",
+    notInterestedFor: (title: string) => `Not interested in ${title}`,
+    dismissedToast: "Recommendation dismissed.",
+    dismissError: "Could not dismiss this recommendation.",
+    restoreError: "Could not restore this recommendation.",
+    cachedNotice: "Could not refresh recommendations. Showing saved results.",
+    errorTitle: "Could not load recommendations",
+    errorDescription:
+      "Check your connection and try again. Saved recommendations appear here when available.",
+    followingErrorTitle: "Could not load your followed anime",
+    followingErrorDescription: "Check your connection and try again.",
+    noFollowingTitle: "Follow anime to get recommendations",
+    noFollowingDescription:
+      "Recommendations come from the anime you follow. Following more anime improves suggestions.",
+    browseAction: "Search anime",
+    emptyTitle: "No recommendations yet",
+    emptyDescription:
+      "Following more anime improves suggestions. Refresh to check AniList again.",
+    allDismissedTitle: "You dismissed every recommendation",
+    allDismissedDescription:
+      "Restore dismissed titles in Settings or follow more anime to improve suggestions.",
   },
   details: {
     description: "Details for the selected anime.",
@@ -348,9 +387,22 @@ export const enUS = {
         "Check for updates at startup and download new versions in the background. Installation still asks for confirmation.",
       autoUpdateError: "Could not update the automatic update setting.",
     },
+    dismissed: {
+      title: "Dismissed recommendations",
+      description:
+        "Titles you marked as not interested in Discover. Restore them to see them again.",
+      listLabel: "Dismissed recommendations",
+      empty: "No dismissed recommendations.",
+      restore: (title: string) => `Restore ${title}`,
+      restoreAction: "Restore",
+      loading: "Loading dismissed recommendations",
+      loadError: "Could not load dismissed recommendations.",
+      restoreError: "Could not restore this recommendation.",
+    },
     backup: {
       title: "Backup",
-      description: "Save your followed anime, notification history, and settings to a local file.",
+      description:
+        "Save your followed anime, notification history, dismissed recommendations, and settings to a local file.",
       exportTitle: "Export backup",
       exportDescription: "Creates a JSON file in AniPing's application data folder.",
       exportAction: "Export backup",
@@ -361,7 +413,8 @@ export const enUS = {
       openFolderAction: "Open folder",
       openFolderError: "Could not open the backup folder.",
       importTitle: "Import backup",
-      importDescription: "Replaces all current anime, notifications, and settings with the backup contents.",
+      importDescription:
+        "Replaces all current anime, notifications, dismissed recommendations, and settings with the backup contents.",
       importFileLabel: "Backup file",
       importHint: "JSON file up to 5 MiB.",
       importBusy: "Importing…",

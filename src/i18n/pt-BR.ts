@@ -7,6 +7,7 @@ export const ptBR = {
     ariaLabel: "Navegação principal",
     home: "Início",
     search: "Buscar",
+    discover: "Descobrir",
     notifications: "Notificações",
     unreadCount: (count: number) =>
       count === 1 ? "1 notificação não lida" : `${String(count)} notificações não lidas`,
@@ -50,6 +51,10 @@ export const ptBR = {
     search: {
       title: "Buscar",
       subtitle: "Encontre animes no AniList e acompanhe com um clique.",
+    },
+    discover: {
+      title: "Descobrir",
+      subtitle: "Recomendações de animes com base nos animes que você acompanha.",
     },
     notifications: {
       title: "Notificações",
@@ -105,6 +110,40 @@ export const ptBR = {
     unfollowAction: (title: string) => `Deixar de acompanhar ${title}`,
     followError: "Não foi possível acompanhar este anime.",
     unfollowError: "Não foi possível deixar de acompanhar este anime.",
+  },
+  discover: {
+    loading: "Carregando recomendações",
+    listLabel: "Recomendações de animes",
+    refresh: "Atualizar recomendações",
+    refreshing: "Atualizando…",
+    reason: (title: string, moreCount: number) =>
+      moreCount > 0
+        ? `Porque você acompanha ${title} e mais ${String(moreCount)}`
+        : `Porque você acompanha ${title}`,
+    followError: "Não foi possível acompanhar este anime.",
+    unfollowError: "Não foi possível deixar de acompanhar este anime.",
+    followedToast: (title: string) => `Acompanhando ${title}.`,
+    notInterested: "Não tenho interesse",
+    notInterestedFor: (title: string) => `Não tenho interesse em ${title}`,
+    dismissedToast: "Recomendação dispensada.",
+    dismissError: "Não foi possível dispensar esta recomendação.",
+    restoreError: "Não foi possível restaurar esta recomendação.",
+    cachedNotice: "Não foi possível atualizar as recomendações. Exibindo resultados salvos.",
+    errorTitle: "Não foi possível carregar as recomendações",
+    errorDescription:
+      "Verifique sua conexão e tente novamente. Recomendações salvas aparecem aqui quando disponíveis.",
+    followingErrorTitle: "Não foi possível carregar os animes que você acompanha",
+    followingErrorDescription: "Verifique sua conexão e tente novamente.",
+    noFollowingTitle: "Acompanhe animes para receber recomendações",
+    noFollowingDescription:
+      "As recomendações vêm dos animes que você acompanha. Acompanhar mais animes melhora as sugestões.",
+    browseAction: "Buscar animes",
+    emptyTitle: "Nenhuma recomendação ainda",
+    emptyDescription:
+      "Acompanhar mais animes melhora as sugestões. Atualize para consultar o AniList novamente.",
+    allDismissedTitle: "Você dispensou todas as recomendações",
+    allDismissedDescription:
+      "Restaure os títulos dispensados em Configurações ou acompanhe mais animes para melhorar as sugestões.",
   },
   details: {
     description: "Detalhes do anime selecionado.",
@@ -356,10 +395,22 @@ export const ptBR = {
         "Verifique atualizações ao iniciar e baixe novas versões em segundo plano. A instalação ainda pede confirmação.",
       autoUpdateError: "Não foi possível atualizar a opção de atualizações automáticas.",
     },
+    dismissed: {
+      title: "Recomendações dispensadas",
+      description:
+        "Títulos que você marcou como sem interesse em Descobrir. Restaure-os para vê-los novamente.",
+      listLabel: "Recomendações dispensadas",
+      empty: "Nenhuma recomendação dispensada.",
+      restore: (title: string) => `Restaurar ${title}`,
+      restoreAction: "Restaurar",
+      loading: "Carregando recomendações dispensadas",
+      loadError: "Não foi possível carregar as recomendações dispensadas.",
+      restoreError: "Não foi possível restaurar esta recomendação.",
+    },
     backup: {
       title: "Backup",
       description:
-        "Salve seus animes acompanhados, histórico de notificações e configurações em um arquivo local.",
+        "Salve seus animes acompanhados, histórico de notificações, recomendações dispensadas e configurações em um arquivo local.",
       exportTitle: "Exportar backup",
       exportDescription: "Cria um arquivo JSON na pasta de configurações do AniPing.",
       exportAction: "Exportar backup",
@@ -371,7 +422,7 @@ export const ptBR = {
       openFolderError: "Não foi possível abrir a pasta de backups.",
       importTitle: "Importar backup",
       importDescription:
-        "Substitui todos os animes, notificações e configurações atuais pelo conteúdo do arquivo.",
+        "Substitui todos os animes, notificações, recomendações dispensadas e configurações atuais pelo conteúdo do arquivo.",
       importFileLabel: "Arquivo de backup",
       importHint: "Arquivo JSON de até 5 MiB.",
       importBusy: "Importando…",

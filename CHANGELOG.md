@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Add anime recommendations based on followed anime: card grid with cover, title, genres, score, and reason ("Because you follow X and 2 more"). Follow/unfollow and "not interested" with undo.
+
 ## [0.3.2] - 2026-12-29
 
 ### Added

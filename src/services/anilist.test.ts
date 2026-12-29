@@ -548,3 +548,147 @@ describe("token bucket limiter", () => {
     expect(sleep).toHaveBeenCalledWith(2000);
   });
 });
+
+describe("AniList client: recommendations", () => {
+  function recommendationPayload(media: unknown[]): unknown {
+    return { data: { Page: { media } } };
+  }
+
+  function rawSource(id: number, nodes: unknown[]): Record<string, unknown> {
+    return {
+      id,
+      recommendations: { nodes },
+    };
+  }
+
+  it("deduplicates ids, drops invalid ids and batches 10 sources per request", async () => {
+    const fetchMock = makeFetch();
+    const requestedBatches: number[][] = [];
+    fetchMock.mockImplementation((_url, init) => {
+      const body = z
+        .object({ variables: z.object({ ids: z.array(z.number()) }) })
+        .parse(parseRequestBody(init));
+      requestedBatches.push(body.variables.ids);
+      return Promise.resolve(
+        jsonResponse(
+          recommendationPayload(
+            body.variables.ids.map((id) =>
+              rawSource(id, [
+                {
+                  rating: 12,
+                  mediaRecommendation: {
+                    ...rawMedia({ id: id + 1000 }),
+                    isAdult: false,
+                    type: "ANIME",
+                    relations: { edges: [] },
+                  },
+                },
+              ]),
+            ),
+          ),
+        ),
+      );
+    });
+    const { client } = makeClient(fetchMock);
+
+    const ids = [...Array.from({ length: 23 }, (_value, index) => index + 1), 1, 0, -2, 1.5];
+    const results = await client.fetchRecommendations(ids);
+
+    expect(requestedBatches.map((batch) => batch.length)).toEqual([10, 10, 3]);
+    expect(results).toHaveLength(23);
+    expect(results[0]?.recommendations[0]?.candidate.anime.id).toBe(1001);
+  });
+
+  it("skips invalid recommendation edges, non-anime entries, null ratings, and malformed relation edges", async () => {
+    const fetchMock = makeFetch();
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        recommendationPayload([
+          rawSource(1, [
+            {
+              rating: 25,
+              mediaRecommendation: {
+                ...rawMedia({ id: 200 }),
+                isAdult: false,
+                type: "ANIME",
+                relations: {
+                  edges: [
+                    { relationType: "SEQUEL", node: { id: 201, type: "ANIME" } },
+                    { relationType: null, node: { id: 202, type: "ANIME" } },
+                  ],
+                },
+              },
+            },
+            {
+              rating: null,
+              mediaRecommendation: {
+                ...rawMedia({ id: 203 }),
+                isAdult: false,
+                type: "ANIME",
+              },
+            },
+            {
+              rating: 10,
+              mediaRecommendation: {
+                ...rawMedia({ id: 204 }),
+                isAdult: false,
+                type: "MANGA",
+              },
+            },
+            {
+              rating: 15,
+              mediaRecommendation: {
+                ...rawMedia({ id: 205, status: "BOGUS" }),
+                isAdult: false,
+                type: "ANIME",
+              },
+            },
+            {
+              rating: 8,
+              mediaRecommendation: {
+                ...rawMedia({ id: 206, title: { romaji: "  ", english: null, native: null } }),
+                isAdult: false,
+                type: "ANIME",
+              },
+            },
+            {
+              rating: 9,
+              mediaRecommendation: {
+                ...rawMedia({ id: 207 }),
+                isAdult: true,
+                type: "ANIME",
+              },
+            },
+          ]),
+        ]),
+      ),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { client } = makeClient(fetchMock);
+
+    const results = await client.fetchRecommendations([1]);
+
+    expect(results).toHaveLength(1);
+    expect(results[0]?.recommendations.map((edge) => edge.candidate.anime.id)).toEqual([200, 207]);
+    expect(results[0]?.recommendations[0]?.candidate.relations).toEqual([
+      { relationType: "SEQUEL", nodeId: 201, nodeType: "ANIME" },
+    ]);
+    expect(results[0]?.recommendations[1]?.candidate.isAdult).toBe(true);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("retries 429 with Retry-After and surfaces rate-limit errors", async () => {
+    const fetchMock = makeFetch();
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "3" } }))
+      .mockResolvedValueOnce(jsonResponse(recommendationPayload([rawSource(1, [])])));
+    const { client, sleep, limiter } = makeClient(fetchMock);
+
+    await expect(client.fetchRecommendations([1])).resolves.toEqual([
+      { sourceId: 1, recommendations: [] },
+    ]);
+    expect(limiter.take).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledWith(3000);
+  });
+});

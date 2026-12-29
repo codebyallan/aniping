@@ -1,4 +1,4 @@
-import type { AnimeMetadata, AnimeStatus } from "@/types/domain";
+import type { Anime, AnimeMetadata, AnimeStatus } from "@/types/domain";
 
 type TitleInfo = Pick<AnimeMetadata, "titleRomaji" | "titleEnglish">;
 
@@ -26,4 +26,20 @@ const STATUS_BADGE_VARIANT: Record<AnimeStatus, StatusBadgeVariant> = {
 /** Badge variant used consistently for AniList statuses across cards and details. */
 export function statusBadgeVariant(status: AnimeStatus): StatusBadgeVariant {
   return STATUS_BADGE_VARIANT[status];
+}
+
+/** Creates an unfollowed details-sheet snapshot for anime that are not stored yet. */
+export function animeFromMetadata(metadata: AnimeMetadata): Anime {
+  return {
+    ...metadata,
+    manualWatchUrl: null,
+    manualWatchLabel: null,
+    isFavorite: false,
+    notificationsMuted: false,
+    notificationDelayMinutes: null,
+    lastWatchedEpisode: 0,
+    followedAt: 0,
+    followedAtEpisode: null,
+    updatedAt: 0,
+  };
 }

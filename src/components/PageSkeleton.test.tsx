@@ -121,8 +121,21 @@ describe("DelayedPageSkeleton", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the discover skeleton with its loading label", () => {
+    vi.useFakeTimers();
+    const { container } = render(<DelayedPageSkeleton page="discover" />);
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+
+    expect(screen.getByRole("status", { name: ui.discover.loading })).toBeInTheDocument();
+    expect(container.querySelectorAll('[class*="h-[236px]"]')).toHaveLength(6);
+  });
+
   it.each([
     ["search", ui.search.loading],
+    ["discover", ui.discover.loading],
     ["notifications", ui.notifications.loading],
     ["updates", ui.updates.loadingContext],
     ["settings", ui.common.loading],

@@ -16,10 +16,12 @@ import {
   preferredPlatformsSchema,
   type Settings,
 } from "@/types/settings";
+import { dismissedRecommendationSchema } from "@/types/recommendations";
 
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 export const MAX_BACKUP_ANIME = 500;
 export const MAX_BACKUP_NOTIFICATIONS = 5000;
+export const MAX_BACKUP_DISMISSED = 500;
 
 const backupAnimeSchema = animeMetadataSchema
   .extend({
@@ -86,10 +88,15 @@ export const backupSchema = z
       z.literal(9),
       z.literal(10),
       z.literal(11),
+      z.literal(12),
     ]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
     notifications: z.array(backupNotificationSchema).max(MAX_BACKUP_NOTIFICATIONS),
+    dismissedRecommendations: z
+      .array(dismissedRecommendationSchema)
+      .max(MAX_BACKUP_DISMISSED)
+      .default([]),
     settings: backupSettingsSchema,
   })
   .strict()
@@ -143,6 +150,19 @@ export const backupSchema = z
         return;
       }
       notificationKeys.add(key);
+    }
+
+    const dismissedIds = new Set<number>();
+    for (const dismissed of backup.dismissedRecommendations) {
+      if (dismissedIds.has(dismissed.animeId)) {
+        context.addIssue({
+          code: "custom",
+          path: ["dismissedRecommendations"],
+          message: "Dismissed recommendations must be unique",
+        });
+        return;
+      }
+      dismissedIds.add(dismissed.animeId);
     }
   });
 

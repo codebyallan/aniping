@@ -31,6 +31,10 @@ const SearchPage = lazy(async () => {
   const module = await import("@/pages/SearchPage");
   return { default: module.SearchPage };
 });
+const DiscoverPage = lazy(async () => {
+  const module = await import("@/pages/DiscoverPage");
+  return { default: module.DiscoverPage };
+});
 const SettingsPage = lazy(async () => {
   const module = await import("@/pages/SettingsPage");
   return { default: module.SettingsPage };
@@ -149,6 +153,20 @@ function App() {
                       watchedProgressById={watchedProgressById}
                       onFollow={followingController.follow}
                       onUnfollow={followingController.unfollow}
+                    />
+                  ) : null}
+                  {page === "discover" ? (
+                    <DiscoverPage
+                      following={followingController.following}
+                      followingLoading={followingController.loading}
+                      followingError={followingController.error}
+                      onRetryFollowing={followingController.retry}
+                      onFollow={followingController.follow}
+                      onUnfollow={followingController.unfollow}
+                      onOpenDetails={setSelectedAnime}
+                      onBrowse={() => {
+                        setPage("search");
+                      }}
                     />
                   ) : null}
                   {page === "notifications" ? (

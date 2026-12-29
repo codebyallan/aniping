@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Bell, Download, FolderOpen, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, Download, FolderOpen, RotateCcw, Upload } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
@@ -17,7 +17,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { useDismissedRecommendations } from "@/hooks/useDismissedRecommendations";
 import type { SettingsController } from "@/hooks/useSettings";
 import { LANGUAGE_OPTIONS, ui } from "@/i18n";
 import {
@@ -66,11 +68,13 @@ function backupErrorMessage(cause: unknown): string {
 
 export function SettingsPage({ controller, onImported }: SettingsPageProps) {
   const { settings, loading, error, savingKey } = controller;
+  const dismissedController = useDismissedRecommendations();
   const [testBusy, setTestBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportPath, setExportPath] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
+  const [restoringId, setRestoringId] = useState<number | null>(null);
 
   async function handleChange(change: Parameters<SettingsController["update"]>[0]): Promise<void> {
     try {
@@ -174,7 +178,7 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
         throw cause;
       }
 
-      await onImported();
+      await Promise.all([onImported(), dismissedController.refresh()]);
       setPendingImport(null);
       toast.success(ui.settings.backup.importSuccess);
     } catch (cause: unknown) {
@@ -182,6 +186,18 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
       toast.error(ui.settings.backup.importError);
     } finally {
       setImportBusy(false);
+    }
+  }
+
+  async function handleRestoreDismissed(animeId: number): Promise<void> {
+    setRestoringId(animeId);
+    try {
+      await dismissedController.restore(animeId);
+    } catch (cause: unknown) {
+      console.error("Failed to restore dismissed recommendation", cause);
+      toast.error(ui.settings.dismissed.restoreError);
+    } finally {
+      setRestoringId(null);
     }
   }
 
@@ -526,6 +542,85 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
                   }}
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{ui.settings.dismissed.title}</CardTitle>
+              <CardDescription>{ui.settings.dismissed.description}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {dismissedController.loading ? (
+                <div
+                  role="status"
+                  aria-label={ui.settings.dismissed.loading}
+                  className="space-y-2"
+                >
+                  <Skeleton className="h-14 w-full rounded-xl" />
+                  <Skeleton className="h-14 w-full rounded-xl" />
+                </div>
+              ) : dismissedController.error ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/[0.06] px-4 py-3 text-sm text-muted-foreground"
+                >
+                  <span>{ui.settings.dismissed.loadError}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      void dismissedController.retry();
+                    }}
+                  >
+                    {ui.common.retry}
+                  </Button>
+                </div>
+              ) : dismissedController.dismissed.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{ui.settings.dismissed.empty}</p>
+              ) : (
+                <ul aria-label={ui.settings.dismissed.listLabel} className="space-y-2">
+                  {dismissedController.dismissed.map((item) => {
+                    const title = item.titleEnglish ?? item.titleRomaji;
+                    const secondary =
+                      item.titleEnglish !== null && item.titleEnglish !== item.titleRomaji
+                        ? item.titleRomaji
+                        : null;
+                    return (
+                      <li
+                        key={item.animeId}
+                        className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-foreground">
+                            {title}
+                          </span>
+                          {secondary !== null ? (
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {secondary}
+                            </span>
+                          ) : null}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={ui.settings.dismissed.restore(title)}
+                          disabled={restoringId === item.animeId}
+                          aria-busy={restoringId === item.animeId}
+                          onClick={() => {
+                            void handleRestoreDismissed(item.animeId);
+                          }}
+                        >
+                          <RotateCcw aria-hidden="true" />
+                          {ui.settings.dismissed.restoreAction}
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </CardContent>
           </Card>
 

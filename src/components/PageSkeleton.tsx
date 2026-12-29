@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { DiscoverPageSkeleton } from "@/components/skeletons/DiscoverPageSkeleton";
 import { NotificationsPageSkeleton } from "@/components/skeletons/NotificationsPageSkeleton";
 import { HomePageSkeleton } from "@/components/skeletons/HomePageSkeleton";
 import { SearchPageSkeleton } from "@/components/skeletons/SearchPageSkeleton";
@@ -45,6 +46,9 @@ export function DelayedPageSkeleton({
   }
   if (page === "search") {
     return <SearchPageSkeleton />;
+  }
+  if (page === "discover") {
+    return <DiscoverPageSkeleton />;
   }
   if (page === "notifications") {
     return <NotificationsPageSkeleton hasNotifications={hasNotifications} />;

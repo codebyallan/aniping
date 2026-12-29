@@ -43,6 +43,14 @@ vi.mock("@/hooks/useEpisodeChecker", () => ({
   useEpisodeChecker: vi.fn(),
 }));
 
+vi.mock("@/services/repositories/recommendationRepository", () => ({
+  listDismissedRecommendations: vi.fn().mockResolvedValue([]),
+  dismissRecommendation: vi.fn().mockResolvedValue(undefined),
+  restoreDismissedRecommendation: vi.fn().mockResolvedValue(undefined),
+  readRecommendationCache: vi.fn().mockResolvedValue(null),
+  writeRecommendationCache: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("@/hooks/useNotifications", () => ({
   useNotifications: () => ({
     notifications: [],
@@ -124,6 +132,16 @@ describe("App shell", () => {
     await user.click(screen.getByRole("button", { name: ui.nav.search }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.search.title })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.search })).toHaveAttribute("aria-current", "page");
+
+    await user.click(screen.getByRole("button", { name: ui.nav.discover }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: ui.pages.discover.title }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(ui.discover.noFollowingTitle)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.nav.discover })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
 
     await user.click(screen.getByRole("button", { name: ui.nav.settings }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.settings.title })).toBeInTheDocument();

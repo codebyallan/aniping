@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 11,
+    version: 12,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -51,6 +51,14 @@ function makeBackup(): Backup {
         deliveryStatus: "delivered",
         isRead: false,
         isHidden: false,
+      },
+    ],
+    dismissedRecommendations: [
+      {
+        animeId: 154587,
+        titleRomaji: "Sousou no Frieren",
+        titleEnglish: "Frieren: Beyond Journey's End",
+        dismissedAt: 1_700_000_200,
       },
     ],
     settings: {
@@ -100,7 +108,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 10 and current version 11 backups", () => {
+  it("accepts legacy versions 1 through 11 and current version 12 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -118,9 +126,46 @@ describe("backup validation", () => {
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 9 })).version).toBe(9);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 10 })).version).toBe(10);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 11 })).version).toBe(11);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 12 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 12 })).version).toBe(12);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 13 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("defaults dismissed recommendations in old backups, preserves them in current ones, and rejects the cache", () => {
+    const current = parseBackupText(JSON.stringify(makeBackup()));
+    expect(current.dismissedRecommendations).toEqual([
+      {
+        animeId: 154587,
+        titleRomaji: "Sousou no Frieren",
+        titleEnglish: "Frieren: Beyond Journey's End",
+        dismissedAt: 1_700_000_200,
+      },
+    ]);
+
+    const legacy = makeBackup();
+    legacy.version = 11;
+    const { dismissedRecommendations: _dismissed, ...legacyBackup } = legacy;
+    expect(parseBackupText(JSON.stringify(legacyBackup)).dismissedRecommendations).toEqual([]);
+
+    const duplicate = makeBackup();
+    const firstDismissed = duplicate.dismissedRecommendations[0];
+    if (firstDismissed === undefined) {
+      throw new Error("Expected a dismissed recommendation");
+    }
+    duplicate.dismissedRecommendations.push({ ...firstDismissed });
+    expect(() => parseBackupText(JSON.stringify(duplicate))).toThrow(BackupError);
+
+    const invalid = makeBackup();
+    const invalidDismissed = invalid.dismissedRecommendations[0];
+    if (invalidDismissed === undefined) {
+      throw new Error("Expected a dismissed recommendation");
+    }
+    invalidDismissed.titleRomaji = "   ";
+    expect(() => parseBackupText(JSON.stringify(invalid))).toThrow(BackupError);
+
+    const withCache = { ...makeBackup(), recommendationCache: { id: 1, payload: "{}" } };
+    expect(() => parseBackupText(JSON.stringify(withCache))).toThrow(BackupError);
   });
 
   it("defaults automatic updates in version 10 backups and preserves them in version 11", () => {

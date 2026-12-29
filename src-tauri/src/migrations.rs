@@ -72,6 +72,12 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0011_add_manual_watch_label.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 12,
+            description: "add recommendation dismissals and cache",
+            sql: include_str!("../migrations/0012_add_recommendations.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -138,7 +144,7 @@ mod tests {
                 .fetch_all(&pool)
                 .await
                 .expect("migration versions");
-        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 
         let mut tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -146,7 +152,16 @@ mod tests {
                 .await
                 .expect("table names");
         tables.retain(|name| !name.starts_with("_sqlx") && !name.starts_with("sqlite_"));
-        assert_eq!(tables, vec!["anime", "episode_notifications", "settings"]);
+        assert_eq!(
+            tables,
+            vec![
+                "anime",
+                "dismissed_recommendations",
+                "episode_notifications",
+                "recommendation_cache",
+                "settings"
+            ]
+        );
 
         let mut indexes: Vec<String> = sqlx::query_scalar(
             "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name",
@@ -715,6 +730,85 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn recommendation_migration_adds_dismissals_and_single_row_cache() {
+        let pool = memory_pool().await;
+        for migration in [
+            include_str!("../migrations/0001_initial.sql"),
+            include_str!("../migrations/0002_notification_history_index.sql"),
+            include_str!("../migrations/0003_notification_delivery_status.sql"),
+            include_str!("../migrations/0004_add_platform_links.sql"),
+            include_str!("../migrations/0005_notification_read_hidden_state.sql"),
+            include_str!("../migrations/0006_add_other_platform_default.sql"),
+            include_str!("../migrations/0007_add_favorite_anime.sql"),
+            include_str!("../migrations/0008_add_notification_mute.sql"),
+            include_str!("../migrations/0009_add_notification_delay.sql"),
+            include_str!("../migrations/0010_add_watched_episode.sql"),
+            include_str!("../migrations/0011_add_manual_watch_label.sql"),
+        ] {
+            sqlx::raw_sql(migration)
+                .execute(&pool)
+                .await
+                .expect("legacy migrations");
+        }
+        sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) \
+             VALUES (21, 'ONE PIECE', 'RELEASING', 'https://anilist.co/anime/21', 1000, 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert existing anime");
+
+        sqlx::raw_sql(include_str!("../migrations/0012_add_recommendations.sql"))
+            .execute(&pool)
+            .await
+            .expect("recommendation migration");
+
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM anime WHERE id = 21")
+            .fetch_one(&pool)
+            .await
+            .expect("existing anime survives");
+        assert_eq!(count, 1);
+
+        sqlx::query(
+            "INSERT INTO dismissed_recommendations (anime_id, title_romaji, title_english, dismissed_at) \
+             VALUES (101, 'VINLAND SAGA', 'Vinland Saga', 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert dismissed recommendation");
+        let invalid_id = sqlx::query(
+            "INSERT INTO dismissed_recommendations (anime_id, title_romaji, dismissed_at) \
+             VALUES (0, 'x', 1000)",
+        )
+        .execute(&pool)
+        .await;
+        assert!(invalid_id.is_err(), "dismissed anime id must be positive");
+        let invalid_title = sqlx::query(
+            "INSERT INTO dismissed_recommendations (anime_id, title_romaji, dismissed_at) \
+             VALUES (102, '   ', 1000)",
+        )
+        .execute(&pool)
+        .await;
+        assert!(invalid_title.is_err(), "dismissed title must not be blank");
+
+        sqlx::query(
+            "INSERT INTO recommendation_cache (id, payload, updated_at) VALUES (1, '{}', 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert cache row");
+        let duplicate_cache = sqlx::query(
+            "INSERT INTO recommendation_cache (id, payload, updated_at) VALUES (2, '{}', 1000)",
+        )
+        .execute(&pool)
+        .await;
+        assert!(
+            duplicate_cache.is_err(),
+            "cache must only allow its singleton row"
+        );
+    }
+
+    #[tokio::test]
     async fn data_and_migration_versions_survive_reconnect() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -790,7 +884,7 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .expect("count migrations");
-            assert_eq!(applied, 11, "migrations are recorded once");
+            assert_eq!(applied, 12, "migrations are recorded once");
             pool.close().await;
         }
 

@@ -19,11 +19,12 @@ use crate::url_guard;
 pub const MAX_BACKUP_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_BACKUP_ANIME: usize = 500;
 pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
+pub const MAX_BACKUP_DISMISSED: usize = 500;
 
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 11;
+const BACKUP_VERSION: u32 = 12;
 const OTHER_PLATFORM_DEFAULT_VERSION: u32 = 5;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 const NOTIFICATION_DELAYS: [i64; 5] = [0, 60, 180, 360, 1440];
@@ -68,6 +69,12 @@ const SELECT_NOTIFICATIONS_SQL: &str = "
   ORDER BY anime_id, episode_number
 ";
 
+const SELECT_DISMISSED_RECOMMENDATIONS_SQL: &str = "
+  SELECT anime_id, title_romaji, title_english, dismissed_at
+  FROM dismissed_recommendations
+  ORDER BY anime_id
+";
+
 const INSERT_ANIME_SQL: &str = "
   INSERT INTO anime (
     id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
@@ -87,6 +94,11 @@ const INSERT_NOTIFICATION_SQL: &str = "
   ) VALUES ($1, $2, $3, $4, $5, $6, $7)
 ";
 
+const INSERT_DISMISSED_RECOMMENDATION_SQL: &str = "
+  INSERT INTO dismissed_recommendations (anime_id, title_romaji, title_english, dismissed_at)
+  VALUES ($1, $2, $3, $4)
+";
+
 const INSERT_SETTING_SQL: &str = "
   INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, $3)
 ";
@@ -99,6 +111,8 @@ pub struct BackupFile {
     pub exported_at: String,
     pub anime: Vec<BackupAnime>,
     pub notifications: Vec<BackupNotification>,
+    #[serde(default)]
+    pub dismissed_recommendations: Vec<BackupDismissedRecommendation>,
     pub settings: BackupSettings,
 }
 
@@ -165,6 +179,15 @@ pub struct BackupStreamingEpisode {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackupDismissedRecommendation {
+    pub anime_id: i64,
+    pub title_romaji: String,
+    pub title_english: Option<String>,
+    pub dismissed_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BackupNotification {
     pub anime_id: i64,
     pub episode_number: i64,
@@ -217,6 +240,9 @@ impl BackupFile {
         if self.notifications.len() > MAX_BACKUP_NOTIFICATIONS {
             return Err("Backup has too many notifications".to_owned());
         }
+        if self.dismissed_recommendations.len() > MAX_BACKUP_DISMISSED {
+            return Err("Backup has too many dismissed recommendations".to_owned());
+        }
 
         let mut anime_ids = HashSet::with_capacity(self.anime.len());
         for anime in &self.anime {
@@ -237,7 +263,26 @@ impl BackupFile {
             }
         }
 
+        let mut dismissed_ids = HashSet::with_capacity(self.dismissed_recommendations.len());
+        for dismissed in &self.dismissed_recommendations {
+            dismissed.validate()?;
+            if !dismissed_ids.insert(dismissed.anime_id) {
+                return Err("Backup has duplicate dismissed recommendations".to_owned());
+            }
+        }
+
         self.settings.validate()
+    }
+}
+
+impl BackupDismissedRecommendation {
+    fn validate(&self) -> Result<(), String> {
+        if self.anime_id <= 0 {
+            return Err("Dismissed recommendation anime id must be positive".to_owned());
+        }
+        validate_required_text(&self.title_romaji, 300, "dismissed.titleRomaji")?;
+        validate_optional_text(self.title_english.as_deref(), 300, "dismissed.titleEnglish")?;
+        validate_nonnegative(self.dismissed_at, "dismissed.dismissedAt")
     }
 }
 
@@ -584,6 +629,20 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
         });
     }
 
+    let dismissed_rows = sqlx::query(SELECT_DISMISSED_RECOMMENDATIONS_SQL)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+    let mut dismissed_recommendations = Vec::with_capacity(dismissed_rows.len());
+    for row in dismissed_rows {
+        dismissed_recommendations.push(BackupDismissedRecommendation {
+            anime_id: row.try_get("anime_id").map_err(row_error)?,
+            title_romaji: row.try_get("title_romaji").map_err(row_error)?,
+            title_english: row.try_get("title_english").map_err(row_error)?,
+            dismissed_at: row.try_get("dismissed_at").map_err(row_error)?,
+        });
+    }
+
     let exported_at = OffsetDateTime::now_utc()
         .format(&Rfc3339)
         .map_err(|_| "Could not format backup timestamp".to_owned())?;
@@ -594,6 +653,7 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
         exported_at,
         anime,
         notifications,
+        dismissed_recommendations,
         settings: export_settings(pool).await?,
     })
 }
@@ -695,6 +755,14 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
         .execute(&mut *transaction)
         .await
         .map_err(db_error)?;
+    sqlx::query("DELETE FROM dismissed_recommendations")
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+    sqlx::query("DELETE FROM recommendation_cache")
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
 
     for anime in &backup.anime {
         let genres = serde_json::to_string(&anime.genres)
@@ -748,6 +816,17 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .bind(notification.delivery_status())
             .bind(i64::from(notification.is_read))
             .bind(i64::from(notification.is_hidden))
+            .execute(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+    }
+
+    for dismissed in &backup.dismissed_recommendations {
+        sqlx::query(INSERT_DISMISSED_RECOMMENDATION_SQL)
+            .bind(dismissed.anime_id)
+            .bind(dismissed.title_romaji.as_str())
+            .bind(dismissed.title_english.as_deref())
+            .bind(dismissed.dismissed_at)
             .execute(&mut *transaction)
             .await
             .map_err(db_error)?;
@@ -932,10 +1011,10 @@ fn restrict_directory_permissions(_path: &std::path::Path) {}
 #[cfg(test)]
 mod tests {
     use super::{
-        BACKUP_APP, BACKUP_VERSION, BackupAnime, BackupFile, BackupNotification,
-        BackupPlatformLink, BackupSettings, BackupStreamingEpisode, LEGACY_BACKUP_APP,
-        MAX_BACKUP_BYTES, backup_filename, export_from_pool, import_into_pool, parse_backup_json,
-        write_private_file,
+        BACKUP_APP, BACKUP_VERSION, BackupAnime, BackupDismissedRecommendation, BackupFile,
+        BackupNotification, BackupPlatformLink, BackupSettings, BackupStreamingEpisode,
+        LEGACY_BACKUP_APP, MAX_BACKUP_BYTES, backup_filename, export_from_pool, import_into_pool,
+        parse_backup_json, write_private_file,
     };
     use sqlx::SqlitePool;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -1003,6 +1082,10 @@ mod tests {
         .execute(&pool)
         .await
         .expect("manual watch label");
+        sqlx::raw_sql(include_str!("../migrations/0012_add_recommendations.sql"))
+            .execute(&pool)
+            .await
+            .expect("recommendations");
         pool
     }
 
@@ -1083,6 +1166,12 @@ mod tests {
                     is_hidden: true,
                 },
             ],
+            dismissed_recommendations: vec![BackupDismissedRecommendation {
+                anime_id: 154587,
+                title_romaji: "Sousou no Frieren".to_owned(),
+                title_english: Some("Frieren: Beyond Journey's End".to_owned()),
+                dismissed_at: 1_700_000_200,
+            }],
             settings: BackupSettings {
                 language: "en-US".to_owned(),
                 notifications_enabled: true,
@@ -1408,7 +1497,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 12;
+        backup.version = 13;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
@@ -1466,7 +1555,92 @@ mod tests {
 
         assert_eq!(exported.anime, backup.anime);
         assert_eq!(exported.notifications, backup.notifications);
+        assert_eq!(
+            exported.dismissed_recommendations,
+            backup.dismissed_recommendations
+        );
         assert_eq!(exported.settings, backup.settings);
+    }
+
+    #[test]
+    fn defaults_dismissed_recommendations_in_version_eleven_backups_and_preserves_them_in_version_twelve()
+     {
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["version"] = 11.into();
+        legacy
+            .as_object_mut()
+            .expect("backup object")
+            .remove("dismissedRecommendations");
+        let parsed: BackupFile = serde_json::from_value(legacy).expect("version eleven backup");
+        parsed
+            .validate()
+            .expect("version eleven backup remains valid");
+        assert!(parsed.dismissed_recommendations.is_empty());
+
+        let current = sample_backup();
+        current.validate().expect("version twelve backup");
+        let serialized = serde_json::to_value(&current).expect("serialize current backup");
+        assert_eq!(
+            serialized["dismissedRecommendations"][0]["animeId"],
+            serde_json::json!(154587)
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_dismissed_recommendations() {
+        let mut empty_title = sample_backup();
+        empty_title.dismissed_recommendations[0].title_romaji = "   ".to_owned();
+        assert!(empty_title.validate().is_err());
+
+        let mut negative_time = sample_backup();
+        negative_time.dismissed_recommendations[0].dismissed_at = -1;
+        assert!(negative_time.validate().is_err());
+
+        let mut duplicate = sample_backup();
+        let repeated = duplicate.dismissed_recommendations[0].clone();
+        duplicate.dismissed_recommendations.push(repeated);
+        assert!(duplicate.validate().is_err());
+    }
+
+    #[tokio::test]
+    async fn round_trips_dismissed_recommendations_and_omits_the_cache() {
+        let pool = memory_pool().await;
+        let backup = sample_backup();
+        backup.validate().expect("valid backup");
+
+        import_into_pool(&pool, &backup).await.expect("import");
+        sqlx::query(
+            "INSERT INTO recommendation_cache (id, payload, updated_at) VALUES (1, '{}', 10)",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed cache");
+
+        let exported = export_from_pool(&pool).await.expect("export");
+        assert_eq!(
+            exported.dismissed_recommendations,
+            backup.dismissed_recommendations
+        );
+        let serialized = serde_json::to_value(&exported).expect("serialize export");
+        assert!(serialized.get("cache").is_none());
+        assert!(serialized.get("recommendationCache").is_none());
+
+        let mut cleared = sample_backup();
+        cleared.dismissed_recommendations.clear();
+        import_into_pool(&pool, &cleared)
+            .await
+            .expect("import without dismissals");
+        let dismissed_count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM dismissed_recommendations")
+                .fetch_one(&pool)
+                .await
+                .expect("count dismissals");
+        assert_eq!(dismissed_count, 0);
+        let cache_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM recommendation_cache")
+            .fetch_one(&pool)
+            .await
+            .expect("count cache rows");
+        assert_eq!(cache_count, 0);
     }
 
     #[tokio::test]

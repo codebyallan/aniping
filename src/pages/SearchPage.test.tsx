@@ -89,7 +89,11 @@ describe("SearchPage and follow flow", () => {
     });
     vi.mocked(setAnimeLastWatchedEpisode).mockResolvedValue(undefined);
     vi.mocked(setManualWatchLink).mockResolvedValue(undefined);
-    vi.mocked(getAniListClient).mockReturnValue({ search: searchMock, fetchByIds: vi.fn() });
+    vi.mocked(getAniListClient).mockReturnValue({
+      search: searchMock,
+      fetchByIds: vi.fn(),
+      fetchRecommendations: vi.fn(),
+    });
   });
 
   afterEach(() => {

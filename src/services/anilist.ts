@@ -8,12 +8,18 @@ import {
   streamingEpisodeSchema,
   type AnimeMetadata,
 } from "@/types/domain";
+import type {
+  RecommendationCandidate,
+  RecommendationSourceResult,
+} from "@/types/recommendations";
 
 export const ANILIST_ENDPOINT = "https://graphql.anilist.co";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_ATTEMPTS = 3;
 export const BATCH_SIZE = 50;
+export const RECOMMENDATION_SOURCE_BATCH_SIZE = 10;
+export const RECOMMENDATIONS_PER_SOURCE = 10;
 const SEARCH_PER_PAGE = 20;
 
 // AniList is currently rate limited to 30 requests/minute (degraded state).
@@ -138,6 +144,28 @@ const BATCH_QUERY = `
   ${MEDIA_FIELDS}
 `;
 
+const RECOMMENDATIONS_QUERY = `
+  query RecommendationsBySources($ids: [Int]) {
+    Page(page: 1, perPage: ${String(RECOMMENDATION_SOURCE_BATCH_SIZE)}) {
+      media(id_in: $ids, type: ANIME) {
+        id
+        recommendations(sort: RATING_DESC, perPage: ${String(RECOMMENDATIONS_PER_SOURCE)}) {
+          nodes {
+            rating
+            mediaRecommendation {
+              ...MediaFields
+              isAdult
+              type
+              relations { edges { relationType node { id type } } }
+            }
+          }
+        }
+      }
+    }
+  }
+  ${MEDIA_FIELDS}
+`;
+
 // ---------------------------------------------------------------------------
 // Response validation. Everything returned by AniList is untrusted input.
 // ---------------------------------------------------------------------------
@@ -209,6 +237,40 @@ export const rawMediaSchema = z.object({
 
 export type RawMedia = z.infer<typeof rawMediaSchema>;
 
+const rawRelationEdgeSchema = z.object({
+  relationType: z.string().min(1).max(40),
+  node: z.object({
+    id: z.number().int().positive(),
+    type: z.string().min(1).max(30),
+  }),
+});
+
+const rawRecommendationMediaSchema = rawMediaSchema.extend({
+  isAdult: z.boolean(),
+  type: z.string().min(1).max(30).nullable().optional(),
+  relations: z
+    .object({
+      edges: z.array(z.unknown()).max(200),
+    })
+    .nullable()
+    .optional(),
+});
+
+const rawRecommendationNodeSchema = z.object({
+  rating: z.number().int().min(-2_147_483_647).max(2_147_483_647).nullable().optional(),
+  mediaRecommendation: z.unknown().nullable().optional(),
+});
+
+const rawRecommendationSourceSchema = z.object({
+  id: z.number().int().positive(),
+  recommendations: z
+    .object({
+      nodes: z.array(z.unknown()).max(RECOMMENDATIONS_PER_SOURCE),
+    })
+    .nullable()
+    .optional(),
+});
+
 const searchResponseSchema = z.object({
   Page: z.object({
     pageInfo: z.object({ hasNextPage: z.boolean() }),
@@ -219,6 +281,12 @@ const searchResponseSchema = z.object({
 const batchResponseSchema = z.object({
   Page: z.object({
     media: z.array(z.unknown()).max(BATCH_SIZE),
+  }),
+});
+
+const recommendationsResponseSchema = z.object({
+  Page: z.object({
+    media: z.array(z.unknown()).max(RECOMMENDATION_SOURCE_BATCH_SIZE),
   }),
 });
 
@@ -310,6 +378,11 @@ function pickNonEmpty(value: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function hasTitle(raw: RawMedia): boolean {
+  const { romaji, english, native } = raw.title;
+  return pickNonEmpty(romaji) !== null || pickNonEmpty(english) !== null || pickNonEmpty(native) !== null;
+}
+
 function parseMediaItems(items: unknown[]): AnimeMetadata[] {
   return items.flatMap((item, index) => {
     const parsed = rawMediaSchema.safeParse(item);
@@ -318,13 +391,81 @@ function parseMediaItems(items: unknown[]): AnimeMetadata[] {
       return [];
     }
 
-    const { romaji, english, native } = parsed.data.title;
-    if (pickNonEmpty(romaji) === null && pickNonEmpty(english) === null && pickNonEmpty(native) === null) {
+    if (!hasTitle(parsed.data)) {
       console.warn("Skipping AniList media item without a title", { id: parsed.data.id });
       return [];
     }
 
     return [toAnimeMetadata(parsed.data)];
+  });
+}
+
+function parseRecommendationSources(items: unknown[]): RecommendationSourceResult[] {
+  return items.flatMap((item, index) => {
+    const source = rawRecommendationSourceSchema.safeParse(item);
+    if (!source.success) {
+      console.warn("Skipping invalid AniList recommendation source", {
+        index,
+        issues: source.error.issues,
+      });
+      return [];
+    }
+
+    const recommendations = (source.data.recommendations?.nodes ?? []).flatMap((node, nodeIndex) => {
+      const parsedNode = rawRecommendationNodeSchema.safeParse(node);
+      if (!parsedNode.success) {
+        console.warn("Skipping invalid AniList recommendation edge", {
+          sourceId: source.data.id,
+          nodeIndex,
+          issues: parsedNode.error.issues,
+        });
+        return [];
+      }
+
+      if (parsedNode.data.rating === null || parsedNode.data.rating === undefined) {
+        return [];
+      }
+
+      const media = rawRecommendationMediaSchema.safeParse(parsedNode.data.mediaRecommendation);
+      if (!media.success) {
+        console.warn("Skipping invalid AniList recommended media", {
+          sourceId: source.data.id,
+          nodeIndex,
+          issues: media.error.issues,
+        });
+        return [];
+      }
+      if (media.data.type !== undefined && media.data.type !== null && media.data.type !== "ANIME") {
+        return [];
+      }
+      if (!hasTitle(media.data)) {
+        console.warn("Skipping AniList recommended media without a title", { id: media.data.id });
+        return [];
+      }
+
+      const relations = (media.data.relations?.edges ?? []).flatMap((rawEdge) => {
+        const edge = rawRelationEdgeSchema.safeParse(rawEdge);
+        if (!edge.success) {
+          return [];
+        }
+        return [
+          {
+            relationType: edge.data.relationType,
+            nodeId: edge.data.node.id,
+            nodeType: edge.data.node.type,
+          },
+        ];
+      });
+
+      const candidate: RecommendationCandidate = {
+        anime: toAnimeMetadata(media.data),
+        isAdult: media.data.isAdult,
+        relations,
+      };
+      return [{ rating: parsedNode.data.rating, candidate }];
+    });
+
+    return [{ sourceId: source.data.id, recommendations }];
   });
 }
 
@@ -407,6 +548,7 @@ export interface SearchResult {
 export interface AniListClient {
   search: (search: string, page?: number) => Promise<SearchResult>;
   fetchByIds: (ids: number[]) => Promise<AnimeMetadata[]>;
+  fetchRecommendations: (sourceIds: number[]) => Promise<RecommendationSourceResult[]>;
 }
 
 export interface AniListClientOptions {
@@ -590,6 +732,21 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
         const chunk = uniqueIds.slice(offset, offset + BATCH_SIZE);
         const data = await request(BATCH_QUERY, { ids: chunk }, batchResponseSchema);
         collected.push(...parseMediaItems(data.Page.media));
+      }
+
+      return collected;
+    },
+
+    async fetchRecommendations(sourceIds: number[]): Promise<RecommendationSourceResult[]> {
+      const uniqueIds = [...new Set(sourceIds)].filter(
+        (id) => Number.isInteger(id) && id > 0 && id <= 2_147_483_647,
+      );
+      const collected: RecommendationSourceResult[] = [];
+
+      for (let offset = 0; offset < uniqueIds.length; offset += RECOMMENDATION_SOURCE_BATCH_SIZE) {
+        const chunk = uniqueIds.slice(offset, offset + RECOMMENDATION_SOURCE_BATCH_SIZE);
+        const data = await request(RECOMMENDATIONS_QUERY, { ids: chunk }, recommendationsResponseSchema);
+        collected.push(...parseRecommendationSources(data.Page.media));
       }
 
       return collected;

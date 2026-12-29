@@ -70,4 +70,20 @@ describe("localization", () => {
     expect(ui.details.markEpisodeWatched(4)).toBe("Marcar episódio 4 como assistido");
     expect(ui.details.openManualLinkNamed("Animesonline")).toBe("Abrir em Animesonline");
   });
+
+  it("exposes discover and dismissed recommendation strings in both languages", () => {
+    setLanguage("en-US");
+    expect(ui.nav.discover).toBe("Discover");
+    expect(ui.discover.reason("One Piece", 0)).toBe("Because you follow One Piece");
+    expect(ui.discover.reason("One Piece", 2)).toBe("Because you follow One Piece and 2 more");
+    expect(ui.discover.followedToast("Frieren")).toBe("Following Frieren.");
+    expect(ui.settings.dismissed.title).toBe("Dismissed recommendations");
+
+    setLanguage("pt-BR");
+    expect(ui.nav.discover).toBe("Descobrir");
+    expect(ui.discover.reason("One Piece", 0)).toBe("Porque você acompanha One Piece");
+    expect(ui.discover.reason("One Piece", 2)).toBe("Porque você acompanha One Piece e mais 2");
+    expect(ui.discover.followedToast("Frieren")).toBe("Acompanhando Frieren.");
+    expect(ui.settings.dismissed.title).toBe("Recomendações dispensadas");
+  });
 });

@@ -14,6 +14,10 @@ import {
   type Backup,
 } from "@/services/backup";
 import { isAutostartEnabled, notifyEpisode, setAutostart } from "@/services/native";
+import {
+  listDismissedRecommendations,
+  restoreDismissedRecommendation,
+} from "@/services/repositories/recommendationRepository";
 import { makeAnime } from "@/test/fixtures";
 import { DEFAULT_SETTINGS, type Settings } from "@/types/settings";
 
@@ -52,6 +56,12 @@ vi.mock("@/services/native", () => ({
   setAutostart: vi.fn(),
 }));
 
+vi.mock("@/services/repositories/recommendationRepository", () => ({
+  listDismissedRecommendations: vi.fn(),
+  dismissRecommendation: vi.fn(),
+  restoreDismissedRecommendation: vi.fn(),
+}));
+
 function makeBackup(): Backup {
   return {
     app: "aniping",
@@ -59,6 +69,7 @@ function makeBackup(): Backup {
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [{ ...makeAnime(), isFollowing: true }],
     notifications: [],
+    dismissedRecommendations: [],
     settings: {
       language: "en-US",
       notifications_enabled: false,
@@ -99,9 +110,13 @@ describe("SettingsPage", () => {
   const notifyMock = vi.mocked(notifyEpisode);
   const autostartStateMock = vi.mocked(isAutostartEnabled);
   const autostartMock = vi.mocked(setAutostart);
+  const listDismissedMock = vi.mocked(listDismissedRecommendations);
+  const restoreDismissedMock = vi.mocked(restoreDismissedRecommendation);
 
   beforeEach(() => {
     vi.clearAllMocks();
+    listDismissedMock.mockResolvedValue([]);
+    restoreDismissedMock.mockResolvedValue(undefined);
     exportMock.mockResolvedValue("/home/user/.config/com.aniping.desktop/backups/backup.json");
     importMock.mockResolvedValue(undefined);
     openFolderMock.mockResolvedValue(undefined);
@@ -319,6 +334,33 @@ describe("SettingsPage", () => {
     });
     expect(screen.queryByRole("button", { name: ui.settings.backup.confirmAction })).not.toBeInTheDocument();
     expect(importMock).not.toHaveBeenCalled();
+  });
+
+  it("lists dismissed recommendations and restores one", async () => {
+    const user = userEvent.setup();
+    const dismissed = {
+      animeId: 154587,
+      titleRomaji: "Sousou no Frieren",
+      titleEnglish: "Frieren: Beyond Journey's End",
+      dismissedAt: 1_700_000_000,
+    };
+    listDismissedMock.mockResolvedValueOnce([dismissed]);
+    const { controller } = makeController();
+    render(<SettingsPage controller={controller} onImported={vi.fn().mockResolvedValue(undefined)} />);
+
+    expect(await screen.findByText("Frieren: Beyond Journey's End")).toBeInTheDocument();
+    expect(screen.getByText("Sousou no Frieren")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", {
+        name: ui.settings.dismissed.restore("Frieren: Beyond Journey's End"),
+      }),
+    );
+
+    await waitFor(() => {
+      expect(restoreDismissedMock).toHaveBeenCalledWith(154587);
+    });
+    expect(await screen.findByText(ui.settings.dismissed.empty)).toBeInTheDocument();
+    expect(listDismissedMock).toHaveBeenCalledTimes(2);
   });
 
   it("shows a load error with retry", async () => {
