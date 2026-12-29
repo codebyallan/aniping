@@ -146,6 +146,56 @@ export const enUS = {
     allDismissedTitle: "You dismissed every recommendation",
     allDismissedDescription:
       "Restore dismissed titles in Settings or follow more anime to improve suggestions.",
+    tabs: {
+      ariaLabel: "Discover sections",
+      forYou: "For you",
+      thisSeason: "This season",
+    },
+    season: {
+      subtitle: "Browse anime premiering in the current, previous, or next season.",
+      loading: "Loading seasonal anime",
+      listLabel: "Seasonal anime",
+      refresh: "Refresh season",
+      refreshing: "Refreshing…",
+      selectorLabel: "Choose season",
+      currentBadge: "Current",
+      seasonLabel: (season: "WINTER" | "SPRING" | "SUMMER" | "FALL", year: number) => {
+        const names = {
+          WINTER: "Winter",
+          SPRING: "Spring",
+          SUMMER: "Summer",
+          FALL: "Fall",
+        };
+        return `${names[season]} ${String(year)}`;
+      },
+      sortLabel: "Sort by",
+      sort: {
+        POPULARITY_DESC: "Popularity",
+        SCORE_DESC: "Score",
+        NEXT_EPISODE: "Next episode",
+      },
+      genreLabel: "Genre",
+      allGenres: "All genres",
+      formatLabel: "Format",
+      allFormats: "All formats",
+      clearFilters: "Clear filters",
+      resultsCount: (count: number) => (count === 1 ? "1 title loaded" : `${String(count)} titles loaded`),
+      nextEpisodeSortNote: "Sorted by soonest scheduled episode among loaded titles.",
+      continuingNote:
+        "Shows premieres for the selected season. Series still airing from earlier seasons can be found in Search.",
+      cachedNotice: "Could not refresh seasonal anime. Showing saved results.",
+      errorTitle: "Could not load seasonal anime",
+      errorDescription:
+        "Check your connection and try again. Saved seasonal lists appear here when available.",
+      loadMoreError: "Could not load more seasonal anime.",
+      emptyTitle: "No anime found for this selection",
+      emptyDescription: "Try another genre, format, or season.",
+      loadMore: "Load more",
+      loadingMore: "Loading more…",
+      noSchedule: "No upcoming episode",
+      nextEpisodeCountdown: (episode: number, countdown: string) =>
+        `Ep. ${String(episode)} • ${countdown}`,
+    },
   },
   details: {
     description: "Details for the selected anime.",

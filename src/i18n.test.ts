@@ -86,4 +86,28 @@ describe("localization", () => {
     expect(ui.discover.followedToast("Frieren")).toBe("Acompanhando Frieren.");
     expect(ui.settings.dismissed.title).toBe("Recomendações dispensadas");
   });
+
+  it("exposes discover tabs and seasonal strings in both languages", () => {
+    setLanguage("en-US");
+    expect(ui.discover.tabs.forYou).toBe("For you");
+    expect(ui.discover.tabs.thisSeason).toBe("This season");
+    expect(ui.discover.season.seasonLabel("WINTER", 2027)).toBe("Winter 2027");
+    expect(ui.discover.season.seasonLabel("FALL", 2026)).toBe("Fall 2026");
+    expect(ui.discover.season.sort.POPULARITY_DESC).toBe("Popularity");
+    expect(ui.discover.season.sort.SCORE_DESC).toBe("Score");
+    expect(ui.discover.season.sort.NEXT_EPISODE).toBe("Next episode");
+    expect(ui.discover.season.resultsCount(1)).toBe("1 title loaded");
+    expect(ui.discover.season.resultsCount(3)).toBe("3 titles loaded");
+
+    setLanguage("pt-BR");
+    expect(ui.discover.tabs.forYou).toBe("Para você");
+    expect(ui.discover.tabs.thisSeason).toBe("Esta temporada");
+    expect(ui.discover.season.seasonLabel("WINTER", 2027)).toBe("Inverno 2027");
+    expect(ui.discover.season.seasonLabel("FALL", 2026)).toBe("Outono 2026");
+    expect(ui.discover.season.sort.POPULARITY_DESC).toBe("Popularidade");
+    expect(ui.discover.season.sort.SCORE_DESC).toBe("Nota");
+    expect(ui.discover.season.sort.NEXT_EPISODE).toBe("Próximo episódio");
+    expect(ui.discover.season.resultsCount(1)).toBe("1 título carregado");
+    expect(ui.discover.season.resultsCount(3)).toBe("3 títulos carregados");
+  });
 });

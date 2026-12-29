@@ -144,6 +144,57 @@ export const ptBR = {
     allDismissedTitle: "Você dispensou todas as recomendações",
     allDismissedDescription:
       "Restaure os títulos dispensados em Configurações ou acompanhe mais animes para melhorar as sugestões.",
+    tabs: {
+      ariaLabel: "Seções de Descobrir",
+      forYou: "Para você",
+      thisSeason: "Esta temporada",
+    },
+    season: {
+      subtitle: "Explore animes que estreiam na temporada atual, anterior ou próxima.",
+      loading: "Carregando animes da temporada",
+      listLabel: "Animes da temporada",
+      refresh: "Atualizar temporada",
+      refreshing: "Atualizando…",
+      selectorLabel: "Escolher temporada",
+      currentBadge: "Atual",
+      seasonLabel: (season: "WINTER" | "SPRING" | "SUMMER" | "FALL", year: number) => {
+        const names = {
+          WINTER: "Inverno",
+          SPRING: "Primavera",
+          SUMMER: "Verão",
+          FALL: "Outono",
+        };
+        return `${names[season]} ${String(year)}`;
+      },
+      sortLabel: "Ordenar por",
+      sort: {
+        POPULARITY_DESC: "Popularidade",
+        SCORE_DESC: "Nota",
+        NEXT_EPISODE: "Próximo episódio",
+      },
+      genreLabel: "Gênero",
+      allGenres: "Todos os gêneros",
+      formatLabel: "Formato",
+      allFormats: "Todos os formatos",
+      clearFilters: "Limpar filtros",
+      resultsCount: (count: number) =>
+        count === 1 ? "1 título carregado" : `${String(count)} títulos carregados`,
+      nextEpisodeSortNote: "Ordenado pelo próximo episódio mais próximo entre os títulos carregados.",
+      continuingNote:
+        "Exibe estreias da temporada selecionada. Séries ainda em exibição de temporadas anteriores podem ser encontradas em Buscar.",
+      cachedNotice: "Não foi possível atualizar os animes da temporada. Exibindo resultados salvos.",
+      errorTitle: "Não foi possível carregar os animes da temporada",
+      errorDescription:
+        "Verifique sua conexão e tente novamente. Listas salvas da temporada aparecem aqui quando disponíveis.",
+      loadMoreError: "Não foi possível carregar mais animes da temporada.",
+      emptyTitle: "Nenhum anime encontrado para esta seleção",
+      emptyDescription: "Tente outro gênero, formato ou temporada.",
+      loadMore: "Carregar mais",
+      loadingMore: "Carregando mais…",
+      noSchedule: "Sem próximo episódio",
+      nextEpisodeCountdown: (episode: number, countdown: string) =>
+        `Ep. ${String(episode)} • ${countdown}`,
+    },
   },
   details: {
     description: "Detalhes do anime selecionado.",

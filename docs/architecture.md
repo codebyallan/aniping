@@ -31,6 +31,17 @@ The AniList client uses a single GraphQL endpoint and static query documents. It
 timeouts, token-bucket rate limiting, bounded retries, batching, and schema validation. Search
 is debounced, and stale results do not replace newer searches.
 
+Seasonal browsing (**Discover → This season**) queries `Page.media` with `season`, `seasonYear`,
+`type: ANIME`, and `isAdult: false` (also re-checking `isAdult !== true` item by item during Zod
+validation). Because AniList's `MediaSort` enum does not expose a next-airing-episode sort,
+**Next episode** reuses the `POPULARITY_DESC` query/cache and sorts loaded items client-side by
+soonest scheduled air time. Results are cached in `localStorage` for 4 hours (LRU cap of 12
+entries, validated item by item) with offline fallback and manual refresh. Continuing series from
+earlier seasons are intentionally not merged into a season view because AniList scopes
+`(season, seasonYear)` queries to titles that premiered in that season, and merging a separate
+`RELEASING` query would complicate pagination and double request cost under AniList's current
+30 req/min rate limit.
+
 ## In-app updates
 
 The Updates page compares the running app version with the latest stable GitHub release. Rust

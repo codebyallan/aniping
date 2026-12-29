@@ -3,16 +3,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { RecommendationCard } from "@/components/discover/RecommendationCard";
+import { ThisSeasonTab } from "@/components/discover/ThisSeasonTab";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DiscoverContentSkeleton } from "@/components/skeletons/DiscoverPageSkeleton";
 import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDismissedRecommendations } from "@/hooks/useDismissedRecommendations";
 import { useRecommendations } from "@/hooks/useRecommendations";
+import { useSeasonAnime } from "@/hooks/useSeasonAnime";
 import { ui } from "@/i18n";
 import { animeFromMetadata, primaryTitle } from "@/lib/anime";
 import type { Anime, AnimeMetadata } from "@/types/domain";
 import type { RecommendedAnime } from "@/types/recommendations";
+
+type DiscoverTab = "for-you" | "this-season";
 
 interface DiscoverPageProps {
   following: Anime[];
@@ -35,7 +40,9 @@ export function DiscoverPage({
   onOpenDetails,
   onBrowse,
 }: DiscoverPageProps) {
+  const [activeTab, setActiveTab] = useState<DiscoverTab>("for-you");
   const recommendations = useRecommendations({ following });
+  const season = useSeasonAnime({ enabled: activeTab === "this-season" });
   const dismissedController = useDismissedRecommendations();
   const { dismissed, loading: dismissedLoading, dismiss, restore } = dismissedController;
   const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set());
@@ -92,7 +99,7 @@ export function DiscoverPage({
           });
         })
         .catch((cause: unknown) => {
-          console.error("Failed to follow recommended anime", cause);
+          console.error("Failed to follow anime from discover", cause);
           toast.error(ui.discover.followError);
         })
         .finally(() => {
@@ -109,7 +116,7 @@ export function DiscoverPage({
       setPending(anime.id, true);
       void onUnfollow(anime.id)
         .catch((cause: unknown) => {
-          console.error("Failed to unfollow recommended anime", cause);
+          console.error("Failed to unfollow anime from discover", cause);
           toast.error(ui.discover.unfollowError);
         })
         .finally(() => {
@@ -146,154 +153,196 @@ export function DiscoverPage({
     [dismiss, restore],
   );
 
-  const showLoading =
+  const showRecommendationsLoading =
     followingLoading ||
     (!followingError && following.length > 0 && (recommendations.loading || dismissedLoading));
   const allDismissed =
-    !showLoading &&
+    !showRecommendationsLoading &&
     !recommendations.error &&
     recommendations.recommendations.length > 0 &&
     visibleRecommendations.length === 0 &&
     recommendations.recommendations.every((item) => dismissedIds.has(item.anime.id));
 
+  const isSeasonTab = activeTab === "this-season";
+  const refreshing = isSeasonTab ? season.refreshing : recommendations.refreshing;
+  const refreshDisabled = isSeasonTab
+    ? season.loading || season.refreshing
+    : followingLoading ||
+      following.length === 0 ||
+      recommendations.loading ||
+      recommendations.refreshing;
+  const refreshLabel = isSeasonTab
+    ? season.refreshing
+      ? ui.discover.season.refreshing
+      : ui.discover.season.refresh
+    : recommendations.refreshing
+      ? ui.discover.refreshing
+      : ui.discover.refresh;
+
   return (
     <div>
       <PageHeader
         title={ui.pages.discover.title}
-        subtitle={ui.pages.discover.subtitle}
+        subtitle={isSeasonTab ? ui.discover.season.subtitle : ui.pages.discover.subtitle}
         actions={
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={
-              followingLoading ||
-              following.length === 0 ||
-              recommendations.loading ||
-              recommendations.refreshing
-            }
-            aria-busy={recommendations.refreshing}
+            disabled={refreshDisabled}
+            aria-busy={refreshing}
             onClick={() => {
-              void recommendations.refresh();
+              if (isSeasonTab) {
+                void season.refresh();
+              } else {
+                void recommendations.refresh();
+              }
             }}
             className="focus-visible:ring-2"
           >
-            {recommendations.refreshing ? (
+            {refreshing ? (
               <Loader2 className="animate-spin" aria-hidden="true" />
             ) : (
               <RefreshCw aria-hidden="true" />
             )}
-            {recommendations.refreshing ? ui.discover.refreshing : ui.discover.refresh}
+            {refreshLabel}
           </Button>
         }
       />
 
-      {showLoading ? <DiscoverContentSkeleton /> : null}
-
-      {!followingLoading && followingError ? (
-        <ErrorState
-          title={ui.discover.followingErrorTitle}
-          description={ui.discover.followingErrorDescription}
-          onRetry={() => {
-            void onRetryFollowing();
-          }}
-        />
-      ) : null}
-
-      {!showLoading && !followingError && following.length === 0 ? (
-        <EmptyState
-          icon={Compass}
-          animation="search"
-          title={ui.discover.noFollowingTitle}
-          description={ui.discover.noFollowingDescription}
-          action={
-            <Button type="button" size="sm" onClick={onBrowse}>
-              {ui.discover.browseAction}
-            </Button>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (value === "for-you" || value === "this-season") {
+            setActiveTab(value);
           }
-        />
-      ) : null}
+        }}
+      >
+        <TabsList aria-label={ui.discover.tabs.ariaLabel}>
+          <TabsTrigger value="for-you">{ui.discover.tabs.forYou}</TabsTrigger>
+          <TabsTrigger value="this-season">{ui.discover.tabs.thisSeason}</TabsTrigger>
+        </TabsList>
 
-      {!showLoading && !followingError && following.length > 0 ? (
-        <>
-          {dismissedController.error ? (
-            <div
-              role="alert"
-              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/[0.06] px-4 py-3 text-sm text-muted-foreground"
-            >
-              <span>{ui.settings.dismissed.loadError}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  void dismissedController.retry();
-                }}
-              >
-                {ui.common.retry}
-              </Button>
-            </div>
-          ) : null}
+        <TabsContent value="for-you">
+          {showRecommendationsLoading ? <DiscoverContentSkeleton /> : null}
 
-          {recommendations.usingCache ? (
-            <p
-              role="status"
-              className="mb-4 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-3 text-sm text-muted-foreground"
-            >
-              {ui.discover.cachedNotice}
-            </p>
-          ) : null}
-
-          {recommendations.error && visibleRecommendations.length === 0 ? (
+          {!followingLoading && followingError ? (
             <ErrorState
-              title={ui.discover.errorTitle}
-              description={ui.discover.errorDescription}
+              title={ui.discover.followingErrorTitle}
+              description={ui.discover.followingErrorDescription}
               onRetry={() => {
-                void recommendations.retry();
+                void onRetryFollowing();
               }}
             />
           ) : null}
 
-          {!recommendations.error && visibleRecommendations.length === 0 && allDismissed ? (
+          {!showRecommendationsLoading && !followingError && following.length === 0 ? (
             <EmptyState
               icon={Compass}
               animation="search"
-              title={ui.discover.allDismissedTitle}
-              description={ui.discover.allDismissedDescription}
+              title={ui.discover.noFollowingTitle}
+              description={ui.discover.noFollowingDescription}
+              action={
+                <Button type="button" size="sm" onClick={onBrowse}>
+                  {ui.discover.browseAction}
+                </Button>
+              }
             />
           ) : null}
 
-          {!recommendations.error && visibleRecommendations.length === 0 && !allDismissed ? (
-            <EmptyState
-              icon={Tv2}
-              animation="tv"
-              title={ui.discover.emptyTitle}
-              description={ui.discover.emptyDescription}
-            />
-          ) : null}
-
-          {visibleRecommendations.length > 0 ? (
-            <section aria-label={ui.discover.listLabel}>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {visibleRecommendations.map((recommendation) => (
-                  <RecommendationCard
-                    key={recommendation.anime.id}
-                    recommendation={recommendation}
-                    isFollowed={followedIds.has(recommendation.anime.id)}
-                    busy={pendingIds.has(recommendation.anime.id)}
-                    onFollow={handleFollow}
-                    onUnfollow={handleUnfollow}
-                    onDismiss={handleDismiss}
-                    onOpenDetails={(anime) => {
-                      onOpenDetails(animeFromMetadata(anime));
+          {!showRecommendationsLoading && !followingError && following.length > 0 ? (
+            <>
+              {dismissedController.error ? (
+                <div
+                  role="alert"
+                  className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/[0.06] px-4 py-3 text-sm text-muted-foreground"
+                >
+                  <span>{ui.settings.dismissed.loadError}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      void dismissedController.retry();
                     }}
-                  />
-                ))}
-              </div>
-            </section>
+                  >
+                    {ui.common.retry}
+                  </Button>
+                </div>
+              ) : null}
+
+              {recommendations.usingCache ? (
+                <p
+                  role="status"
+                  className="mb-4 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-3 text-sm text-muted-foreground"
+                >
+                  {ui.discover.cachedNotice}
+                </p>
+              ) : null}
+
+              {recommendations.error && visibleRecommendations.length === 0 ? (
+                <ErrorState
+                  title={ui.discover.errorTitle}
+                  description={ui.discover.errorDescription}
+                  onRetry={() => {
+                    void recommendations.retry();
+                  }}
+                />
+              ) : null}
+
+              {!recommendations.error && visibleRecommendations.length === 0 && allDismissed ? (
+                <EmptyState
+                  icon={Compass}
+                  animation="search"
+                  title={ui.discover.allDismissedTitle}
+                  description={ui.discover.allDismissedDescription}
+                />
+              ) : null}
+
+              {!recommendations.error && visibleRecommendations.length === 0 && !allDismissed ? (
+                <EmptyState
+                  icon={Tv2}
+                  animation="tv"
+                  title={ui.discover.emptyTitle}
+                  description={ui.discover.emptyDescription}
+                />
+              ) : null}
+
+              {visibleRecommendations.length > 0 ? (
+                <section aria-label={ui.discover.listLabel}>
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {visibleRecommendations.map((recommendation) => (
+                      <RecommendationCard
+                        key={recommendation.anime.id}
+                        recommendation={recommendation}
+                        isFollowed={followedIds.has(recommendation.anime.id)}
+                        busy={pendingIds.has(recommendation.anime.id)}
+                        onFollow={handleFollow}
+                        onUnfollow={handleUnfollow}
+                        onDismiss={handleDismiss}
+                        onOpenDetails={(anime) => {
+                          onOpenDetails(animeFromMetadata(anime));
+                        }}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </>
           ) : null}
-        </>
-      ) : null}
+        </TabsContent>
+
+        <TabsContent value="this-season">
+          <ThisSeasonTab
+            controller={season}
+            followedIds={followedIds}
+            pendingIds={pendingIds}
+            onFollow={handleFollow}
+            onUnfollow={handleUnfollow}
+            onOpenDetails={onOpenDetails}
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

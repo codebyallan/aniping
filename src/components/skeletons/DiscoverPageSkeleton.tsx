@@ -4,11 +4,11 @@ import { ui } from "@/i18n";
 
 const SKELETON_KEYS = ["d1", "d2", "d3", "d4", "d5", "d6"];
 
-export function DiscoverContentSkeleton() {
+export function DiscoverContentSkeleton({ label = ui.discover.loading }: { label?: string }) {
   return (
     <div
       role="status"
-      aria-label={ui.discover.loading}
+      aria-label={label}
       className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
     >
       {SKELETON_KEYS.map((key) => (

@@ -93,6 +93,7 @@ describe("SearchPage and follow flow", () => {
       search: searchMock,
       fetchByIds: vi.fn(),
       fetchRecommendations: vi.fn(),
+      fetchSeason: vi.fn(),
     });
   });
 

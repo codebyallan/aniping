@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Add a **This season** tab to Discover alongside **For you** using shadcn Tabs: browse previous, current, and next season (computed from today's date using AniList's `MediaSeason` quarters), sort by popularity (default), score, or next episode (client-side over loaded titles since AniList `MediaSort` lacks a next-airing sort), filter by genre and format with adult titles excluded, paginate with **Load more**, cache results for 4 hours with manual refresh and offline fallback, keep **Not interested** titles visible, show follow/**Following** state and live next-episode countdowns, and document why continuing series from earlier seasons are not merged into seasonal views.
 - Add anime recommendations based on followed anime: card grid with cover, title, genres, score, and reason ("Because you follow X and 2 more"). Follow/unfollow and "not interested" with undo.
 
 ## [0.3.2] - 2026-12-29

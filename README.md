@@ -18,7 +18,8 @@ AniList, get notified when new episodes air, and open available streaming links.
 
 - Search AniList and follow anime locally without an account.
 - Favorite followed anime to keep them first in the **Following** row without changing **Upcoming** order.
-- Discover anime recommendations based on what you follow: card grid with cover, title, genres, score, and the reason ("Because you follow X and 2 more"). Follow or mark recommendations as not interested with undo.
+- Discover anime recommendations based on what you follow (**For you** tab): card grid with cover, title, genres, score, and the reason ("Because you follow X and 2 more"). Follow or mark recommendations as not interested with undo.
+- Browse seasonal anime in **Discover → This season**: switch between the previous, current, and next season (computed from today's date using AniList's `MediaSeason` quarters), sort by popularity (default), score, or next episode, filter by genre and format (adult titles excluded), paginate with **Load more**, refresh manually, and keep showing cached results for 4 hours when offline. Titles marked as not interested stay visible in this full catalog. Series still airing from earlier seasons are intentionally not merged into a season view (use **Search** to find them and **Home** to track followed ones).
 - Mute notifications per followed anime from its details sheet; muted shown cards keep countdowns and ordering and display a small muted indicator.
 - Choose **Notify only favorites** in Settings to send notifications only for favorited followed anime.
 - Choose a **Notify me** delay in Settings (**As soon as it airs**, **1h**, **3h**, **6h**, or **1 day later**) and override it per followed anime from its details sheet, with **Use default** falling back to the global setting.

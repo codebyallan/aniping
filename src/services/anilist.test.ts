@@ -692,3 +692,118 @@ describe("AniList client: recommendations", () => {
     expect(sleep).toHaveBeenCalledWith(3000);
   });
 });
+
+describe("AniList client: fetchSeason", () => {
+  function seasonPayload(media: unknown[], hasNextPage = false, currentPage = 1): unknown {
+    return {
+      data: {
+        Page: {
+          pageInfo: { hasNextPage, currentPage, lastPage: 3, total: 60 },
+          media,
+        },
+      },
+    };
+  }
+
+  it("queries the season with isAdult: false and maps validated items", async () => {
+    const fetchMock = makeFetch();
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(seasonPayload([{ ...rawMedia({ id: 300 }), isAdult: false }], true, 1)),
+    );
+    const { client } = makeClient(fetchMock);
+
+    const result = await client.fetchSeason(
+      {
+        season: "WINTER",
+        year: 2027,
+        sort: "SCORE_DESC",
+        genre: "Action",
+        format: "TV",
+      },
+      1,
+    );
+
+    expect(result.hasNextPage).toBe(true);
+    expect(result.page).toBe(1);
+    expect(result.results.map((anime) => anime.id)).toEqual([300]);
+
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    const body = z
+      .object({
+        query: z.string(),
+        variables: z.object({
+          season: z.string(),
+          seasonYear: z.number(),
+          page: z.number(),
+          perPage: z.number(),
+          sort: z.array(z.string()),
+          genre: z.string(),
+          format: z.string(),
+        }),
+      })
+      .parse(parseRequestBody(init));
+    expect(body.query).toContain("isAdult: false");
+    expect(body.variables).toEqual({
+      season: "WINTER",
+      seasonYear: 2027,
+      page: 1,
+      perPage: 24,
+      sort: ["SCORE_DESC", "POPULARITY_DESC"],
+      genre: "Action",
+      format: "TV",
+    });
+  });
+
+  it("omits optional genre/format variables when null and drops adult or invalid items", async () => {
+    const fetchMock = makeFetch();
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        seasonPayload([
+          { ...rawMedia({ id: 301 }), isAdult: false },
+          { ...rawMedia({ id: 302 }), isAdult: true },
+          { ...rawMedia({ id: 303, status: "BOGUS" }), isAdult: false },
+          { ...rawMedia({ id: 304, title: { romaji: "   ", english: null, native: null } }), isAdult: false },
+        ]),
+      ),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { client } = makeClient(fetchMock);
+
+    const result = await client.fetchSeason(
+      { season: "FALL", year: 2026, sort: "POPULARITY_DESC", genre: null, format: null },
+      2,
+    );
+
+    expect(result.results.map((anime) => anime.id)).toEqual([301]);
+    expect(result.page).toBe(1);
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    const body = z
+      .object({ variables: z.record(z.string(), z.unknown()) })
+      .parse(parseRequestBody(init));
+    expect(body.variables).not.toHaveProperty("genre");
+    expect(body.variables).not.toHaveProperty("format");
+    expect(body.variables.sort).toEqual(["POPULARITY_DESC"]);
+    expect(body.variables.page).toBe(2);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("rejects invalid season query inputs without making a network request", async () => {
+    const fetchMock = makeFetch();
+    const { client } = makeClient(fetchMock);
+
+    await expect(
+      client.fetchSeason(
+        { season: "FALL", year: 1800, sort: "POPULARITY_DESC", genre: null, format: null },
+        1,
+      ),
+    ).rejects.toMatchObject({ kind: "invalid-input" });
+    await expect(
+      client.fetchSeason(
+        { season: "FALL", year: 2026, sort: "POPULARITY_DESC", genre: null, format: null },
+        0,
+      ),
+    ).rejects.toMatchObject({ kind: "invalid-input" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

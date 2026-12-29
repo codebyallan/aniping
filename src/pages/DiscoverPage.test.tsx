@@ -16,6 +16,12 @@ import {
 import { makeAnime, makeAnimeMetadata } from "@/test/fixtures";
 import { recommendationFollowedSignature } from "@/services/recommendationScoring";
 import { RECOMMENDATION_CACHE_TTL_MS } from "@/services/recommendationCache";
+import {
+  SEASON_CACHE_STORAGE_KEY,
+  SEASON_CACHE_TTL_MS,
+  writeSeasonCacheEntry,
+} from "@/services/seasonCache";
+import { getCurrentSeason, getNextSeason, getPreviousSeason, seasonCacheKey } from "@/lib/season";
 
 const toastMocks = vi.hoisted(() => ({
   success: vi.fn<
@@ -76,6 +82,7 @@ const frierenMeta = makeAnimeMetadata({
 
 describe("DiscoverPage", () => {
   const fetchRecommendationsMock = vi.fn();
+  const fetchSeasonMock = vi.fn();
   const listDismissedMock = vi.mocked(listDismissedRecommendations);
   const dismissMock = vi.mocked(dismissRecommendation);
   const restoreMock = vi.mocked(restoreDismissedRecommendation);
@@ -84,11 +91,17 @@ describe("DiscoverPage", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    globalThis.localStorage.removeItem(SEASON_CACHE_STORAGE_KEY);
     listDismissedMock.mockResolvedValue([]);
     dismissMock.mockResolvedValue(undefined);
     restoreMock.mockResolvedValue(undefined);
     readCacheMock.mockResolvedValue(null);
     writeCacheMock.mockResolvedValue(undefined);
+    fetchSeasonMock.mockResolvedValue({
+      results: [frierenMeta],
+      hasNextPage: false,
+      page: 1,
+    });
     fetchRecommendationsMock.mockResolvedValue([
       {
         sourceId: 21,
@@ -107,6 +120,7 @@ describe("DiscoverPage", () => {
       search: vi.fn(),
       fetchByIds: vi.fn(),
       fetchRecommendations: fetchRecommendationsMock,
+      fetchSeason: fetchSeasonMock,
     });
   });
 
@@ -263,5 +277,195 @@ describe("DiscoverPage", () => {
       expect(screen.queryByText(ui.settings.dismissed.loadError)).not.toBeInTheDocument();
     });
     errorSpy.mockRestore();
+  });
+
+  it("renders 'For you' and 'This season' tabs and loads seasonal anime lazily", async () => {
+    const user = userEvent.setup();
+    renderPage({ following: [] });
+
+    expect(screen.getByRole("tab", { name: ui.discover.tabs.forYou })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(fetchSeasonMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("tab", { name: ui.discover.tabs.thisSeason }));
+
+    expect(await screen.findByText("Frieren: Beyond Journey's End")).toBeInTheDocument();
+    expect(fetchSeasonMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(ui.anime.score(91))).toBeInTheDocument();
+    expect(screen.getByText("Adventure")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.discover.season.refresh })).toBeEnabled();
+  });
+
+  it("keeps titles marked 'Not interested' visible in 'This season' and shows 'Following' state", async () => {
+    const user = userEvent.setup();
+    const followedMeta = makeAnimeMetadata({
+      id: 21,
+      titleRomaji: "ONE PIECE",
+      titleEnglish: "One Piece",
+      genres: ["Action"],
+      averageScore: 88,
+      nextEpisodeNumber: 1182,
+      nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3 * 3600,
+    });
+    listDismissedMock.mockResolvedValue([
+      {
+        animeId: 154587,
+        titleRomaji: "Sousou no Frieren",
+        titleEnglish: "Frieren: Beyond Journey's End",
+        dismissedAt: 1_700_000_000,
+      },
+    ]);
+    fetchSeasonMock.mockResolvedValueOnce({
+      results: [frierenMeta, followedMeta],
+      hasNextPage: false,
+      page: 1,
+    });
+
+    const onOpenDetails = vi.fn();
+    renderPage({ onOpenDetails });
+
+    await user.click(screen.getByRole("tab", { name: ui.discover.tabs.thisSeason }));
+
+    expect(await screen.findByText("Frieren: Beyond Journey's End")).toBeInTheDocument();
+    expect(screen.getByText("One Piece")).toBeInTheDocument();
+
+    const followingButton = screen.getByRole("button", {
+      name: ui.search.unfollowAction("One Piece"),
+    });
+    expect(followingButton).toHaveAttribute("aria-pressed", "true");
+    expect(followingButton).toHaveTextContent(ui.common.following);
+
+    const followButton = screen.getByRole("button", {
+      name: ui.search.followAction("Frieren: Beyond Journey's End"),
+    });
+    expect(followButton).toHaveAttribute("aria-pressed", "false");
+    expect(followButton).toHaveTextContent(ui.common.follow);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: ui.details.openFor("Frieren: Beyond Journey's End"),
+      }),
+    );
+    expect(onOpenDetails).toHaveBeenCalledWith(expect.objectContaining({ id: 154587 }));
+  });
+
+  it("switches between previous, current, and next season", async () => {
+    const user = userEvent.setup();
+    const current = getCurrentSeason();
+    const prev = getPreviousSeason(current);
+    const next = getNextSeason(current);
+    renderPage({ following: [] });
+
+    await user.click(screen.getByRole("tab", { name: ui.discover.tabs.thisSeason }));
+    await screen.findByText("Frieren: Beyond Journey's End");
+
+    await user.click(
+      screen.getByRole("button", { name: ui.discover.season.seasonLabel(prev.season, prev.year) }),
+    );
+    await waitFor(() => {
+      expect(fetchSeasonMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ season: prev.season, year: prev.year }),
+        1,
+      );
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: ui.discover.season.seasonLabel(next.season, next.year) }),
+    );
+    await waitFor(() => {
+      expect(fetchSeasonMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ season: next.season, year: next.year }),
+        1,
+      );
+    });
+  });
+
+  it("supports load more pagination and offline cached results banner", async () => {
+    const user = userEvent.setup();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const current = getCurrentSeason();
+    const key = seasonCacheKey({
+      season: current.season,
+      year: current.year,
+      sort: "POPULARITY_DESC",
+      genre: null,
+      format: null,
+    });
+    writeSeasonCacheEntry(key, {
+      items: [frierenMeta],
+      hasNextPage: true,
+      page: 1,
+      updatedAt: Date.now() - SEASON_CACHE_TTL_MS - 1_000,
+    });
+    fetchSeasonMock.mockRejectedValueOnce(new AniListError("network", "offline"));
+
+    renderPage({ following: [] });
+    await user.click(screen.getByRole("tab", { name: ui.discover.tabs.thisSeason }));
+
+    expect(await screen.findByText(ui.discover.season.cachedNotice)).toBeInTheDocument();
+    expect(screen.getByText("Frieren: Beyond Journey's End")).toBeInTheDocument();
+
+    const secondShow = makeAnimeMetadata({
+      id: 999,
+      titleRomaji: "Second Show",
+      titleEnglish: "Second Show",
+    });
+    fetchSeasonMock.mockResolvedValueOnce({
+      results: [secondShow],
+      hasNextPage: false,
+      page: 2,
+    });
+
+    await user.click(screen.getByRole("button", { name: ui.discover.season.loadMore }));
+    expect(await screen.findByText("Second Show")).toBeInTheDocument();
+    expect(fetchSeasonMock).toHaveBeenLastCalledWith(expect.anything(), 2);
+    errorSpy.mockRestore();
+  });
+
+  it("filters by genre and format and clears filters from the empty state", async () => {
+    const user = userEvent.setup();
+    renderPage({ following: [] });
+
+    await user.click(screen.getByRole("tab", { name: ui.discover.tabs.thisSeason }));
+    await screen.findByText("Frieren: Beyond Journey's End");
+
+    fetchSeasonMock.mockResolvedValueOnce({ results: [], hasNextPage: false, page: 1 });
+    await user.click(screen.getByLabelText(ui.discover.season.genreLabel));
+    await user.click(await screen.findByRole("option", { name: "Mecha" }));
+
+    await waitFor(() => {
+      expect(fetchSeasonMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ genre: "Mecha" }),
+        1,
+      );
+    });
+    expect(await screen.findByText(ui.discover.season.emptyTitle)).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: ui.discover.season.clearFilters })[0]!);
+    expect(await screen.findByText("Frieren: Beyond Journey's End")).toBeInTheDocument();
+    expect(fetchSeasonMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("follows and unfollows from 'This season'", async () => {
+    const user = userEvent.setup();
+    const onFollow = vi.fn().mockResolvedValue(undefined);
+    renderPage({ following: [], onFollow });
+
+    await user.click(screen.getByRole("tab", { name: ui.discover.tabs.thisSeason }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: ui.search.followAction("Frieren: Beyond Journey's End"),
+      }),
+    );
+
+    await waitFor(() => {
+      expect(onFollow).toHaveBeenCalledWith(frierenMeta);
+      expect(toastMocks.success).toHaveBeenCalledWith(
+        ui.discover.followedToast("Frieren: Beyond Journey's End"),
+        expect.anything(),
+      );
+    });
   });
 });

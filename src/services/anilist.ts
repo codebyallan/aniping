@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+import {
+  animeSeasonSchema,
+  seasonFormatSchema,
+  seasonGenreSchema,
+  seasonYearSchema,
+  type SeasonQueryParams,
+} from "@/lib/season";
 import { httpsUrlSchema } from "@/services/url";
 import {
   animeFormatSchema,
@@ -21,6 +28,7 @@ export const BATCH_SIZE = 50;
 export const RECOMMENDATION_SOURCE_BATCH_SIZE = 10;
 export const RECOMMENDATIONS_PER_SOURCE = 10;
 const SEARCH_PER_PAGE = 20;
+export const SEASON_PER_PAGE = 24;
 
 // AniList is currently rate limited to 30 requests/minute (degraded state).
 const RATE_LIMIT_CAPACITY = 5;
@@ -127,6 +135,35 @@ const SEARCH_QUERY = `
       pageInfo { hasNextPage }
       media(search: $search, type: ANIME, isAdult: false, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
         ...MediaFields
+      }
+    }
+  }
+  ${MEDIA_FIELDS}
+`;
+
+const SEASON_QUERY = `
+  query SeasonAnime(
+    $season: MediaSeason!
+    $seasonYear: Int!
+    $page: Int!
+    $perPage: Int!
+    $sort: [MediaSort]
+    $genre: String
+    $format: MediaFormat
+  ) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { hasNextPage currentPage lastPage total }
+      media(
+        season: $season
+        seasonYear: $seasonYear
+        type: ANIME
+        isAdult: false
+        genre: $genre
+        format: $format
+        sort: $sort
+      ) {
+        ...MediaFields
+        isAdult
       }
     }
   }
@@ -278,6 +315,22 @@ const searchResponseSchema = z.object({
   }),
 });
 
+const rawSeasonMediaSchema = rawMediaSchema.extend({
+  isAdult: z.boolean().optional(),
+});
+
+const seasonResponseSchema = z.object({
+  Page: z.object({
+    pageInfo: z.object({
+      hasNextPage: z.boolean(),
+      currentPage: z.number().int().positive().nullable().optional(),
+      lastPage: z.number().int().nonnegative().nullable().optional(),
+      total: z.number().int().nonnegative().nullable().optional(),
+    }),
+    media: z.array(z.unknown()).max(SEASON_PER_PAGE),
+  }),
+});
+
 const batchResponseSchema = z.object({
   Page: z.object({
     media: z.array(z.unknown()).max(BATCH_SIZE),
@@ -393,6 +446,30 @@ function parseMediaItems(items: unknown[]): AnimeMetadata[] {
 
     if (!hasTitle(parsed.data)) {
       console.warn("Skipping AniList media item without a title", { id: parsed.data.id });
+      return [];
+    }
+
+    return [toAnimeMetadata(parsed.data)];
+  });
+}
+
+function parseSeasonMediaItems(items: unknown[]): AnimeMetadata[] {
+  return items.flatMap((item, index) => {
+    const parsed = rawSeasonMediaSchema.safeParse(item);
+    if (!parsed.success) {
+      console.warn("Skipping invalid AniList season media item", {
+        index,
+        issues: parsed.error.issues,
+      });
+      return [];
+    }
+
+    if (parsed.data.isAdult === true) {
+      return [];
+    }
+
+    if (!hasTitle(parsed.data)) {
+      console.warn("Skipping AniList season media item without a title", { id: parsed.data.id });
       return [];
     }
 
@@ -545,10 +622,17 @@ export interface SearchResult {
   hasNextPage: boolean;
 }
 
+export interface SeasonResult {
+  results: AnimeMetadata[];
+  hasNextPage: boolean;
+  page: number;
+}
+
 export interface AniListClient {
   search: (search: string, page?: number) => Promise<SearchResult>;
   fetchByIds: (ids: number[]) => Promise<AnimeMetadata[]>;
   fetchRecommendations: (sourceIds: number[]) => Promise<RecommendationSourceResult[]>;
+  fetchSeason: (params: SeasonQueryParams, page?: number) => Promise<SeasonResult>;
 }
 
 export interface AniListClientOptions {
@@ -750,6 +834,47 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
       }
 
       return collected;
+    },
+
+    async fetchSeason(params: SeasonQueryParams, page = 1): Promise<SeasonResult> {
+      const seasonParsed = animeSeasonSchema.safeParse(params.season);
+      const yearParsed = seasonYearSchema.safeParse(params.year);
+      if (!seasonParsed.success || !yearParsed.success) {
+        throw new AniListError("invalid-input", "Season or year is invalid");
+      }
+      if (!Number.isInteger(page) || page < 1 || page > 50) {
+        throw new AniListError("invalid-input", "Season page must be between 1 and 50");
+      }
+      if (params.genre !== null && !seasonGenreSchema.safeParse(params.genre).success) {
+        throw new AniListError("invalid-input", "Season genre filter is invalid");
+      }
+      if (params.format !== null && !seasonFormatSchema.safeParse(params.format).success) {
+        throw new AniListError("invalid-input", "Season format filter is invalid");
+      }
+
+      const sortOrder =
+        params.sort === "SCORE_DESC" ? ["SCORE_DESC", "POPULARITY_DESC"] : ["POPULARITY_DESC"];
+
+      const variables: Record<string, unknown> = {
+        season: seasonParsed.data,
+        seasonYear: yearParsed.data,
+        page,
+        perPage: SEASON_PER_PAGE,
+        sort: sortOrder,
+      };
+      if (params.genre !== null) {
+        variables.genre = params.genre;
+      }
+      if (params.format !== null) {
+        variables.format = params.format;
+      }
+
+      const data = await request(SEASON_QUERY, variables, seasonResponseSchema);
+      return {
+        results: parseSeasonMediaItems(data.Page.media),
+        hasNextPage: data.Page.pageInfo.hasNextPage,
+        page: data.Page.pageInfo.currentPage ?? page,
+      };
     },
   };
 }

@@ -66,6 +66,7 @@ describe("useRecommendations", () => {
       search: vi.fn(),
       fetchByIds: vi.fn(),
       fetchRecommendations: fetchRecommendationsMock,
+      fetchSeason: vi.fn(),
     });
   });
 
