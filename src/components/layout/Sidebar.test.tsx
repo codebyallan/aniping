@@ -94,10 +94,10 @@ describe("Sidebar", () => {
     const expandedHeader = collapseButton.parentElement;
     const expandedHeaderClass = expandedHeader?.className;
     expect(expandedHeader).toHaveClass("h-24", "shrink-0", "overflow-hidden");
-    expect(collapseButton.querySelectorAll("svg")).toHaveLength(2);
-    expect(collapseButton.querySelector("svg.lucide-tv-minimal, svg.lucide-tv2, svg.lucide-tv-2")).not.toBeNull();
+    expect(collapseButton.querySelectorAll("svg")).toHaveLength(1);
+    expect(collapseButton.querySelector('img[src="/app-icon.svg"]')).not.toBeNull();
     expect(collapseButton.querySelector("svg.lucide-panel-left-close")).not.toBeNull();
-    for (const icon of collapseButton.querySelectorAll("svg")) {
+    for (const icon of collapseButton.querySelectorAll("img, svg")) {
       expect(icon).toHaveClass("motion-opacity", "motion-reduce:transition-none");
     }
 
@@ -127,7 +127,8 @@ describe("Sidebar", () => {
     const expandButton = screen.getByRole("button", { name: ui.sidebar.expand });
     expect(expandButton).toHaveAttribute("aria-expanded", "false");
     expect(expandButton.parentElement?.className).toBe(expandedHeaderClass);
-    expect(expandButton.querySelectorAll("svg")).toHaveLength(2);
+    expect(expandButton.querySelectorAll("svg")).toHaveLength(1);
+    expect(expandButton.querySelector('img[src="/app-icon.svg"]')).not.toBeNull();
     expect(expandButton.querySelector("svg.lucide-panel-left-open")).not.toBeNull();
 
     await user.click(expandButton);
@@ -147,7 +148,8 @@ describe("Sidebar", () => {
     render(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={0} />);
 
     const toggleButton = screen.getByRole("button", { name: "Recolher menu" });
-    const [tvIcon, actionIcon] = Array.from(toggleButton.querySelectorAll("svg"));
+    const appIcon = toggleButton.querySelector('img[src="/app-icon.svg"]');
+    const actionIcon = toggleButton.querySelector("svg");
     expect(toggleButton).toHaveClass(
       "cursor-pointer",
       "focus-visible:ring-2",
@@ -156,7 +158,7 @@ describe("Sidebar", () => {
       "motion-press",
       "motion-reduce:transition-none",
     );
-    expect(tvIcon).toHaveClass(
+    expect(appIcon).toHaveClass(
       "motion-opacity",
       "group-hover:opacity-0",
       "group-focus-visible:opacity-0",

@@ -8,6 +8,11 @@ All notable changes to this project are documented in this file.
 
 - Add a minimal auto-hiding custom vertical scrollbar across page content, details sheet, dialogs, release notes, and select menus, with translucent pink styling, hover/drag emphasis, reduced-motion support, and native scrolling behavior preserved.
 
+### Fixed
+
+- Use AniPing's custom pink TV icon across the app sidebar, title bar, window and taskbar icons, Linux and Windows installers, desktop entry, notifications, and system tray.
+- Show the AniPing name and icon in notifications on Linux and Windows, with a simplified dot-free tray icon for small tray sizes.
+
 ## [0.3.1] - 2026-12-24
 
 ### Fixed

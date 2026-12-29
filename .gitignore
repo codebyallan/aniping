@@ -5,6 +5,7 @@ src-tauri/target/
 src-tauri/gen/
 *.local
 .DS_Store
+/design/icon-preview/
 # Only reviewed project documentation is tracked.
 /docs/*
 !/docs/architecture.md

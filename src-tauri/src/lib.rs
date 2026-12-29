@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
+#[cfg(not(target_os = "linux"))]
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -122,6 +123,19 @@ fn set_tray_language(app: AppHandle, language: String) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+const NOTIFICATION_ICON: &[u8] = include_bytes!("../icons/128x128.png");
+
+#[cfg(target_os = "linux")]
+fn write_notification_icon(directory: &Path) -> io::Result<std::path::PathBuf> {
+    fs::create_dir_all(directory)?;
+    let path = directory.join("notification-icon.png");
+    if fs::read(&path).ok().as_deref() != Some(NOTIFICATION_ICON) {
+        fs::write(&path, NOTIFICATION_ICON)?;
+    }
+    Ok(path)
+}
+
 /// Shows a native episode notification. The WebView has no direct
 /// notification plugin permission.
 #[tauri::command]
@@ -133,10 +147,42 @@ fn notify_episode(app: AppHandle, title: String, body: String) -> Result<(), Str
         text_guard::validate_notification_text(&body, text_guard::MAX_NOTIFICATION_BODY_CHARS)
             .map_err(|reason| format!("Invalid notification: {reason}"))?;
 
+    show_notification(&app, valid_title, valid_body)
+}
+
+#[cfg(target_os = "linux")]
+fn show_notification(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
+    let icon = app
+        .path()
+        .app_cache_dir()
+        .ok()
+        .and_then(|directory| write_notification_icon(&directory).ok())
+        .and_then(|path| path.to_str().map(str::to_owned))
+        .unwrap_or_else(|| "aniping".to_owned());
+
+    let mut notification = notify_rust::Notification::new();
+    notification
+        .appname("AniPing")
+        .summary(title)
+        .body(body)
+        .icon(&icon);
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(error) = notification.show() {
+            eprintln!("Failed to show notification: {error}");
+        }
+    });
+    Ok(())
+}
+
+/// Windows toasts use the installed Start menu shortcut's AppUserModelID for
+/// the app name and icon, so the notification plugin supplies those through
+/// the bundle identifier.
+#[cfg(not(target_os = "linux"))]
+fn show_notification(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
     app.notification()
         .builder()
-        .title(valid_title)
-        .body(valid_body)
+        .title(title)
+        .body(body)
         .show()
         .map_err(|error| {
             eprintln!("Failed to show notification: {error}");
@@ -319,6 +365,29 @@ mod tests {
         );
         assert!(!legacy.exists());
         fs::remove_dir_all(root).expect("remove temporary app data");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn writes_and_refreshes_the_cached_notification_icon() {
+        let cache = temporary_directory();
+        let icon = super::write_notification_icon(&cache).expect("write notification icon");
+        assert_eq!(
+            fs::read(&icon).expect("read notification icon"),
+            include_bytes!("../icons/128x128.png")
+        );
+
+        fs::write(&icon, "stale").expect("corrupt cached notification icon");
+        assert_eq!(
+            super::write_notification_icon(&cache).expect("refresh notification icon"),
+            icon
+        );
+        assert_eq!(
+            fs::read(&icon).expect("read refreshed notification icon"),
+            include_bytes!("../icons/128x128.png")
+        );
+
+        fs::remove_dir_all(cache).expect("remove temporary notification icon cache");
     }
 
     #[test]

@@ -7,7 +7,6 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
-  Tv2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -130,18 +129,22 @@ export function Sidebar({
                 aria-expanded={!collapsed}
                 aria-controls={navId}
                 onClick={toggleCollapsed}
-                className="motion-control motion-press group relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-gradient-to-br from-[#f78bbb] to-[#d94a8c] text-primary-foreground shadow-[0_10px_28px_-10px_rgba(240,108,168,0.9)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none"
+                className="motion-control motion-press group relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none"
               >
-                <span className="relative size-5" aria-hidden="true">
-                  <Tv2
-                    className="motion-opacity absolute inset-0 size-5 group-hover:opacity-0 group-focus-visible:opacity-0 motion-reduce:transition-none"
-                    aria-hidden="true"
-                  />
-                  <ToggleIcon
-                    className="motion-opacity absolute inset-0 size-5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
-                    aria-hidden="true"
-                  />
-                </span>
+                <img
+                  src="/app-icon.svg"
+                  alt=""
+                  aria-hidden="true"
+                  className="motion-opacity absolute inset-0 size-10 group-hover:opacity-0 group-focus-visible:opacity-0 motion-reduce:transition-none"
+                />
+                <span
+                  aria-hidden="true"
+                  className="motion-opacity absolute inset-0 rounded-xl bg-gradient-to-br from-[#f78bbb] to-[#d94a8c] opacity-0 shadow-[0_10px_28px_-10px_rgba(240,108,168,0.9)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                />
+                <ToggleIcon
+                  aria-hidden="true"
+                  className="motion-opacity relative size-5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                />
               </button>
             </TooltipTrigger>
             <TooltipContent side={collapsed ? "right" : "bottom"}>{toggleLabel}</TooltipContent>

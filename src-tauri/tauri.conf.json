@@ -26,6 +26,12 @@
         "backgroundColor": "#1A1220"
       }
     ],
+    "trayIcon": {
+      "id": "aniping-tray",
+      "iconPath": "icons/tray-icon.png",
+      "tooltip": "AniPing",
+      "showMenuOnLeftClick": false
+    },
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.anilist.co; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://graphql.anilist.co; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
       "devCsp": "default-src 'self' http://localhost:1420; script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:1420; style-src 'self' 'unsafe-inline' http://localhost:1420; img-src 'self' data: https://*.anilist.co; font-src 'self' data: http://localhost:1420; connect-src 'self' ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420 ws://localhost:1421 https://graphql.anilist.co; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
@@ -39,9 +45,11 @@
     "shortDescription": "Track anime and get notified when new episodes air.",
     "longDescription": "AniPing is a desktop app for Linux and Windows (experimental) for following anime, getting new episode notifications, and finding where to watch.",
     "icon": [
-      "icons/32x32.png",
       "icons/128x128.png",
+      "icons/32x32.png",
+      "icons/64x64.png",
       "icons/128x128@2x.png",
+      "icons/icon.png",
       "icons/icon.icns",
       "icons/icon.ico"
     ]

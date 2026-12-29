@@ -1,5 +1,5 @@
 use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
 use tauri::{App, AppHandle};
 
 use crate::{reveal_main_window, scheduler};
@@ -37,33 +37,33 @@ impl TrayItems {
     }
 }
 
-pub fn build(app: &App) -> tauri::Result<TrayItems> {
-    let open = MenuItem::with_id(app, MENU_OPEN, "Open", true, None::<&str>)?;
-    let check_now = MenuItem::with_id(app, MENU_CHECK_NOW, "Check now", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, MENU_QUIT, "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &check_now, &quit])?;
+pub fn build(app: &App) -> Result<TrayItems, String> {
+    let tray = app
+        .tray_by_id(TRAY_ID)
+        .ok_or_else(|| "Tray icon is unavailable".to_owned())?;
+    let open = MenuItem::with_id(app, MENU_OPEN, "Open", true, None::<&str>)
+        .map_err(|error| error.to_string())?;
+    let check_now = MenuItem::with_id(app, MENU_CHECK_NOW, "Check now", true, None::<&str>)
+        .map_err(|error| error.to_string())?;
+    let quit = MenuItem::with_id(app, MENU_QUIT, "Quit", true, None::<&str>)
+        .map_err(|error| error.to_string())?;
+    let menu =
+        Menu::with_items(app, &[&open, &check_now, &quit]).map_err(|error| error.to_string())?;
 
-    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .menu(&menu)
-        .tooltip("AniPing")
-        .show_menu_on_left_click(false)
-        .on_menu_event(handle_menu_event)
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                open_window(tray.app_handle());
-            }
-        });
+    tray.set_menu(Some(menu))
+        .map_err(|error| error.to_string())?;
+    tray.on_menu_event(handle_menu_event);
+    tray.on_tray_icon_event(|tray, event| {
+        if let TrayIconEvent::Click {
+            button: MouseButton::Left,
+            button_state: MouseButtonState::Up,
+            ..
+        } = event
+        {
+            open_window(tray.app_handle());
+        }
+    });
 
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
-    }
-
-    builder.build(app)?;
     Ok(TrayItems {
         open,
         check_now,
