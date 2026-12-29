@@ -21,7 +21,14 @@ describe("Sidebar", () => {
 
   it("uses the selected language at startup and when it changes", () => {
     setLanguage("pt-BR");
-    render(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={4} />);
+    render(
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={4}
+      />,
+    );
 
     expect(screen.getByRole("button", { name: "Início" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
@@ -58,27 +65,60 @@ describe("Sidebar", () => {
 
   it("pops the unread badge when the count rises without restarting on unrelated rerenders", () => {
     const { rerender } = render(
-      <Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={1} />,
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={1}
+      />,
     );
     const initialBadge = screen.getByRole("status", { name: ui.nav.unreadCount(1) });
     expect(initialBadge).not.toHaveClass("animate-badge-pop");
 
-    rerender(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={2} />);
+    rerender(
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={2}
+      />,
+    );
     const risenBadge = screen.getByRole("status", { name: ui.nav.unreadCount(2) });
     expect(risenBadge).toHaveClass("animate-badge-pop");
     expect(risenBadge).not.toBe(initialBadge);
 
-    rerender(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={2} />);
+    rerender(
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={2}
+      />,
+    );
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(2) })).toBe(risenBadge);
 
-    rerender(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={1} />);
+    rerender(
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={1}
+      />,
+    );
     const loweredBadge = screen.getByRole("status", { name: ui.nav.unreadCount(1) });
     expect(loweredBadge).toBe(risenBadge);
   });
 
   it("collapses and expands with the logo toggle button and persists the state", async () => {
     const user = userEvent.setup();
-    render(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={3} />);
+    render(
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={3}
+      />,
+    );
 
     const aside = screen.getByRole("complementary");
     expect(aside).toHaveAttribute("data-state", "expanded");
@@ -93,7 +133,7 @@ describe("Sidebar", () => {
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("shrink-0", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
     expect(footerText).toHaveClass("w-[199px]", "whitespace-nowrap");
-    expect(screen.getAllByRole("button")).toHaveLength(7);
+    expect(screen.getAllByRole("button")).toHaveLength(8);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
@@ -117,7 +157,7 @@ describe("Sidebar", () => {
 
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(7);
+    expect(screen.getAllByRole("button")).toHaveLength(8);
     expect(screen.getByText(ui.app.tagline)).toBe(tagline);
     expect(brandTextBlock).toHaveAttribute("aria-hidden", "true");
     expect(brandTextBlock).toHaveClass("opacity-0", "pointer-events-none");
@@ -153,7 +193,14 @@ describe("Sidebar", () => {
 
   it("shows crossfade and reduced-motion classes and supports focus tooltip on the logo button", () => {
     setLanguage("pt-BR");
-    render(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={0} />);
+    render(
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={0}
+      />,
+    );
 
     const toggleButton = screen.getByRole("button", { name: "Recolher menu" });
     const appIcon = toggleButton.querySelector('img[src="/app-icon.svg"]');
@@ -189,7 +236,14 @@ describe("Sidebar", () => {
   });
 
   it("toggles with Ctrl+B and ignores modified or repeated shortcuts", () => {
-    render(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={0} />);
+    render(
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={0}
+      />,
+    );
 
     const aside = screen.getByRole("complementary");
     expect(aside).toHaveAttribute("data-state", "expanded");
@@ -212,7 +266,14 @@ describe("Sidebar", () => {
   it("restores the collapsed state from localStorage and shows tooltips on hover and focus", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, "true");
-    render(<Sidebar currentPage="search" onNavigate={() => undefined} unreadCount={2} />);
+    render(
+      <Sidebar
+        currentPage="search"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={2}
+      />,
+    );
 
     const aside = screen.getByRole("complementary");
     expect(aside).toHaveAttribute("data-state", "collapsed");
@@ -247,7 +308,14 @@ describe("Sidebar", () => {
 
   it("shows the runtime version and an accessible update indicator", () => {
     const { rerender } = render(
-      <Sidebar currentPage="updates" onNavigate={() => undefined} unreadCount={0} version="0.2.2" hasUpdate />,
+      <Sidebar
+        currentPage="updates"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={0}
+        version="0.2.2"
+        hasUpdate
+      />,
     );
 
     expect(screen.getByText(ui.sidebar.footer("0.2.2"))).toBeInTheDocument();
@@ -256,7 +324,13 @@ describe("Sidebar", () => {
     expect(screen.getByRole("status", { name: ui.nav.updateAvailable })).toBeInTheDocument();
 
     rerender(
-      <Sidebar currentPage="updates" onNavigate={() => undefined} unreadCount={0} version="0.2.2" />,
+      <Sidebar
+        currentPage="updates"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={0}
+        version="0.2.2"
+      />,
     );
     expect(screen.getByRole("button", { name: ui.nav.updates })).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: ui.nav.updateAvailable })).not.toBeInTheDocument();
@@ -271,12 +345,46 @@ describe("Sidebar", () => {
       throw new Error("storage full");
     });
 
-    render(<Sidebar currentPage="home" onNavigate={() => undefined} unreadCount={0} />);
+    render(
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={0}
+      />,
+    );
 
     const aside = screen.getByRole("complementary");
     expect(aside).toHaveAttribute("data-state", "expanded");
 
     await user.click(screen.getByRole("button", { name: ui.sidebar.collapse }));
     expect(aside).toHaveAttribute("data-state", "collapsed");
+  });
+
+  it("renders the quick search button with the Ctrl+K shortcut and opens it on click", async () => {
+    const user = userEvent.setup();
+    const onOpenQuickSearch = vi.fn();
+    render(
+      <Sidebar
+        currentPage="home"
+        onNavigate={() => undefined}
+        onOpenQuickSearch={onOpenQuickSearch}
+        unreadCount={0}
+      />,
+    );
+
+    const quickSearchButton = screen.getByRole("button", {
+      name: `${ui.sidebar.quickSearch} (${ui.sidebar.quickSearchShortcut})`,
+    });
+    expect(quickSearchButton).toHaveTextContent(ui.sidebar.quickSearchShortcut);
+    expect(quickSearchButton).toHaveAttribute("aria-keyshortcuts", "Control+K");
+
+    await user.click(quickSearchButton);
+    expect(onOpenQuickSearch).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: ui.sidebar.collapse }));
+    const collapsedButton = screen.getByRole("button", { name: ui.sidebar.quickSearchTooltip });
+    await user.hover(collapsedButton);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.sidebar.quickSearchTooltip);
   });
 });

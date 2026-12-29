@@ -43,6 +43,7 @@ interface NavItem {
 interface SidebarProps {
   currentPage: PageId;
   onNavigate: (page: PageId) => void;
+  onOpenQuickSearch: () => void;
   unreadCount: number;
   hasUpdate?: boolean;
   version?: string | null;
@@ -51,6 +52,7 @@ interface SidebarProps {
 export function Sidebar({
   currentPage,
   onNavigate,
+  onOpenQuickSearch,
   unreadCount,
   hasUpdate = false,
   version = null,
@@ -165,6 +167,38 @@ export function Sidebar({
               {ui.app.tagline}
             </p>
           </div>
+        </div>
+
+        <div className="mb-3 px-3">
+          <Tooltip disabled={!collapsed}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={
+                  collapsed
+                    ? ui.sidebar.quickSearchTooltip
+                    : `${ui.sidebar.quickSearch} (${ui.sidebar.quickSearchShortcut})`
+                }
+                aria-keyshortcuts="Control+K"
+                onClick={onOpenQuickSearch}
+                className={cn(
+                  "motion-control motion-press flex h-10 w-full items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-sm text-muted-foreground outline-none hover:border-primary/40 hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                  collapsed ? "justify-center px-0" : "gap-2.5 px-3",
+                )}
+              >
+                <Search className="size-4 shrink-0" aria-hidden="true" />
+                <span className={cn(collapsed ? "sr-only" : "truncate text-xs font-medium")}>
+                  {ui.sidebar.quickSearch}
+                </span>
+                {collapsed ? null : (
+                  <kbd className="ml-auto shrink-0 rounded-md border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                    {ui.sidebar.quickSearchShortcut}
+                  </kbd>
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{ui.sidebar.quickSearchTooltip}</TooltipContent>
+          </Tooltip>
         </div>
 
         <nav id={navId} aria-label={ui.nav.ariaLabel} className="flex flex-col gap-1.5 px-3">

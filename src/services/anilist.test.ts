@@ -807,3 +807,63 @@ describe("AniList client: fetchSeason", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("AniList client: search cancellation and adult filtering", () => {
+  it("drops adult items from search results defensively", async () => {
+    const fetchMock = makeFetch();
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        searchPayload([
+          { ...rawMedia({ id: 501 }), isAdult: false },
+          { ...rawMedia({ id: 502 }), isAdult: true },
+        ]),
+      ),
+    );
+    const { client } = makeClient(fetchMock);
+
+    const result = await client.search("test", 1);
+    expect(result.results.map((anime) => anime.id)).toEqual([501]);
+
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    const body = z.object({ query: z.string() }).parse(parseRequestBody(init));
+    expect(body.query).toContain("isAdult: false");
+  });
+
+  it("aborts an in-flight search request without retrying", async () => {
+    const controller = new AbortController();
+    const fetchMock = makeFetch();
+    fetchMock.mockImplementationOnce(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            "abort",
+            () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            },
+            { once: true },
+          );
+        }),
+    );
+
+    const { client, sleep } = makeClient(fetchMock);
+    const pending = client.search("naruto", 1, { signal: controller.signal });
+    await Promise.resolve();
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ kind: "aborted" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("rejects immediately when given an already-aborted signal", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetchMock = makeFetch();
+    const { client } = makeClient(fetchMock);
+
+    await expect(client.search("naruto", 1, { signal: controller.signal })).rejects.toMatchObject({
+      kind: "aborted",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

@@ -38,6 +38,7 @@ const MAX_RETRY_AFTER_SECONDS = 60;
 
 export type AniListErrorKind =
   | "invalid-input"
+  | "aborted"
   | "network"
   | "timeout"
   | "rate-limit"
@@ -104,6 +105,41 @@ function defaultSleep(ms: number): Promise<void> {
   });
 }
 
+function sleepWithSignal(
+  ms: number,
+  sleep: (ms: number) => Promise<void>,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (!signal) {
+    return sleep(ms);
+  }
+  if (signal.aborted) {
+    return Promise.reject(new AniListError("aborted", "AniList request aborted"));
+  }
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      reject(new AniListError("aborted", "AniList request aborted"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    sleep(ms).then(
+      () => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new AniListError("aborted", "AniList request aborted");
+  }
+}
+
 // ---------------------------------------------------------------------------
 // GraphQL documents (static strings, no user input is interpolated).
 // ---------------------------------------------------------------------------
@@ -135,6 +171,7 @@ const SEARCH_QUERY = `
       pageInfo { hasNextPage }
       media(search: $search, type: ANIME, isAdult: false, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
         ...MediaFields
+        isAdult
       }
     }
   }
@@ -436,11 +473,16 @@ function hasTitle(raw: RawMedia): boolean {
   return pickNonEmpty(romaji) !== null || pickNonEmpty(english) !== null || pickNonEmpty(native) !== null;
 }
 
-function parseMediaItems(items: unknown[]): AnimeMetadata[] {
+function parseMediaItems(items: unknown[], excludeAdult = false): AnimeMetadata[] {
   return items.flatMap((item, index) => {
-    const parsed = rawMediaSchema.safeParse(item);
+    const schema = excludeAdult ? rawSeasonMediaSchema : rawMediaSchema;
+    const parsed = schema.safeParse(item);
     if (!parsed.success) {
       console.warn("Skipping invalid AniList media item", { index, issues: parsed.error.issues });
+      return [];
+    }
+
+    if (excludeAdult && "isAdult" in parsed.data && parsed.data.isAdult === true) {
       return [];
     }
 
@@ -454,27 +496,7 @@ function parseMediaItems(items: unknown[]): AnimeMetadata[] {
 }
 
 function parseSeasonMediaItems(items: unknown[]): AnimeMetadata[] {
-  return items.flatMap((item, index) => {
-    const parsed = rawSeasonMediaSchema.safeParse(item);
-    if (!parsed.success) {
-      console.warn("Skipping invalid AniList season media item", {
-        index,
-        issues: parsed.error.issues,
-      });
-      return [];
-    }
-
-    if (parsed.data.isAdult === true) {
-      return [];
-    }
-
-    if (!hasTitle(parsed.data)) {
-      console.warn("Skipping AniList season media item without a title", { id: parsed.data.id });
-      return [];
-    }
-
-    return [toAnimeMetadata(parsed.data)];
-  });
+  return parseMediaItems(items, true);
 }
 
 function parseRecommendationSources(items: unknown[]): RecommendationSourceResult[] {
@@ -628,8 +650,12 @@ export interface SeasonResult {
   page: number;
 }
 
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
+
 export interface AniListClient {
-  search: (search: string, page?: number) => Promise<SearchResult>;
+  search: (search: string, page?: number, options?: RequestOptions) => Promise<SearchResult>;
   fetchByIds: (ids: number[]) => Promise<AnimeMetadata[]>;
   fetchRecommendations: (sourceIds: number[]) => Promise<RecommendationSourceResult[]>;
   fetchSeason: (params: SeasonQueryParams, page?: number) => Promise<SeasonResult>;
@@ -701,8 +727,14 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
   async function fetchWithTimeout<T>(
     init: RequestInit,
     consumeResponse: (response: Response) => Promise<T>,
+    signal?: AbortSignal,
   ): Promise<T> {
+    throwIfAborted(signal);
     const controller = new AbortController();
+    const onExternalAbort = () => {
+      controller.abort();
+    };
+    signal?.addEventListener("abort", onExternalAbort, { once: true });
     const timer = setTimeout(() => {
       controller.abort();
     }, timeoutMs);
@@ -711,12 +743,16 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
       const response = await fetchFn(ANILIST_ENDPOINT, { ...init, signal: controller.signal });
       return await consumeResponse(response);
     } catch (error) {
+      if (signal?.aborted) {
+        throw new AniListError("aborted", "AniList request aborted", { cause: error });
+      }
       if (controller.signal.aborted) {
         throw new AniListError("timeout", "AniList request timed out", { cause: error });
       }
       throw error;
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onExternalAbort);
     }
   }
 
@@ -724,6 +760,7 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
     query: string,
     variables: Record<string, unknown>,
     schema: S,
+    signal?: AbortSignal,
   ): Promise<z.output<S>> {
     const init: RequestInit = {
       method: "POST",
@@ -735,28 +772,35 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
     };
 
     for (let attempt = 1; ; attempt += 1) {
+      throwIfAborted(signal);
       await limiter.take();
+      throwIfAborted(signal);
 
       let result: { response: Response; payload?: unknown };
       try {
-        result = await fetchWithTimeout(init, async (response) => {
-          if (!response.ok) {
-            return { response };
-          }
-          try {
-            const payload: unknown = await response.json();
-            return { response, payload };
-          } catch (error) {
-            throw new AniListError("invalid-response", "AniList returned invalid JSON", { cause: error });
-          }
-        });
+        result = await fetchWithTimeout(
+          init,
+          async (response) => {
+            if (!response.ok) {
+              return { response };
+            }
+            try {
+              const payload: unknown = await response.json();
+              return { response, payload };
+            } catch (error) {
+              throw new AniListError("invalid-response", "AniList returned invalid JSON", { cause: error });
+            }
+          },
+          signal,
+        );
       } catch (error) {
-        if (error instanceof AniListError && error.kind === "invalid-response") {
+        if (error instanceof AniListError && (error.kind === "invalid-response" || error.kind === "aborted")) {
           throw error;
         }
+        throwIfAborted(signal);
         const timedOut = error instanceof AniListError && error.kind === "timeout";
         if (attempt < maxAttempts) {
-          await sleep(backoffMs(attempt));
+          await sleepWithSignal(backoffMs(attempt), sleep, signal);
           continue;
         }
         if (timedOut) {
@@ -771,13 +815,13 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
           throw new AniListError("rate-limit", "AniList rate limit exceeded");
         }
         const retryAfter = parseRetryAfterSeconds(response.headers.get("Retry-After"), now());
-        await sleep(retryAfter * 1000);
+        await sleepWithSignal(retryAfter * 1000, sleep, signal);
         continue;
       }
 
       if (response.status >= 500) {
         if (attempt < maxAttempts) {
-          await sleep(backoffMs(attempt));
+          await sleepWithSignal(backoffMs(attempt), sleep, signal);
           continue;
         }
         throw new AniListError("http", `AniList responded with status ${String(response.status)}`);
@@ -792,7 +836,7 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
   }
 
   return {
-    async search(search: string, page = 1): Promise<SearchResult> {
+    async search(search: string, page = 1, options?: RequestOptions): Promise<SearchResult> {
       const term = search.trim();
       if (term.length === 0 || term.length > 100) {
         throw new AniListError("invalid-input", "Search term must contain 1 to 100 characters");
@@ -801,9 +845,14 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
         throw new AniListError("invalid-input", "Search page must be between 1 and 50");
       }
 
-      const data = await request(SEARCH_QUERY, { search: term, page, perPage: SEARCH_PER_PAGE }, searchResponseSchema);
+      const data = await request(
+        SEARCH_QUERY,
+        { search: term, page, perPage: SEARCH_PER_PAGE },
+        searchResponseSchema,
+        options?.signal,
+      );
       return {
-        results: parseMediaItems(data.Page.media),
+        results: parseMediaItems(data.Page.media, true),
         hasNextPage: data.Page.pageInfo.hasNextPage,
       };
     },

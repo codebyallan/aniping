@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Add a global quick search command palette opened with `Ctrl+K` or the sidebar **Quick search** button:
+  - Search followed anime locally and instantly (case- and accent-insensitive, including English, romaji, and native titles).
+  - Search AniList after 3 characters (debounced) using the existing validated, rate-limited client with `AbortSignal` cancellation and adult-title filtering.
+  - Run quick actions to jump to any page or trigger **Check now**.
+  - Open the anime details sheet with `Enter`, follow AniList results directly with a clear **Following** state, and close with `Esc` restoring focus without conflicting with `Ctrl+B` or opening over other dialogs.
+  - Include loading, empty, offline, and rate-limit states with full `en-US` and `pt-BR` translations.
 - Add a **This season** tab to Discover alongside **For you** using shadcn Tabs: browse previous, current, and next season (computed from today's date using AniList's `MediaSeason` quarters), sort by popularity (default), score, or next episode (client-side over loaded titles since AniList `MediaSort` lacks a next-airing sort), filter by genre and format with adult titles excluded, paginate with **Load more**, cache results for 4 hours with manual refresh and offline fallback, keep **Not interested** titles visible, show follow/**Following** state and live next-episode countdowns, and document why continuing series from earlier seasons are not merged into seasonal views.
 - Add anime recommendations based on followed anime: card grid with cover, title, genres, score, and reason ("Because you follow X and 2 more"). Follow/unfollow and "not interested" with undo.
 

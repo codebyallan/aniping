@@ -40,7 +40,10 @@ vi.mock("@/services/repositories/animeRepository", () => ({
 }));
 
 vi.mock("@/hooks/useEpisodeChecker", () => ({
-  useEpisodeChecker: vi.fn(),
+  useEpisodeChecker: vi.fn(() => ({
+    checking: false,
+    checkNow: vi.fn().mockResolvedValue(undefined),
+  })),
 }));
 
 vi.mock("@/services/repositories/recommendationRepository", () => ({
@@ -285,5 +288,30 @@ describe("App shell", () => {
     expect(
       screen.queryByRole("button", { name: ui.details.openPlatformSeries("Netflix") }),
     ).not.toBeInTheDocument();
+  });
+
+  it("opens quick search with Ctrl+K and ignores Ctrl+K while details sheet is open", async () => {
+    const anime = makeAnime({ nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3600 });
+    vi.mocked(listFollowing).mockResolvedValueOnce([anime]);
+    const user = userEvent.setup();
+    render(<App />);
+
+    const cards = await screen.findAllByRole("button", { name: ui.details.openFor("One Piece") });
+    const firstCard = cards[0];
+    if (firstCard === undefined) {
+      throw new Error("Expected a home card");
+    }
+
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByPlaceholderText(ui.quickSearch.placeholder)).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByPlaceholderText(ui.quickSearch.placeholder)).not.toBeInTheDocument();
+
+    await user.click(firstCard);
+    expect(await screen.findByRole("dialog")).toHaveTextContent(ui.details.synopsisTitle);
+
+    await user.keyboard("{Control>}k{/Control}");
+    expect(screen.queryByPlaceholderText(ui.quickSearch.placeholder)).not.toBeInTheDocument();
   });
 });

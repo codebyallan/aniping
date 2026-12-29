@@ -7,11 +7,13 @@ import { DelayedPageSkeleton } from "@/components/PageSkeleton";
 import { PageTransition } from "@/components/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { WindowTitleBar } from "@/components/layout/WindowTitleBar";
+import { QuickSearchPalette } from "@/components/quick-search/QuickSearchPalette";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
 import { useFollowing } from "@/hooks/useFollowing";
 import { useNotifications } from "@/hooks/useNotifications";
 import { usePauseLoopsWhenHidden } from "@/hooks/usePauseLoopsWhenHidden";
+import { useQuickSearchShortcut } from "@/hooks/useQuickSearchShortcut";
 import { useSettings } from "@/hooks/useSettings";
 import { useUpdater } from "@/hooks/useUpdater";
 import { useWindowControls } from "@/hooks/useWindowControls";
@@ -65,11 +67,12 @@ function App() {
   const preferredPlatforms = platformSettingsAvailable
     ? settingsController.settings.preferredPlatforms
     : [];
-  useEpisodeChecker({
+  const episodeChecker = useEpisodeChecker({
     onChecked: () => {
       void Promise.all([followingController.refresh(), notificationsController.refresh()]);
     },
   });
+  const quickSearch = useQuickSearchShortcut({ blocked: selectedAnime !== null });
   const followedIds = useMemo(
     () => new Set(followingController.following.map((anime) => anime.id)),
     [followingController.following],
@@ -106,6 +109,7 @@ function App() {
           <Sidebar
             currentPage={page}
             onNavigate={setPage}
+            onOpenQuickSearch={quickSearch.openPalette}
             unreadCount={notificationsController.unreadCount}
             hasUpdate={updaterController.hasUpdate}
             version={updaterController.context?.currentVersion ?? null}
@@ -194,6 +198,20 @@ function App() {
             </div>
           </ScrollArea>
         </div>
+
+        <QuickSearchPalette
+          open={quickSearch.open}
+          onOpenChange={quickSearch.setOpen}
+          onCloseAutoFocus={quickSearch.handleCloseAutoFocus}
+          onSuppressFocusRestore={quickSearch.suppressNextFocusRestore}
+          following={followingController.following}
+          followedIds={followedIds}
+          checkingEpisodes={episodeChecker.checking}
+          onOpenDetails={setSelectedAnime}
+          onNavigate={setPage}
+          onFollow={followingController.follow}
+          onCheckNow={episodeChecker.checkNow}
+        />
 
         {displayedAnime !== null ? (
           <Suspense fallback={null}>

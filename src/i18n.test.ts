@@ -110,4 +110,22 @@ describe("localization", () => {
     expect(ui.discover.season.resultsCount(1)).toBe("1 título carregado");
     expect(ui.discover.season.resultsCount(3)).toBe("3 títulos carregados");
   });
+
+  it("exposes quick search strings in both languages", () => {
+    setLanguage("en-US");
+    expect(ui.sidebar.quickSearch).toBe("Quick search");
+    expect(ui.quickSearch.groups.followed).toBe("Following");
+    expect(ui.quickSearch.groups.anilist).toBe("AniList");
+    expect(ui.quickSearch.groups.actions).toBe("Actions");
+    expect(ui.quickSearch.actions.checkNow).toBe("Check now");
+    expect(ui.quickSearch.states.minChars(3)).toContain("3");
+
+    setLanguage("pt-BR");
+    expect(ui.sidebar.quickSearch).toBe("Busca rápida");
+    expect(ui.quickSearch.groups.followed).toBe("Acompanhando");
+    expect(ui.quickSearch.groups.anilist).toBe("AniList");
+    expect(ui.quickSearch.groups.actions).toBe("Ações");
+    expect(ui.quickSearch.actions.checkNow).toBe("Verificar agora");
+    expect(ui.quickSearch.states.minChars(3)).toContain("3");
+  });
 });
