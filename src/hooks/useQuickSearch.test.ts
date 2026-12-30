@@ -51,6 +51,7 @@ describe("useQuickSearch", () => {
       fetchByIds: vi.fn(),
       fetchRecommendations: vi.fn(),
       fetchSeason: vi.fn(),
+      fetchAiringSchedules: vi.fn(),
     });
     setOnline(true);
   });

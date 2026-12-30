@@ -20,6 +20,8 @@ import type {
   RecommendationSourceResult,
 } from "@/types/recommendations";
 
+import type { ScheduleEntry } from "@/types/schedule";
+
 export const ANILIST_ENDPOINT = "https://graphql.anilist.co";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -29,6 +31,8 @@ export const RECOMMENDATION_SOURCE_BATCH_SIZE = 10;
 export const RECOMMENDATIONS_PER_SOURCE = 10;
 const SEARCH_PER_PAGE = 20;
 export const SEASON_PER_PAGE = 24;
+export const SCHEDULE_PER_PAGE = 50;
+export const MAX_SCHEDULE_PAGES = 20;
 
 // AniList is currently rate limited to 30 requests/minute (degraded state).
 const RATE_LIMIT_CAPACITY = 5;
@@ -240,6 +244,24 @@ const RECOMMENDATIONS_QUERY = `
   ${MEDIA_FIELDS}
 `;
 
+const AIRING_SCHEDULE_QUERY = `
+  query WeekAiringSchedules($mediaIds: [Int], $start: Int!, $end: Int!, $page: Int!, $perPage: Int!) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { hasNextPage }
+      airingSchedules(
+        mediaId_in: $mediaIds
+        airingAt_greater: $start
+        airingAt_lesser: $end
+        sort: TIME
+      ) {
+        mediaId
+        episode
+        airingAt
+      }
+    }
+  }
+`;
+
 // ---------------------------------------------------------------------------
 // Response validation. Everything returned by AniList is untrusted input.
 // ---------------------------------------------------------------------------
@@ -380,6 +402,19 @@ const recommendationsResponseSchema = z.object({
   }),
 });
 
+const rawAiringScheduleItemSchema = z.object({
+  mediaId: z.number().int().positive(),
+  episode: z.number().int().positive(),
+  airingAt: z.number().int().nonnegative(),
+});
+
+const airingScheduleResponseSchema = z.object({
+  Page: z.object({
+    pageInfo: z.object({ hasNextPage: z.boolean() }),
+    airingSchedules: z.array(z.unknown()).max(SCHEDULE_PER_PAGE),
+  }),
+});
+
 const graphqlErrorSchema = z.object({
   message: z.string().max(500),
   status: z.number().int().optional(),
@@ -492,6 +527,26 @@ function parseMediaItems(items: unknown[], excludeAdult = false): AnimeMetadata[
     }
 
     return [toAnimeMetadata(parsed.data)];
+  });
+}
+
+function parseAiringScheduleItems(items: unknown[]): ScheduleEntry[] {
+  return items.flatMap((item, index) => {
+    const parsed = rawAiringScheduleItemSchema.safeParse(item);
+    if (!parsed.success) {
+      console.warn("Skipping invalid AniList airing schedule item", {
+        index,
+        issues: parsed.error.issues,
+      });
+      return [];
+    }
+    return [
+      {
+        animeId: parsed.data.mediaId,
+        episodeNumber: parsed.data.episode,
+        airingAt: parsed.data.airingAt,
+      },
+    ];
   });
 }
 
@@ -654,11 +709,22 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+export interface AiringScheduleResult {
+  schedules: ScheduleEntry[];
+  hasNextPage: boolean;
+}
+
 export interface AniListClient {
   search: (search: string, page?: number, options?: RequestOptions) => Promise<SearchResult>;
   fetchByIds: (ids: number[]) => Promise<AnimeMetadata[]>;
   fetchRecommendations: (sourceIds: number[]) => Promise<RecommendationSourceResult[]>;
   fetchSeason: (params: SeasonQueryParams, page?: number) => Promise<SeasonResult>;
+  fetchAiringSchedules: (
+    mediaIds: number[],
+    startSeconds: number,
+    endSeconds: number,
+    options?: RequestOptions,
+  ) => Promise<AiringScheduleResult>;
 }
 
 export interface AniListClientOptions {
@@ -924,6 +990,84 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
         hasNextPage: data.Page.pageInfo.hasNextPage,
         page: data.Page.pageInfo.currentPage ?? page,
       };
+    },
+
+    async fetchAiringSchedules(
+      mediaIds: number[],
+      startSeconds: number,
+      endSeconds: number,
+      options?: RequestOptions,
+    ): Promise<AiringScheduleResult> {
+      if (
+        !Number.isInteger(startSeconds) ||
+        !Number.isInteger(endSeconds) ||
+        startSeconds < 0 ||
+        endSeconds <= startSeconds
+      ) {
+        throw new AniListError(
+          "invalid-input",
+          "Schedule range must use integer Unix seconds with end after start",
+        );
+      }
+
+      const uniqueIds = [...new Set(mediaIds)].filter(
+        (id) => Number.isInteger(id) && id > 0 && id <= 2_147_483_647,
+      );
+      if (uniqueIds.length === 0) {
+        return { schedules: [], hasNextPage: false };
+      }
+
+      const byKey = new Map<string, ScheduleEntry>();
+      let truncated = false;
+
+      // AniList airingAt_greater / airingAt_lesser are strictly exclusive (> / <).
+      // Offset the lower bound by -1 second so the half-open interval [startSeconds, endSeconds) matches exactly.
+      const exclusiveStart = startSeconds - 1;
+
+      for (let offset = 0; offset < uniqueIds.length; offset += BATCH_SIZE) {
+        const chunk = uniqueIds.slice(offset, offset + BATCH_SIZE);
+
+        for (let page = 1; page <= MAX_SCHEDULE_PAGES; page += 1) {
+          const data = await request(
+            AIRING_SCHEDULE_QUERY,
+            {
+              mediaIds: chunk,
+              start: exclusiveStart,
+              end: endSeconds,
+              page,
+              perPage: SCHEDULE_PER_PAGE,
+            },
+            airingScheduleResponseSchema,
+            options?.signal,
+          );
+
+          for (const entry of parseAiringScheduleItems(data.Page.airingSchedules)) {
+            if (entry.airingAt < startSeconds || entry.airingAt >= endSeconds) {
+              continue;
+            }
+            const key = `${String(entry.animeId)}:${String(entry.episodeNumber)}`;
+            if (!byKey.has(key)) {
+              byKey.set(key, entry);
+            }
+          }
+
+          if (!data.Page.pageInfo.hasNextPage) {
+            break;
+          }
+          if (page === MAX_SCHEDULE_PAGES) {
+            truncated = true;
+          }
+        }
+      }
+
+      const schedules = [...byKey.values()].sort(
+        (first, second) =>
+          first.airingAt - second.airingAt ||
+          first.animeId - second.animeId ||
+          first.episodeNumber - second.episodeNumber,
+      );
+
+      return { schedules, hasNextPage: truncated };
     },
   };
 }

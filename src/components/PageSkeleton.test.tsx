@@ -146,6 +146,7 @@ describe("DelayedPageSkeleton", () => {
   });
 
   it.each([
+    ["schedule", ui.schedule.loading],
     ["search", ui.search.loading],
     ["discover", ui.discover.loading],
     ["notifications", ui.notifications.loading],

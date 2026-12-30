@@ -4,6 +4,7 @@ import { CompletedPageSkeleton } from "@/components/skeletons/CompletedPageSkele
 import { DiscoverPageSkeleton } from "@/components/skeletons/DiscoverPageSkeleton";
 import { NotificationsPageSkeleton } from "@/components/skeletons/NotificationsPageSkeleton";
 import { HomePageSkeleton } from "@/components/skeletons/HomePageSkeleton";
+import { SchedulePageSkeleton } from "@/components/skeletons/SchedulePageSkeleton";
 import { SearchPageSkeleton } from "@/components/skeletons/SearchPageSkeleton";
 import { SettingsPageSkeleton } from "@/components/skeletons/SettingsPageSkeleton";
 import { UpdatesPageSkeleton } from "@/components/skeletons/UpdatesPageSkeleton";
@@ -44,6 +45,9 @@ export function DelayedPageSkeleton({
 
   if (page === "home") {
     return <HomePageSkeleton hasUpcoming={hasUpcoming} hasFollowing={hasFollowing} />;
+  }
+  if (page === "schedule") {
+    return <SchedulePageSkeleton />;
   }
   if (page === "search") {
     return <SearchPageSkeleton />;

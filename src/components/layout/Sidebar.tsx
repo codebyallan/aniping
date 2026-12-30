@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
 import {
   Bell,
+  CalendarDays,
   CheckCircle2,
   Compass,
   Download,
@@ -106,6 +107,7 @@ export function Sidebar({
 
   const navItems: readonly NavItem[] = [
     { id: "home", label: ui.nav.home, icon: House },
+    { id: "schedule", label: ui.nav.schedule, icon: CalendarDays },
     { id: "search", label: ui.nav.search, icon: Search },
     { id: "discover", label: ui.nav.discover, icon: Compass },
     { id: "completed", label: ui.nav.completed, icon: CheckCircle2 },

@@ -6,6 +6,7 @@ export const ptBR = {
   nav: {
     ariaLabel: "Navegação principal",
     home: "Início",
+    schedule: "Agenda",
     search: "Buscar",
     discover: "Descobrir",
     completed: "Concluídos",
@@ -86,6 +87,10 @@ export const ptBR = {
     home: {
       title: "Início",
       subtitle: "Acompanhe os próximos episódios e tudo o que você segue.",
+    },
+    schedule: {
+      title: "Agenda",
+      subtitle: "Agenda semanal de episódios dos animes que você acompanha, no seu fuso horário.",
     },
     search: {
       title: "Buscar",
@@ -609,5 +614,51 @@ export const ptBR = {
       NOVEL: "Light novel",
       ONE_SHOT: "One-shot",
     },
+  },
+  schedule: {
+    gridLabel: "Agenda semanal",
+    navigationLabel: "Navegação entre semanas",
+    today: "Hoje",
+    todayButton: "Hoje",
+    previousWeek: "Semana anterior",
+    nextWeek: "Próxima semana",
+    refresh: "Atualizar",
+    refreshing: "Atualizando agenda…",
+    loading: "Carregando agenda",
+    noFollowingTitle: "Nenhum anime acompanhado",
+    noFollowingDescription: "Acompanhe animes em Buscar para ver a agenda semanal aqui.",
+    browseAction: "Buscar animes",
+    emptyWeekTitle: "Nenhum episódio agendado nesta semana",
+    emptyWeekDescription: "Nenhum dos seus animes acompanhados tem episódios previstos para esta semana.",
+    dayEmpty: "Sem episódios",
+    unscheduledTitle: "Sem horário definido",
+    unscheduledSubtitle: "Animes acompanhados sem horário de exibição confirmado.",
+    errorTitle: "Não foi possível carregar a agenda",
+    errorDescription: "Verifique sua conexão e tente novamente.",
+    offlineTitle: "Você está offline",
+    offlineDescription: "Conecte-se à internet para carregar a agenda desta semana do AniList.",
+    offlineCached: "Você está offline. Mostrando a agenda em cache desta semana.",
+    staleCached: "Não foi possível atualizar a agenda. Mostrando dados em cache.",
+    rateLimitCached: "Limite de requisições do AniList atingido. Mostrando dados em cache.",
+    rateLimitError: "Limite de requisições do AniList atingido. Aguarde um instante e tente novamente.",
+    truncatedWarning: "Há muitos episódios para exibir de uma vez. Alguns itens podem ter sido omitidos.",
+    delayNotice: "Os horários exibidos são os reais. O atraso afeta apenas o envio das notificações.",
+    episodeShort: (episode: number) => `EP ${String(episode)}`,
+    episodeLabel: (episode: number) => `Episódio ${String(episode)}`,
+    pastLabel: "Exibido",
+    favorite: "Favorito",
+    watched: "Assistido",
+    muted: "Notificações silenciadas",
+    delayBadge: (minutes: number) =>
+      minutes >= 1440 ? "+1d aviso" : `+${String(Math.round(minutes / 60))}h aviso`,
+    delayNote: (minutes: number) =>
+      minutes >= 1440
+        ? "Notificação atrasada em 1 dia (aprox.)"
+        : `Notificação atrasada em ${String(Math.round(minutes / 60))}h (aprox.)`,
+    openItem: (title: string, episode: number, time: string) =>
+      `${title}, episódio ${String(episode)}, exibição às ${time}. Abrir detalhes.`,
+    openUnscheduledItem: (title: string) => `${title}, sem horário definido. Abrir detalhes.`,
+    daySummary: (day: string, count: number) =>
+      count === 1 ? `${day}: 1 episódio` : `${day}: ${String(count)} episódios`,
   },
 } as const;

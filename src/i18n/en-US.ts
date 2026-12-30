@@ -9,6 +9,7 @@ export const enUS = {
   nav: {
     ariaLabel: "Main navigation",
     home: "Home",
+    schedule: "Schedule",
     search: "Search",
     discover: "Discover",
     completed: "Completed",
@@ -88,6 +89,10 @@ export const enUS = {
     home: {
       title: "Home",
       subtitle: "Keep up with upcoming episodes and all the anime you follow.",
+    },
+    schedule: {
+      title: "Schedule",
+      subtitle: "Weekly episode schedule for your followed anime, in your local time zone.",
     },
     search: {
       title: "Search",
@@ -599,5 +604,51 @@ export const enUS = {
       NOVEL: "Light novel",
       ONE_SHOT: "One-shot",
     },
+  },
+  schedule: {
+    gridLabel: "Weekly schedule",
+    navigationLabel: "Week navigation",
+    today: "Today",
+    todayButton: "Today",
+    previousWeek: "Previous week",
+    nextWeek: "Next week",
+    refresh: "Refresh",
+    refreshing: "Refreshing schedule…",
+    loading: "Loading schedule",
+    noFollowingTitle: "No followed anime yet",
+    noFollowingDescription: "Follow anime from Search to see their weekly airing schedule here.",
+    browseAction: "Search anime",
+    emptyWeekTitle: "No episodes scheduled this week",
+    emptyWeekDescription: "None of your followed anime have episodes scheduled for this week.",
+    dayEmpty: "No episodes",
+    unscheduledTitle: "No scheduled time",
+    unscheduledSubtitle: "Followed anime without a confirmed airing time.",
+    errorTitle: "Could not load schedule",
+    errorDescription: "Check your connection and try again.",
+    offlineTitle: "You are offline",
+    offlineDescription: "Connect to the internet to load this week's schedule from AniList.",
+    offlineCached: "You are offline. Showing the cached schedule for this week.",
+    staleCached: "Could not refresh the schedule. Showing cached data.",
+    rateLimitCached: "AniList rate limit reached. Showing cached data.",
+    rateLimitError: "AniList rate limit reached. Wait a moment and try again.",
+    truncatedWarning: "Too many episodes to display at once. Some entries may be omitted.",
+    delayNotice: "Times shown are real air times. Notification delays only affect alerts.",
+    episodeShort: (episode: number) => `EP ${String(episode)}`,
+    episodeLabel: (episode: number) => `Episode ${String(episode)}`,
+    pastLabel: "Aired",
+    favorite: "Favorite",
+    watched: "Watched",
+    muted: "Notifications muted",
+    delayBadge: (minutes: number) =>
+      minutes >= 1440 ? "+1d alert" : `+${String(Math.round(minutes / 60))}h alert`,
+    delayNote: (minutes: number) =>
+      minutes >= 1440
+        ? "Notification delayed by 1 day (approx.)"
+        : `Notification delayed by ${String(Math.round(minutes / 60))}h (approx.)`,
+    openItem: (title: string, episode: number, time: string) =>
+      `${title}, episode ${String(episode)}, airing at ${time}. Open details.`,
+    openUnscheduledItem: (title: string) => `${title}, no scheduled time. Open details.`,
+    daySummary: (day: string, count: number) =>
+      count === 1 ? `${day}: 1 episode` : `${day}: ${String(count)} episodes`,
   },
 } as const;

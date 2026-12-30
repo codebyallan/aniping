@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   Bell,
+  CalendarDays,
   CheckCircle2,
   Compass,
   Download,
@@ -158,6 +159,16 @@ export function QuickSearchPalette({
         icon: House,
         onSelect: () => {
           onNavigate("home");
+          handleOpenChange(false);
+        },
+      },
+      {
+        id: "action-schedule",
+        label: ui.quickSearch.actions.goTo(ui.nav.schedule),
+        keywords: ["schedule", "agenda", "calendar", "calendario", "week", "semana", "episodes", "episodios"],
+        icon: CalendarDays,
+        onSelect: () => {
+          onNavigate("schedule");
           handleOpenChange(false);
         },
       },

@@ -29,6 +29,10 @@ const HomePage = lazy(async () => {
   const module = await import("@/pages/HomePage");
   return { default: module.HomePage };
 });
+const SchedulePage = lazy(async () => {
+  const module = await import("@/pages/SchedulePage");
+  return { default: module.SchedulePage };
+});
 const SearchPage = lazy(async () => {
   const module = await import("@/pages/SearchPage");
   return { default: module.SearchPage };
@@ -71,6 +75,18 @@ function App() {
   const preferredPlatforms = platformSettingsAvailable
     ? settingsController.settings.preferredPlatforms
     : [];
+  const notificationSettings = useMemo(
+    () => ({
+      notificationsEnabled: settingsController.settings.notificationsEnabled,
+      notifyOnlyFavorites: settingsController.settings.notifyOnlyFavorites,
+      notificationDelayMinutes: settingsController.settings.notificationDelayMinutes,
+    }),
+    [
+      settingsController.settings.notificationsEnabled,
+      settingsController.settings.notifyOnlyFavorites,
+      settingsController.settings.notificationDelayMinutes,
+    ],
+  );
   const episodeChecker = useEpisodeChecker({
     onChecked: () => {
       void Promise.all([followingController.refresh(), notificationsController.refresh()]);
@@ -164,6 +180,21 @@ function App() {
                       }}
                       onOpenDetails={setSelectedAnime}
                       onToggleFavorite={followingController.setFavorite}
+                    />
+                  ) : null}
+                  {page === "schedule" ? (
+                    <SchedulePage
+                      following={followingController.following}
+                      followingLoading={followingController.loading}
+                      followingError={followingController.error}
+                      notificationSettings={notificationSettings}
+                      onRetryFollowing={() => {
+                        void followingController.retry();
+                      }}
+                      onBrowse={() => {
+                        setPage("search");
+                      }}
+                      onOpenDetails={setSelectedAnime}
                     />
                   ) : null}
                   {page === "search" ? (

@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Add a weekly **Schedule** page to the sidebar and quick search actions (`Ctrl+K`):
+  - Seven Monday–Sunday columns in the local time zone (switching to a vertical list by day on narrow windows), highlighting today and dimming past episodes.
+  - Previous week, next week, **Today**, and manual refresh controls with locale-aware dates in `en-US` and `pt-BR`.
+  - Fetch full weekly airing schedules (including already-aired episodes and multiple episodes on the same day) from AniList's `airingSchedules` query using exclusive-adjusted Unix-second bounds, the shared rate limiter, and item-by-item Zod validation.
+  - Display cover, title, episode number, real air time, favorite/muted/watched indicators, and notification delay notes (without altering displayed air times), exclude completed anime, list followed titles with no scheduled time, and open the details sheet on click.
+  - Cache each week locally for 4 hours (`aniping.scheduleCache.v1`) with offline/error fallback, loading skeletons, empty states, and no SQLite migration or side effects on notification records.
 - Add a **Completed** page to the sidebar with a responsive card grid sorted by completion date, search, favorite toggle, remove action, details sheet, empty/error/loading states, and en-US/pt-BR strings.
 - Automatically complete a series when it is `FINISHED` with a known positive episode total and every episode has been watched; airing, cancelled, hiatus, unknown-total, and partially watched series are not auto-completed.
 - Add manual **Move to completed** in the details sheet: when unwatched episodes exist, ask whether to mark all episodes as watched, and also allow moving without changing progress.

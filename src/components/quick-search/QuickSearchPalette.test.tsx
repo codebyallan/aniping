@@ -87,6 +87,7 @@ describe("QuickSearchPalette", () => {
       fetchByIds: vi.fn(),
       fetchRecommendations: vi.fn(),
       fetchSeason: vi.fn(),
+      fetchAiringSchedules: vi.fn(),
     });
   });
 
@@ -289,6 +290,20 @@ describe("QuickSearchPalette", () => {
     await user.click(screen.getByText(ui.quickSearch.actions.goTo(ui.nav.completed)));
 
     expect(onNavigate).toHaveBeenCalledWith("completed");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("navigates to Schedule from quick search actions", async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    render(<Harness onNavigate={onNavigate} />);
+    await user.click(screen.getByTestId("outside-trigger"));
+
+    const input = await screen.findByPlaceholderText(ui.quickSearch.placeholder);
+    await user.type(input, "schedule");
+    await user.click(screen.getByText(ui.quickSearch.actions.goTo(ui.nav.schedule)));
+
+    expect(onNavigate).toHaveBeenCalledWith("schedule");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

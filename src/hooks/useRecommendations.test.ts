@@ -67,6 +67,7 @@ describe("useRecommendations", () => {
       fetchByIds: vi.fn(),
       fetchRecommendations: fetchRecommendationsMock,
       fetchSeason: vi.fn(),
+      fetchAiringSchedules: vi.fn(),
     });
   });
 

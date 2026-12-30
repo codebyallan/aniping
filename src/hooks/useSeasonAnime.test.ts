@@ -56,6 +56,7 @@ describe("useSeasonAnime", () => {
       fetchByIds: vi.fn(),
       fetchRecommendations: vi.fn(),
       fetchSeason: fetchSeasonMock,
+      fetchAiringSchedules: vi.fn(),
     });
   });
 

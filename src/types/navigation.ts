@@ -1,1 +1,9 @@
-export type PageId = "home" | "search" | "discover" | "completed" | "notifications" | "updates" | "settings";
+export type PageId =
+  | "home"
+  | "schedule"
+  | "search"
+  | "discover"
+  | "completed"
+  | "notifications"
+  | "updates"
+  | "settings";

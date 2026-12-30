@@ -128,4 +128,20 @@ describe("localization", () => {
     expect(ui.quickSearch.actions.checkNow).toBe("Verificar agora");
     expect(ui.quickSearch.states.minChars(3)).toContain("3");
   });
+
+  it("exposes schedule strings and delay notes in both languages", () => {
+    setLanguage("en-US");
+    expect(ui.nav.schedule).toBe("Schedule");
+    expect(ui.pages.schedule.title).toBe("Schedule");
+    expect(ui.schedule.todayButton).toBe("Today");
+    expect(ui.schedule.delayBadge(60)).toBe("+1h alert");
+    expect(ui.schedule.delayBadge(1440)).toBe("+1d alert");
+
+    setLanguage("pt-BR");
+    expect(ui.nav.schedule).toBe("Agenda");
+    expect(ui.pages.schedule.title).toBe("Agenda");
+    expect(ui.schedule.todayButton).toBe("Hoje");
+    expect(ui.schedule.delayBadge(60)).toBe("+1h aviso");
+    expect(ui.schedule.delayBadge(1440)).toBe("+1d aviso");
+  });
 });

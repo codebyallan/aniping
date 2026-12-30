@@ -867,3 +867,123 @@ describe("AniList client: search cancellation and adult filtering", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("AniList client: fetchAiringSchedules", () => {
+  it("uses exclusive-adjusted Unix seconds, validates items individually, deduplicates, and paginates", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetchMock = makeFetch();
+    const startSec = 1_798_426_800; // 2026-12-28T03:00:00Z
+    const endSec = startSec + 7 * 86_400;
+
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            Page: {
+              pageInfo: { hasNextPage: true },
+              airingSchedules: [
+                { mediaId: 10, episode: 2, airingAt: startSec + 100 },
+                { mediaId: -5, episode: 1, airingAt: startSec + 100 },
+                { mediaId: 10, episode: 1, airingAt: startSec },
+                { mediaId: 10, episode: 99, airingAt: endSec }, // out of half-open range
+              ],
+            },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            Page: {
+              pageInfo: { hasNextPage: false },
+              airingSchedules: [
+                { mediaId: 10, episode: 2, airingAt: startSec + 100 }, // duplicate
+                { mediaId: 20, episode: 5, airingAt: endSec - 1 },
+              ],
+            },
+          },
+        }),
+      );
+
+    const { client, limiter } = makeClient(fetchMock);
+    const result = await client.fetchAiringSchedules([10, 20, 10], startSec, endSec);
+
+    expect(result).toEqual({
+      schedules: [
+        { animeId: 10, episodeNumber: 1, airingAt: startSec },
+        { animeId: 10, episodeNumber: 2, airingAt: startSec + 100 },
+        { animeId: 20, episodeNumber: 5, airingAt: endSec - 1 },
+      ],
+      hasNextPage: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(limiter.take).toHaveBeenCalledTimes(2);
+
+    const [, firstInit] = fetchMock.mock.calls[0] ?? [];
+    const firstBody = z
+      .object({
+        query: z.string(),
+        variables: z.object({
+          mediaIds: z.array(z.number()),
+          start: z.number(),
+          end: z.number(),
+          page: z.number(),
+          perPage: z.number(),
+        }),
+      })
+      .parse(parseRequestBody(firstInit));
+
+    expect(firstBody.variables).toEqual({
+      mediaIds: [10, 20],
+      start: startSec - 1,
+      end: endSec,
+      page: 1,
+      perPage: 50,
+    });
+    expect(firstBody.query).toContain("airingSchedules");
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("chunks media IDs into batches of 50", async () => {
+    const fetchMock = makeFetch();
+    const startSec = 1_798_426_800;
+    const endSec = startSec + 7 * 86_400;
+    const ids = Array.from({ length: 55 }, (_v, i) => i + 1);
+
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { Page: { pageInfo: { hasNextPage: false }, airingSchedules: [] } },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { Page: { pageInfo: { hasNextPage: false }, airingSchedules: [] } },
+        }),
+      );
+
+    const { client } = makeClient(fetchMock);
+    const result = await client.fetchAiringSchedules(ids, startSec, endSec);
+
+    expect(result).toEqual({ schedules: [], hasNextPage: false });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns empty without calling fetch when mediaIds is empty and rejects invalid ranges", async () => {
+    const fetchMock = makeFetch();
+    const { client } = makeClient(fetchMock);
+
+    await expect(client.fetchAiringSchedules([], 100, 200)).resolves.toEqual({
+      schedules: [],
+      hasNextPage: false,
+    });
+    await expect(client.fetchAiringSchedules([1], 200, 100)).rejects.toMatchObject({
+      kind: "invalid-input",
+    });
+    await expect(client.fetchAiringSchedules([1], 100.5, 200)).rejects.toMatchObject({
+      kind: "invalid-input",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

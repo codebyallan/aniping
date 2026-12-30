@@ -121,6 +121,7 @@ describe("DiscoverPage", () => {
       fetchByIds: vi.fn(),
       fetchRecommendations: fetchRecommendationsMock,
       fetchSeason: fetchSeasonMock,
+      fetchAiringSchedules: vi.fn(),
     });
   });
 

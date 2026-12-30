@@ -100,6 +100,7 @@ describe("SearchPage and follow flow", () => {
       fetchByIds: vi.fn(),
       fetchRecommendations: vi.fn(),
       fetchSeason: vi.fn(),
+      fetchAiringSchedules: vi.fn(),
     });
   });
 
