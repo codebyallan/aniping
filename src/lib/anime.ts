@@ -41,5 +41,8 @@ export function animeFromMetadata(metadata: AnimeMetadata): Anime {
     followedAt: 0,
     followedAtEpisode: null,
     updatedAt: 0,
+    completedAt: null,
+    completionSource: null,
+    completionManualOverride: false,
   };
 }

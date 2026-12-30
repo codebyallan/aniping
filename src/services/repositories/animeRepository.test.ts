@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getDb, type SqlExecutor } from "@/services/db";
 import {
+  clearAnimeCompletion,
   followAnime,
   getAnimeById,
+  listCompleted,
   listFollowing,
   refreshAnime,
+  setAnimeCompleted,
   setAnimeFavorite,
   setAnimeLastWatchedEpisode,
   setAnimeNotificationDelay,
@@ -37,8 +40,34 @@ describe("animeRepository", () => {
 
     await expect(listFollowing()).resolves.toEqual([makeAnime()]);
     const [query] = select.mock.calls[0] ?? [];
-    expect(query).toContain("WHERE is_following = 1");
+    expect(query).toContain("WHERE is_following = 1 AND completed_at IS NULL");
     expect(query).toContain("ORDER BY is_favorite DESC, title_romaji COLLATE NOCASE ASC");
+  });
+
+  it("lists completed anime separately and validates their completion columns", async () => {
+    const { select } = mockExecutor();
+    const completed = makeAnime({
+      status: "FINISHED",
+      totalEpisodes: 12,
+      lastWatchedEpisode: 12,
+      completedAt: 1_700_000_400,
+      completionSource: "auto",
+    });
+    select.mockResolvedValueOnce([
+      makeAnimeRow({
+        status: "FINISHED",
+        total_episodes: 12,
+        last_watched_episode: 12,
+        completed_at: 1_700_000_400,
+        completion_source: "auto",
+        completion_manual_override: 0,
+      }),
+    ]);
+
+    await expect(listCompleted()).resolves.toEqual([completed]);
+    const [query] = select.mock.calls[0] ?? [];
+    expect(query).toContain("WHERE is_following = 1 AND completed_at IS NOT NULL");
+    expect(query).toContain("ORDER BY completed_at DESC, is_favorite DESC, title_romaji COLLATE NOCASE ASC");
   });
 
   it("rejects corrupted rows instead of returning them", async () => {
@@ -76,6 +105,15 @@ describe("animeRepository", () => {
     expect(query).toContain(
       "last_watched_episode = CASE WHEN anime.is_following = 1 THEN anime.last_watched_episode ELSE 0 END",
     );
+    expect(query).toContain(
+      "completed_at = CASE WHEN anime.is_following = 1 THEN anime.completed_at ELSE NULL END",
+    );
+    expect(query).toContain(
+      "completion_source = CASE WHEN anime.is_following = 1 THEN anime.completion_source ELSE NULL END",
+    );
+    expect(query).toContain(
+      "completion_manual_override = CASE WHEN anime.is_following = 1 THEN anime.completion_manual_override ELSE 0 END",
+    );
     expect(query).not.toContain("manual_watch_url");
     expect(query).not.toContain("manual_watch_label");
     expect(values).toHaveLength(24);
@@ -110,6 +148,7 @@ describe("animeRepository", () => {
       "SET is_following = 0, is_favorite = 0, notifications_muted = 0, notification_delay_minutes = NULL, last_watched_episode = 0",
     );
     expect(query).not.toContain("DELETE");
+    expect(query).toContain("completed_at = NULL, completion_source = NULL, completion_manual_override = 0");
     expect(values).toEqual([21, 1_700_000_900]);
   });
 
@@ -259,10 +298,59 @@ describe("animeRepository", () => {
     expect(query).not.toContain("notifications_muted");
     expect(query).not.toContain("notification_delay_minutes");
     expect(query).not.toContain("last_watched_episode");
+    expect(query).not.toContain("completed_at");
+    expect(query).not.toContain("completion_source");
+    expect(query).not.toContain("completion_manual_override");
     expect(query).not.toContain("is_following = 0");
     expect(values).toHaveLength(21);
     expect(values?.[0]).toBe(21);
     expect(values?.[19]).toBe(JSON.stringify(metadata.platformLinks));
     expect(values?.[20]).toBe(1_700_000_700);
+  });
+
+  it("moves a followed anime to completed with the chosen source", async () => {
+    const { execute } = mockExecutor();
+    execute.mockResolvedValue({ rowsAffected: 1 });
+
+    await setAnimeCompleted(21, "manual", 1_700_000_500);
+    expect(execute).toHaveBeenLastCalledWith(
+      expect.stringContaining(
+        "SET completed_at = $2, completion_source = $3, completion_manual_override = 0",
+      ),
+      [21, 1_700_000_500, "manual"],
+    );
+    expect(execute.mock.calls[0]?.[0]).toContain("WHERE id = $1 AND is_following = 1");
+
+    await setAnimeCompleted(21, "auto", 1_700_000_501);
+    expect(execute.mock.calls[1]?.[1]).toEqual([21, 1_700_000_501, "auto"]);
+
+    await expect(setAnimeCompleted(21, "other" as "auto", 1)).rejects.toThrow();
+    await expect(setAnimeCompleted(0, "auto", 1)).rejects.toThrow();
+    await expect(setAnimeCompleted(21, "auto", -1)).rejects.toThrow();
+
+    execute.mockResolvedValueOnce({ rowsAffected: 0 });
+    await expect(setAnimeCompleted(999, "auto", 1)).rejects.toThrow("Anime must be followed");
+  });
+
+  it("clears completion with an explicit manual override flag", async () => {
+    const { execute } = mockExecutor();
+    execute.mockResolvedValue({ rowsAffected: 1 });
+
+    await clearAnimeCompletion(21, 1_700_000_600, true);
+    expect(execute).toHaveBeenLastCalledWith(
+      expect.stringContaining(
+        "SET completed_at = NULL, completion_source = NULL, completion_manual_override = $3",
+      ),
+      [21, 1_700_000_600, 1],
+    );
+
+    await clearAnimeCompletion(21, 1_700_000_601, false);
+    expect(execute.mock.calls[1]?.[1]).toEqual([21, 1_700_000_601, 0]);
+
+    await expect(clearAnimeCompletion(0, 1, false)).rejects.toThrow();
+    await expect(clearAnimeCompletion(21, -1, false)).rejects.toThrow();
+
+    execute.mockResolvedValueOnce({ rowsAffected: 0 });
+    await expect(clearAnimeCompletion(999, 1, false)).rejects.toThrow("Anime must be followed");
   });
 });

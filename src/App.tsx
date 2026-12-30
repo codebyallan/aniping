@@ -37,6 +37,10 @@ const DiscoverPage = lazy(async () => {
   const module = await import("@/pages/DiscoverPage");
   return { default: module.DiscoverPage };
 });
+const CompletedPage = lazy(async () => {
+  const module = await import("@/pages/CompletedPage");
+  return { default: module.CompletedPage };
+});
 const SettingsPage = lazy(async () => {
   const module = await import("@/pages/SettingsPage");
   return { default: module.SettingsPage };
@@ -71,18 +75,27 @@ function App() {
     onChecked: () => {
       void Promise.all([followingController.refresh(), notificationsController.refresh()]);
     },
+    onUndoAutoComplete: followingController.undoCompletion,
   });
   const quickSearch = useQuickSearchShortcut({ blocked: selectedAnime !== null });
   const followedIds = useMemo(
-    () => new Set(followingController.following.map((anime) => anime.id)),
-    [followingController.following],
+    () =>
+      new Set(
+        [...followingController.following, ...followingController.completed].map(
+          (anime) => anime.id,
+        ),
+      ),
+    [followingController.following, followingController.completed],
   );
   const watchedProgressById = useMemo(
     () =>
       new Map(
-        followingController.following.map((anime) => [anime.id, anime.lastWatchedEpisode]),
+        [...followingController.following, ...followingController.completed].map((anime) => [
+          anime.id,
+          anime.lastWatchedEpisode,
+        ]),
       ),
-    [followingController.following],
+    [followingController.following, followingController.completed],
   );
   const hasUpcomingEpisodes = followingController.following.some(
     (anime) => anime.nextEpisodeAiringAt !== null,
@@ -91,7 +104,9 @@ function App() {
   // Prefer the freshest stored row (e.g. after saving a manual link); keep the
   // snapshot after unfollowing so the sheet stays open with the unfollowed state.
   const displayedAnime = selectedAnime
-    ? (followingController.following.find((anime) => anime.id === selectedAnime.id) ?? selectedAnime)
+    ? ([...followingController.following, ...followingController.completed].find(
+        (anime) => anime.id === selectedAnime.id,
+      ) ?? selectedAnime)
     : null;
 
   return (
@@ -159,9 +174,26 @@ function App() {
                       onUnfollow={followingController.unfollow}
                     />
                   ) : null}
+                  {page === "completed" ? (
+                    <CompletedPage
+                      completed={followingController.completed}
+                      loading={followingController.loading}
+                      error={followingController.error}
+                      onRetry={() => {
+                        void followingController.retry();
+                      }}
+                      onBrowse={() => {
+                        setPage("search");
+                      }}
+                      onOpenDetails={setSelectedAnime}
+                      onToggleFavorite={followingController.setFavorite}
+                      onRemove={followingController.removeFromCompleted}
+                    />
+                  ) : null}
                   {page === "discover" ? (
                     <DiscoverPage
                       following={followingController.following}
+                      completed={followingController.completed}
                       followingLoading={followingController.loading}
                       followingError={followingController.error}
                       onRetryFollowing={followingController.retry}
@@ -230,6 +262,8 @@ function App() {
               onSetNotificationDelay={followingController.setNotificationDelay}
               onSetLastWatchedEpisode={followingController.setLastWatchedEpisode}
               onSaveManualLink={followingController.saveManualLink}
+              onMoveToCompleted={followingController.moveToCompleted}
+              onRemoveFromCompleted={followingController.removeFromCompleted}
             />
           </Suspense>
         ) : null}

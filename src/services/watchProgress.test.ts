@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   airedEpisodeLimit,
   clampWatchedEpisode,
+  completionAfterProgressChange,
+  completionInvalidatedByMetadata,
   getWatchProgress,
+  isEligibleForAutoCompletion,
 } from "@/services/watchProgress";
-import { makeAnime } from "@/test/fixtures";
+import { makeAnime, makeAnimeMetadata } from "@/test/fixtures";
 
 describe("airedEpisodeLimit", () => {
   it("uses the previous episode for a scheduled next episode", () => {
@@ -175,5 +178,96 @@ describe("getWatchProgress", () => {
       barMax: 12,
       percent: 0,
     });
+  });
+});
+
+
+describe("completion rules", () => {
+  it("auto-completes only finished series with a known positive total and every episode watched", () => {
+    const eligible = {
+      status: "FINISHED" as const,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 12,
+      completionManualOverride: false,
+    };
+    expect(isEligibleForAutoCompletion(eligible)).toBe(true);
+    expect(isEligibleForAutoCompletion({ ...eligible, lastWatchedEpisode: 13 })).toBe(true);
+    expect(isEligibleForAutoCompletion({ ...eligible, lastWatchedEpisode: 11 })).toBe(false);
+    expect(isEligibleForAutoCompletion({ ...eligible, status: "RELEASING" })).toBe(false);
+    expect(isEligibleForAutoCompletion({ ...eligible, status: "CANCELLED" })).toBe(false);
+    expect(isEligibleForAutoCompletion({ ...eligible, status: "HIATUS" })).toBe(false);
+    expect(isEligibleForAutoCompletion({ ...eligible, status: "NOT_YET_RELEASED" })).toBe(false);
+    expect(isEligibleForAutoCompletion({ ...eligible, totalEpisodes: null })).toBe(false);
+    expect(isEligibleForAutoCompletion({ ...eligible, totalEpisodes: 0 })).toBe(false);
+    expect(isEligibleForAutoCompletion({ ...eligible, completionManualOverride: true })).toBe(false);
+  });
+
+  it("transitions to completed when progress reaches the total of a finished series", () => {
+    const anime = makeAnime({ status: "FINISHED", totalEpisodes: 12, lastWatchedEpisode: 11 });
+    expect(completionAfterProgressChange(anime, 12)).toBe("complete");
+    expect(completionAfterProgressChange(anime, 11)).toBe("none");
+    expect(
+      completionAfterProgressChange(
+        makeAnime({ status: "RELEASING", totalEpisodes: 12, lastWatchedEpisode: 11 }),
+        12,
+      ),
+    ).toBe("none");
+    expect(
+      completionAfterProgressChange(
+        makeAnime({
+          status: "FINISHED",
+          totalEpisodes: 12,
+          lastWatchedEpisode: 11,
+          completionManualOverride: true,
+        }),
+        12,
+      ),
+    ).toBe("none");
+  });
+
+  it("clears automatic completion when progress is lowered but keeps manual completion", () => {
+    const autoCompleted = makeAnime({
+      status: "FINISHED",
+      totalEpisodes: 12,
+      lastWatchedEpisode: 12,
+      completedAt: 1_700_000_100,
+      completionSource: "auto",
+    });
+    expect(completionAfterProgressChange(autoCompleted, 11)).toBe("clear");
+    expect(completionAfterProgressChange(autoCompleted, 12)).toBe("none");
+
+    const manualCompleted = makeAnime({
+      status: "FINISHED",
+      totalEpisodes: 12,
+      lastWatchedEpisode: 12,
+      completedAt: 1_700_000_100,
+      completionSource: "manual",
+    });
+    expect(completionAfterProgressChange(manualCompleted, 5)).toBe("none");
+    expect(completionAfterProgressChange(manualCompleted, 0)).toBe("none");
+  });
+
+  it("clears automatic completion when a non-finished status loses applicability", () => {
+    const autoCompleted = makeAnime({
+      status: "RELEASING",
+      totalEpisodes: 12,
+      lastWatchedEpisode: 12,
+      completedAt: 1_700_000_100,
+      completionSource: "auto",
+    });
+    expect(completionAfterProgressChange(autoCompleted, 12)).toBe("clear");
+  });
+
+  it("invalidates completion when fresh metadata changes status or total", () => {
+    const stored = makeAnime({ status: "FINISHED", totalEpisodes: 12 });
+    expect(
+      completionInvalidatedByMetadata(stored, makeAnimeMetadata({ status: "RELEASING", totalEpisodes: 12 })),
+    ).toBe(true);
+    expect(
+      completionInvalidatedByMetadata(stored, makeAnimeMetadata({ status: "FINISHED", totalEpisodes: 13 })),
+    ).toBe(true);
+    expect(
+      completionInvalidatedByMetadata(stored, makeAnimeMetadata({ status: "FINISHED", totalEpisodes: 12 })),
+    ).toBe(false);
   });
 });

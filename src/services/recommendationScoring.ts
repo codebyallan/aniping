@@ -51,12 +51,15 @@ class DisjointSet {
   }
 }
 
-/** Stable cache key for the followed set, including favorite weighting. */
+/** Stable cache key for followed/completed sources, including favorite weighting. */
 export function recommendationFollowedSignature(
-  following: readonly { id: number; isFavorite: boolean }[],
+  following: readonly { id: number; isFavorite: boolean; isCompleted?: boolean }[],
 ): string {
   return [...following]
-    .map((anime) => `${String(anime.id)}:${anime.isFavorite ? "1" : "0"}`)
+    .map((anime) => {
+      const base = `${String(anime.id)}:${anime.isFavorite ? "1" : "0"}`;
+      return anime.isCompleted === true ? `${base}:1` : base;
+    })
     .sort()
     .join(",");
 }

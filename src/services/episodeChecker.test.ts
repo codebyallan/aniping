@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS: Settings = {
 function createDeps(overrides: Partial<EpisodeCheckDependencies> = {}): EpisodeCheckDependencies {
   return {
     listFollowing: resolved<Anime[]>([]),
+    listCompleted: resolved<Anime[]>([]),
     fetchMetadata: vi.fn<(ids: number[]) => Promise<AnimeMetadata[]>>().mockResolvedValue([]),
     loadSettings: resolved({ ...DEFAULT_SETTINGS }),
     refreshAnime: vi.fn<(metadata: AnimeMetadata, updatedAt: number) => Promise<void>>().mockResolvedValue(undefined),
@@ -227,7 +228,12 @@ describe("runEpisodeCheck", () => {
   it("does nothing when no anime is followed", async () => {
     const deps = createDeps();
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 0, newEpisodes: 0, notified: 0 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 0,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(deps.fetchMetadata).not.toHaveBeenCalled();
     expect(deps.loadSettings).not.toHaveBeenCalled();
   });
@@ -240,7 +246,12 @@ describe("runEpisodeCheck", () => {
       fetchMetadata: resolved([fresh]),
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 1 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 1,
+      autoCompleted: [],
+    });
     expect(deps.refreshAnime).toHaveBeenCalledWith(fresh, NOW);
     expect(deps.claimNotification).toHaveBeenCalledTimes(1);
     expect(deps.claimNotification).toHaveBeenCalledWith({
@@ -270,7 +281,12 @@ describe("runEpisodeCheck", () => {
       fetchMetadata: resolved([fresh]),
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(deps.refreshAnime).toHaveBeenCalledWith(fresh, NOW);
     expect(deps.claimNotification).not.toHaveBeenCalled();
     expect(deps.notify).not.toHaveBeenCalled();
@@ -284,7 +300,12 @@ describe("runEpisodeCheck", () => {
       fetchMetadata: resolved([fresh]),
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(deps.claimNotification).not.toHaveBeenCalled();
     expect(deps.notify).not.toHaveBeenCalled();
   });
@@ -303,7 +324,12 @@ describe("runEpisodeCheck", () => {
       fetchMetadata: resolved([fresh]),
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 1 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 1,
+      autoCompleted: [],
+    });
     expect(deps.claimNotification).toHaveBeenCalledWith({
       animeId: 21,
       episodeNumber: 1,
@@ -322,8 +348,18 @@ describe("runEpisodeCheck", () => {
       claimNotification: dedupeClaim(),
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 1 });
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 1,
+      autoCompleted: [],
+    });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(deps.notify).toHaveBeenCalledTimes(1);
   });
 
@@ -335,7 +371,12 @@ describe("runEpisodeCheck", () => {
       fetchMetadata: resolved([fresh]),
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 1 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 1,
+      autoCompleted: [],
+    });
     const claims = vi.mocked(deps.claimNotification).mock.calls.map(([input]) => input);
     expect(claims).toEqual([
       { animeId: 21, episodeNumber: 12, notifiedAt: NOW, deliveryStatus: "skipped" },
@@ -362,7 +403,12 @@ describe("runEpisodeCheck", () => {
       ...base,
       loadSettings: resolved({ ...DEFAULT_SETTINGS, notificationsEnabled: false }),
     });
-    await expect(runEpisodeCheck(disabled)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 0 });
+    await expect(runEpisodeCheck(disabled)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(claimNotification).toHaveBeenCalledWith({
       animeId: 21,
       episodeNumber: 12,
@@ -375,7 +421,12 @@ describe("runEpisodeCheck", () => {
       ...base,
       loadSettings: resolved({ ...DEFAULT_SETTINGS, notificationsEnabled: true }),
     });
-    await expect(runEpisodeCheck(enabled)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
+    await expect(runEpisodeCheck(enabled)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -391,7 +442,12 @@ describe("runEpisodeCheck", () => {
       notify,
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 0 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 0,
+      autoCompleted: [],
+    });
     const claims = vi.mocked(claimNotification).mock.calls.map(([input]) => input);
     expect(claims).toEqual([
       { animeId: 21, episodeNumber: 12, notifiedAt: NOW, deliveryStatus: "skipped" },
@@ -413,7 +469,12 @@ describe("runEpisodeCheck", () => {
       notify,
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 0 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(deps.claimNotification).toHaveBeenCalledWith({
       animeId: 21,
       episodeNumber: 12,
@@ -432,7 +493,12 @@ describe("runEpisodeCheck", () => {
       loadSettings: resolved({ ...DEFAULT_SETTINGS, notifyOnlyFavorites: true }),
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 1 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 1,
+      autoCompleted: [],
+    });
     expect(deps.claimNotification).toHaveBeenCalledWith({
       animeId: 21,
       episodeNumber: 12,
@@ -458,7 +524,12 @@ describe("runEpisodeCheck", () => {
       ...base,
       loadSettings: resolved({ ...DEFAULT_SETTINGS, notifyOnlyFavorites: true }),
     });
-    await expect(runEpisodeCheck(muted)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 0 });
+    await expect(runEpisodeCheck(muted)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(notify).not.toHaveBeenCalled();
 
     const unmuted = makeAnime({ followedAtEpisode: 11, notificationsMuted: false, isFavorite: true });
@@ -467,7 +538,12 @@ describe("runEpisodeCheck", () => {
       listFollowing: resolved([unmuted]),
       loadSettings: resolved({ ...DEFAULT_SETTINGS, notifyOnlyFavorites: false }),
     });
-    await expect(runEpisodeCheck(unmutedDeps)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
+    await expect(runEpisodeCheck(unmutedDeps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -480,7 +556,12 @@ describe("runEpisodeCheck", () => {
       listFailedNotifications: resolved([12]),
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(deps.listFailedNotifications).not.toHaveBeenCalled();
     expect(deps.claimNotification).not.toHaveBeenCalled();
     expect(deps.notify).not.toHaveBeenCalled();
@@ -538,14 +619,24 @@ describe("runEpisodeCheck", () => {
       notify,
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 0 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(statuses.get(keyFor(21, 12))).toBe("failed");
     expect(deps.markNotificationFailed).toHaveBeenCalledWith(21, 12);
     expect(deps.markNotificationDelivered).not.toHaveBeenCalled();
 
     const laterEpisode = makeAnimeMetadata({ nextEpisodeNumber: 14 });
     vi.mocked(deps.fetchMetadata).mockResolvedValue([laterEpisode]);
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 1, notified: 2 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 1,
+      notified: 2,
+      autoCompleted: [],
+    });
     expect(notify).toHaveBeenCalledTimes(3);
     expect(notify).toHaveBeenNthCalledWith(2, "One Piece", ui.notifications.newEpisodeBody(12));
     expect(notify).toHaveBeenNthCalledWith(3, "One Piece", ui.notifications.newEpisodeBody(13));
@@ -571,7 +662,12 @@ describe("runEpisodeCheck", () => {
         }),
     });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 2, newEpisodes: 1, notified: 1 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 2,
+      newEpisodes: 1,
+      notified: 1,
+      autoCompleted: [],
+    });
     expect(deps.claimNotification).toHaveBeenCalledTimes(1);
     expect(deps.claimNotification).toHaveBeenCalledWith({
       animeId: 2,
@@ -586,7 +682,12 @@ describe("runEpisodeCheck", () => {
     const stored = makeAnime();
     const deps = createDeps({ listFollowing: resolved([stored]), fetchMetadata: resolved([]) });
 
-    await expect(runEpisodeCheck(deps)).resolves.toEqual({ checked: 1, newEpisodes: 0, notified: 0 });
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
     expect(deps.refreshAnime).not.toHaveBeenCalled();
     expect(deps.notify).not.toHaveBeenCalled();
   });
@@ -603,6 +704,153 @@ describe("runEpisodeCheck", () => {
     expect(deps.notify).not.toHaveBeenCalled();
   });
 
+
+  it("auto-completes a finished series after every episode is watched", async () => {
+    const stored = makeAnime({
+      status: "RELEASING",
+      totalEpisodes: 12,
+      nextEpisodeNumber: 12,
+      nextEpisodeAiringAt: NOW,
+      lastWatchedEpisode: 12,
+    });
+    const fresh = makeAnimeMetadata({
+      status: "FINISHED",
+      totalEpisodes: 12,
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+    });
+    const setAnimeCompleted = vi
+      .fn<(id: number, source: "auto" | "manual", completedAt: number) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    const deps = createDeps({
+      listFollowing: resolved([stored]),
+      fetchMetadata: resolved([fresh]),
+      setAnimeCompleted,
+    });
+
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [{ id: 21, title: "One Piece" }],
+    });
+    expect(deps.refreshAnime).toHaveBeenCalledWith(fresh, NOW);
+    expect(setAnimeCompleted).toHaveBeenCalledWith(21, "auto", NOW);
+  });
+
+  it.each([
+    ["still releasing", { status: "RELEASING" as const, totalEpisodes: 12, lastWatchedEpisode: 12, completionManualOverride: false }],
+    ["cancelled", { status: "CANCELLED" as const, totalEpisodes: 12, lastWatchedEpisode: 12, completionManualOverride: false }],
+    ["unknown total", { status: "FINISHED" as const, totalEpisodes: null, lastWatchedEpisode: 12, completionManualOverride: false }],
+    ["zero total", { status: "FINISHED" as const, totalEpisodes: 0, lastWatchedEpisode: 0, completionManualOverride: false }],
+    ["partial progress", { status: "FINISHED" as const, totalEpisodes: 12, lastWatchedEpisode: 11, completionManualOverride: false }],
+    ["manual override", { status: "FINISHED" as const, totalEpisodes: 12, lastWatchedEpisode: 12, completionManualOverride: true }],
+  ])("does not auto-complete when %s", async (_label, overrides) => {
+    const stored = makeAnime({
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      ...overrides,
+    });
+    const fresh = makeAnimeMetadata({
+      status: overrides.status,
+      totalEpisodes: overrides.totalEpisodes,
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+    });
+    const setAnimeCompleted = vi.fn().mockResolvedValue(undefined);
+    const deps = createDeps({
+      listFollowing: resolved([stored]),
+      fetchMetadata: resolved([fresh]),
+      setAnimeCompleted,
+    });
+
+    await expect(runEpisodeCheck(deps)).resolves.toMatchObject({
+      checked: 1,
+      autoCompleted: [],
+    });
+    expect(setAnimeCompleted).not.toHaveBeenCalled();
+  });
+
+  it("checks completed anime without re-completing them or notifying old episodes", async () => {
+    const stored = makeAnime({
+      status: "FINISHED",
+      totalEpisodes: 12,
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      lastWatchedEpisode: 12,
+      completedAt: 1_700_000_100,
+      completionSource: "manual",
+    });
+    const fresh = makeAnimeMetadata({
+      status: "FINISHED",
+      totalEpisodes: 12,
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+    });
+    const clearAnimeCompletion = vi
+      .fn<(id: number, updatedAt: number, manualOverride: boolean) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    const setAnimeCompleted = vi.fn().mockResolvedValue(undefined);
+    const deps = createDeps({
+      listFollowing: resolved([]),
+      listCompleted: resolved([stored]),
+      fetchMetadata: resolved([fresh]),
+      clearAnimeCompletion,
+      setAnimeCompleted,
+    });
+
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
+    expect(deps.refreshAnime).toHaveBeenCalledWith(fresh, NOW);
+    expect(clearAnimeCompletion).not.toHaveBeenCalled();
+    expect(setAnimeCompleted).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["status changes", "RELEASING" as const, null],
+    ["episode total changes", "FINISHED" as const, 13],
+  ])("returns completed anime to Following when fresh metadata %s", async (_label, status, totalEpisodes) => {
+    const stored = makeAnime({
+      status: "FINISHED",
+      totalEpisodes: 12,
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      lastWatchedEpisode: 12,
+      completedAt: 1_700_000_100,
+      completionSource: "manual",
+    });
+    const fresh = makeAnimeMetadata({
+      status,
+      totalEpisodes,
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+    });
+    const clearAnimeCompletion = vi
+      .fn<(id: number, updatedAt: number, manualOverride: boolean) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    const setAnimeCompleted = vi.fn().mockResolvedValue(undefined);
+    const deps = createDeps({
+      listFollowing: resolved([]),
+      listCompleted: resolved([stored]),
+      fetchMetadata: resolved([fresh]),
+      clearAnimeCompletion,
+      setAnimeCompleted,
+    });
+
+    await expect(runEpisodeCheck(deps)).resolves.toEqual({
+      checked: 1,
+      newEpisodes: 0,
+      notified: 0,
+      autoCompleted: [],
+    });
+    expect(clearAnimeCompletion).toHaveBeenCalledWith(21, NOW, false);
+    expect(setAnimeCompleted).not.toHaveBeenCalled();
+  });
+
   describe("notification delay", () => {
     it("waits until air time plus the global delay and delivers exactly once", async () => {
       const harness = createDelayedHarness({ notificationDelayMinutes: 60 });
@@ -614,6 +862,8 @@ describe("runEpisodeCheck", () => {
         checked: 1,
         newEpisodes: 1,
         notified: 0,
+        autoCompleted: [],
+
       });
       expect(harness.notify).not.toHaveBeenCalled();
       expect(harness.notifications.getRow(21, 12)).toEqual({
@@ -627,6 +877,8 @@ describe("runEpisodeCheck", () => {
         checked: 1,
         newEpisodes: 0,
         notified: 0,
+        autoCompleted: [],
+
       });
       expect(harness.notifications.getRow(21, 12)?.status).toBe("pending");
 
@@ -635,6 +887,8 @@ describe("runEpisodeCheck", () => {
         checked: 1,
         newEpisodes: 0,
         notified: 1,
+        autoCompleted: [],
+
       });
       expect(harness.notify).toHaveBeenCalledTimes(1);
       expect(harness.notify).toHaveBeenCalledWith("One Piece", ui.notifications.newEpisodeBody(12));
@@ -649,6 +903,8 @@ describe("runEpisodeCheck", () => {
         checked: 1,
         newEpisodes: 0,
         notified: 0,
+        autoCompleted: [],
+
       });
       expect(harness.notify).toHaveBeenCalledTimes(1);
     });
@@ -687,6 +943,8 @@ describe("runEpisodeCheck", () => {
         checked: 1,
         newEpisodes: 0,
         notified: 1,
+        autoCompleted: [],
+
       });
       expect(harness.notify).toHaveBeenCalledTimes(1);
       expect(harness.notifications.getRow(21, 12)?.status).toBe("delivered");

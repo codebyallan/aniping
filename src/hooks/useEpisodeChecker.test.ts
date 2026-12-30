@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHECK_EVENT, useEpisodeChecker } from "@/hooks/useEpisodeChecker";
+import { ui } from "@/i18n";
 import { checkForNewEpisodes, type EpisodeCheckResult } from "@/services/episodeChecker";
 import { setCheckInterval } from "@/services/native";
 import { loadSettings } from "@/services/repositories/settingsRepository";
@@ -10,6 +11,17 @@ import { DEFAULT_SETTINGS } from "@/types/settings";
 
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(),
+}));
+
+const toastMocks = vi.hoisted(() => ({
+  success: vi.fn<
+    (message: string, options?: { action?: { label: string; onClick?: () => void } }) => void
+  >(),
+  error: vi.fn<(message: string) => void>(),
+}));
+
+vi.mock("sonner", () => ({
+  toast: toastMocks,
 }));
 
 vi.mock("@/services/episodeChecker", () => ({
@@ -24,7 +36,12 @@ vi.mock("@/services/repositories/settingsRepository", () => ({
   loadSettings: vi.fn(),
 }));
 
-const EMPTY_RESULT: EpisodeCheckResult = { checked: 0, newEpisodes: 0, notified: 0 };
+const EMPTY_RESULT: EpisodeCheckResult = {
+  checked: 0,
+  newEpisodes: 0,
+  notified: 0,
+  autoCompleted: [],
+};
 
 describe("useEpisodeChecker", () => {
   const listenMock = vi.mocked(listen);
@@ -128,5 +145,48 @@ describe("useEpisodeChecker", () => {
       expect(errorSpy).toHaveBeenCalledWith("Failed to sync check interval", expect.any(Error));
       expect(checkMock).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("shows an undo toast for automatically completed anime", async () => {
+    checkMock.mockResolvedValueOnce({
+      ...EMPTY_RESULT,
+      autoCompleted: [{ id: 21, title: "One Piece" }],
+    });
+    const onUndoAutoComplete = vi.fn().mockResolvedValue(undefined);
+    renderHook(() => useEpisodeChecker({ onUndoAutoComplete }));
+
+    await waitFor(() => {
+      expect(toastMocks.success).toHaveBeenCalledTimes(1);
+    });
+    const call = toastMocks.success.mock.calls[0];
+    expect(call?.[0]).toBe(ui.completed.autoCompleteToast("One Piece"));
+    expect(call?.[1]?.action?.label).toBe(ui.common.undo);
+    call?.[1]?.action?.onClick?.();
+    await waitFor(() => {
+      expect(onUndoAutoComplete).toHaveBeenCalledWith(21);
+    });
+  });
+
+  it("shows an error toast when undoing automatic completion fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    checkMock.mockResolvedValueOnce({
+      ...EMPTY_RESULT,
+      autoCompleted: [{ id: 21, title: "One Piece" }],
+    });
+    const onUndoAutoComplete = vi.fn().mockRejectedValue(new Error("db error"));
+    renderHook(() => useEpisodeChecker({ onUndoAutoComplete }));
+
+    await waitFor(() => {
+      expect(toastMocks.success).toHaveBeenCalledTimes(1);
+    });
+    const call = toastMocks.success.mock.calls[0];
+    call?.[1]?.action?.onClick?.();
+    await waitFor(() => {
+      expect(toastMocks.error).toHaveBeenCalledWith(ui.completed.undoError);
+    });
+    expect(errorSpy).toHaveBeenCalledWith(
+      "Failed to undo automatic completion",
+      expect.any(Error),
+    );
   });
 });

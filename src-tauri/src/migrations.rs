@@ -78,6 +78,12 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0012_add_recommendations.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 13,
+            description: "add completed anime state",
+            sql: include_str!("../migrations/0013_add_completed_anime.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -144,7 +150,7 @@ mod tests {
                 .fetch_all(&pool)
                 .await
                 .expect("migration versions");
-        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
 
         let mut tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -173,6 +179,7 @@ mod tests {
         assert_eq!(
             indexes,
             vec![
+                "idx_anime_completed_at",
                 "idx_anime_following_airing",
                 "idx_anime_following_title",
                 "idx_episode_notifications_anime",
@@ -809,6 +816,80 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn completed_anime_migration_defaults_existing_anime_and_enforces_state() {
+        let pool = memory_pool().await;
+        for migration in [
+            include_str!("../migrations/0001_initial.sql"),
+            include_str!("../migrations/0002_notification_history_index.sql"),
+            include_str!("../migrations/0003_notification_delivery_status.sql"),
+            include_str!("../migrations/0004_add_platform_links.sql"),
+            include_str!("../migrations/0005_notification_read_hidden_state.sql"),
+            include_str!("../migrations/0006_add_other_platform_default.sql"),
+            include_str!("../migrations/0007_add_favorite_anime.sql"),
+            include_str!("../migrations/0008_add_notification_mute.sql"),
+            include_str!("../migrations/0009_add_notification_delay.sql"),
+            include_str!("../migrations/0010_add_watched_episode.sql"),
+            include_str!("../migrations/0011_add_manual_watch_label.sql"),
+            include_str!("../migrations/0012_add_recommendations.sql"),
+        ] {
+            sqlx::raw_sql(migration)
+                .execute(&pool)
+                .await
+                .expect("legacy migrations");
+        }
+        sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) \
+             VALUES (21, 'ONE PIECE', 'RELEASING', 'https://anilist.co/anime/21', 1000, 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert existing anime");
+
+        sqlx::raw_sql(include_str!("../migrations/0013_add_completed_anime.sql"))
+            .execute(&pool)
+            .await
+            .expect("completed anime migration");
+
+        let state: (Option<i64>, Option<String>, i64) = sqlx::query_as(
+            "SELECT completed_at, completion_source, completion_manual_override FROM anime WHERE id = 21",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("read migrated completion state");
+        assert_eq!(state, (None, None, 0));
+
+        sqlx::query(
+            "UPDATE anime SET completed_at = 2000, completion_source = 'auto', completion_manual_override = 0 WHERE id = 21",
+        )
+        .execute(&pool)
+        .await
+        .expect("accept completed state");
+        sqlx::query(
+            "UPDATE anime SET completed_at = NULL, completion_source = NULL, completion_manual_override = 1 WHERE id = 21",
+        )
+        .execute(&pool)
+        .await
+        .expect("accept manual override state");
+
+        for invalid in [
+            "UPDATE anime SET completed_at = -1 WHERE id = 21",
+            "UPDATE anime SET completion_source = 'other' WHERE id = 21",
+            "UPDATE anime SET completion_manual_override = 2 WHERE id = 21",
+        ] {
+            let result = sqlx::query(invalid).execute(&pool).await;
+            assert!(result.is_err(), "constraint must reject: {invalid}");
+        }
+
+        let index_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_anime_completed_at'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("completed index exists");
+        assert_eq!(index_count, 1);
+    }
+
+    #[tokio::test]
     async fn data_and_migration_versions_survive_reconnect() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -884,7 +965,7 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .expect("count migrations");
-            assert_eq!(applied, 12, "migrations are recorded once");
+            assert_eq!(applied, 13, "migrations are recorded once");
             pool.close().await;
         }
 

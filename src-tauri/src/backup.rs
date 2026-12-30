@@ -24,7 +24,7 @@ pub const MAX_BACKUP_DISMISSED: usize = 500;
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 12;
+const BACKUP_VERSION: u32 = 13;
 const OTHER_PLATFORM_DEFAULT_VERSION: u32 = 5;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 const NOTIFICATION_DELAYS: [i64; 5] = [0, 60, 180, 360, 1440];
@@ -58,7 +58,8 @@ const SELECT_ANIME_SQL: &str = "
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
     manual_watch_url, manual_watch_label, is_following, is_favorite, notifications_muted,
-    notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at
+    notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at,
+    completed_at, completion_source, completion_manual_override
   FROM anime
   ORDER BY id
 ";
@@ -81,10 +82,11 @@ const INSERT_ANIME_SQL: &str = "
     synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
     genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
     manual_watch_url, manual_watch_label, is_following, is_favorite, notifications_muted,
-    notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at
+    notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at,
+    completed_at, completion_source, completion_manual_override
   ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-    $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
+    $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33
   )
 ";
 
@@ -159,6 +161,12 @@ pub struct BackupAnime {
     pub followed_at: i64,
     pub followed_at_episode: Option<i64>,
     pub updated_at: i64,
+    #[serde(default)]
+    pub completed_at: Option<i64>,
+    #[serde(default)]
+    pub completion_source: Option<String>,
+    #[serde(default)]
+    pub completion_manual_override: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -350,6 +358,21 @@ impl BackupAnime {
         validate_nonnegative(self.followed_at, "followedAt")?;
         validate_optional_nonnegative(self.followed_at_episode, "followedAtEpisode")?;
         validate_nonnegative(self.updated_at, "updatedAt")?;
+        validate_optional_nonnegative(self.completed_at, "completedAt")?;
+        if let Some(source) = self.completion_source.as_deref()
+            && !["auto", "manual"].contains(&source)
+        {
+            return Err("Anime completion source is invalid".to_owned());
+        }
+        if self.completed_at.is_some() != self.completion_source.is_some() {
+            return Err("Anime completion state is inconsistent".to_owned());
+        }
+        if self.completed_at.is_some() && self.completion_manual_override {
+            return Err("Completed anime cannot have a manual override".to_owned());
+        }
+        if self.completed_at.is_some() && !self.is_following {
+            return Err("Unfollowed anime cannot be completed".to_owned());
+        }
         Ok(())
     }
 }
@@ -607,6 +630,12 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
             followed_at: row.try_get("followed_at").map_err(row_error)?,
             followed_at_episode: row.try_get("followed_at_episode").map_err(row_error)?,
             updated_at: row.try_get("updated_at").map_err(row_error)?,
+            completed_at: row.try_get("completed_at").map_err(row_error)?,
+            completion_source: row.try_get("completion_source").map_err(row_error)?,
+            completion_manual_override: row
+                .try_get::<i64, _>("completion_manual_override")
+                .map_err(row_error)?
+                != 0,
         });
     }
 
@@ -802,6 +831,9 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .bind(anime.followed_at)
             .bind(anime.followed_at_episode)
             .bind(anime.updated_at)
+            .bind(anime.completed_at)
+            .bind(anime.completion_source.as_deref())
+            .bind(i64::from(anime.completion_manual_override))
             .execute(&mut *transaction)
             .await
             .map_err(db_error)?;
@@ -1086,6 +1118,10 @@ mod tests {
             .execute(&pool)
             .await
             .expect("recommendations");
+        sqlx::raw_sql(include_str!("../migrations/0013_add_completed_anime.sql"))
+            .execute(&pool)
+            .await
+            .expect("completed anime");
         pool
     }
 
@@ -1136,6 +1172,9 @@ mod tests {
                 followed_at: 1_700_000_000,
                 followed_at_episode: Some(1181),
                 updated_at: 1_700_000_000,
+                completed_at: None,
+                completion_source: None,
+                completion_manual_override: false,
             }],
             notifications: vec![
                 BackupNotification {
@@ -1497,7 +1536,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 13;
+        backup.version = 14;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
@@ -1747,6 +1786,76 @@ mod tests {
                 "filename {name} must not contain {reserved}"
             );
         }
+    }
+
+    #[test]
+    fn defaults_completion_state_in_version_twelve_backups() {
+        let mut legacy = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy["version"] = 12.into();
+        let anime = legacy["anime"][0].as_object_mut().expect("anime object");
+        anime.remove("completedAt");
+        anime.remove("completionSource");
+        anime.remove("completionManualOverride");
+        let parsed: BackupFile = serde_json::from_value(legacy).expect("version twelve backup");
+        parsed
+            .validate()
+            .expect("version twelve backup remains valid");
+        assert_eq!(parsed.anime[0].completed_at, None);
+        assert_eq!(parsed.anime[0].completion_source, None);
+        assert!(!parsed.anime[0].completion_manual_override);
+    }
+
+    #[tokio::test]
+    async fn round_trips_completion_state() {
+        let pool = memory_pool().await;
+        let mut backup = sample_backup();
+        backup.anime[0].completed_at = Some(1_700_000_500);
+        backup.anime[0].completion_source = Some("manual".to_owned());
+        backup.anime[0].completion_manual_override = false;
+        backup.validate().expect("valid completed backup");
+
+        import_into_pool(&pool, &backup).await.expect("import");
+        let exported = export_from_pool(&pool).await.expect("export");
+        assert_eq!(exported.anime[0].completed_at, Some(1_700_000_500));
+        assert_eq!(
+            exported.anime[0].completion_source.as_deref(),
+            Some("manual")
+        );
+        assert!(!exported.anime[0].completion_manual_override);
+
+        let mut removed = sample_backup();
+        removed.anime[0].completion_manual_override = true;
+        removed.validate().expect("valid manually removed backup");
+        import_into_pool(&pool, &removed).await.expect("import");
+        let exported = export_from_pool(&pool).await.expect("export");
+        assert_eq!(exported.anime[0].completed_at, None);
+        assert_eq!(exported.anime[0].completion_source, None);
+        assert!(exported.anime[0].completion_manual_override);
+    }
+
+    #[test]
+    fn rejects_invalid_completion_state() {
+        let mut invalid_source = sample_backup();
+        invalid_source.anime[0].completed_at = Some(10);
+        invalid_source.anime[0].completion_source = Some("unknown".to_owned());
+        assert!(invalid_source.validate().is_err());
+
+        let mut missing_source = sample_backup();
+        missing_source.anime[0].completed_at = Some(10);
+        assert!(missing_source.validate().is_err());
+
+        let mut override_while_completed = sample_backup();
+        override_while_completed.anime[0].completed_at = Some(10);
+        override_while_completed.anime[0].completion_source = Some("auto".to_owned());
+        override_while_completed.anime[0].completion_manual_override = true;
+        assert!(override_while_completed.validate().is_err());
+
+        let mut unfollowed = sample_backup();
+        unfollowed.anime[0].is_following = false;
+        unfollowed.anime[0].is_favorite = false;
+        unfollowed.anime[0].completed_at = Some(10);
+        unfollowed.anime[0].completion_source = Some("auto".to_owned());
+        assert!(unfollowed.validate().is_err());
     }
 
     #[test]

@@ -13,8 +13,18 @@ import {
   type ClaimNotificationInput,
   type PendingEpisodeNotification,
 } from "@/services/repositories/notificationRepository";
-import { listFollowing, refreshAnime } from "@/services/repositories/animeRepository";
+import {
+  clearAnimeCompletion,
+  listCompleted,
+  listFollowing,
+  refreshAnime,
+  setAnimeCompleted,
+} from "@/services/repositories/animeRepository";
 import { loadSettings } from "@/services/repositories/settingsRepository";
+import {
+  completionInvalidatedByMetadata,
+  isEligibleForAutoCompletion,
+} from "@/services/watchProgress";
 import type { Anime, AnimeMetadata, NotificationDelayMinutes } from "@/types/domain";
 import type { Settings } from "@/types/settings";
 
@@ -27,9 +37,20 @@ const MAX_BACKFILL_MARKERS = 200;
 
 export interface EpisodeCheckDependencies {
   listFollowing: () => Promise<Anime[]>;
+  listCompleted?: () => Promise<Anime[]>;
   fetchMetadata: (ids: number[]) => Promise<AnimeMetadata[]>;
   loadSettings: () => Promise<Settings>;
   refreshAnime: (metadata: AnimeMetadata, updatedAt: number) => Promise<void>;
+  clearAnimeCompletion?: (
+    id: number,
+    updatedAt: number,
+    manualOverride: boolean,
+  ) => Promise<void>;
+  setAnimeCompleted?: (
+    id: number,
+    source: "auto" | "manual",
+    completedAt: number,
+  ) => Promise<void>;
   claimNotification: (input: ClaimNotificationInput) => Promise<boolean>;
   listPendingNotifications?: (animeId: number) => Promise<PendingEpisodeNotification[]>;
   markNotificationSkipped?: (animeId: number, episodeNumber: number) => Promise<void>;
@@ -40,10 +61,16 @@ export interface EpisodeCheckDependencies {
   nowSeconds: () => number;
 }
 
+export interface AutoCompletedAnime {
+  id: number;
+  title: string;
+}
+
 export interface EpisodeCheckResult {
   checked: number;
   newEpisodes: number;
   notified: number;
+  autoCompleted: AutoCompletedAnime[];
 }
 
 function resolveDelayMinutes(anime: Anime, settings: Settings): NotificationDelayMinutes {
@@ -79,12 +106,14 @@ function resolveEpisodeAirTime(
  */
 export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<EpisodeCheckResult> {
   const following = await deps.listFollowing();
-  if (following.length === 0) {
-    return { checked: 0, newEpisodes: 0, notified: 0 };
+  const completed = deps.listCompleted ? await deps.listCompleted() : [];
+  const tracked = [...following, ...completed];
+  if (tracked.length === 0) {
+    return { checked: 0, newEpisodes: 0, notified: 0, autoCompleted: [] };
   }
 
   const [freshList, settings] = await Promise.all([
-    deps.fetchMetadata(following.map((anime) => anime.id)),
+    deps.fetchMetadata(tracked.map((anime) => anime.id)),
     deps.loadSettings(),
   ]);
   const freshById = new Map(freshList.map((metadata) => [metadata.id, metadata]));
@@ -92,8 +121,9 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
 
   let newEpisodes = 0;
   let notified = 0;
+  const autoCompleted: AutoCompletedAnime[] = [];
 
-  for (const stored of following) {
+  for (const stored of tracked) {
     const fresh = freshById.get(stored.id);
     if (fresh === undefined) {
       continue;
@@ -101,6 +131,23 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
 
     try {
       await deps.refreshAnime(fresh, now);
+
+      if (stored.completedAt !== null) {
+        if (completionInvalidatedByMetadata(stored, fresh) && deps.clearAnimeCompletion) {
+          await deps.clearAnimeCompletion(stored.id, now, false);
+        }
+      } else if (
+        deps.setAnimeCompleted &&
+        isEligibleForAutoCompletion({
+          status: fresh.status,
+          totalEpisodes: fresh.totalEpisodes,
+          lastWatchedEpisode: stored.lastWatchedEpisode,
+          completionManualOverride: stored.completionManualOverride,
+        })
+      ) {
+        await deps.setAnimeCompleted(stored.id, "auto", now);
+        autoCompleted.push({ id: stored.id, title: primaryTitle(fresh) });
+      }
 
       const notificationsAllowed =
         settings.notificationsEnabled &&
@@ -228,7 +275,7 @@ export async function runEpisodeCheck(deps: EpisodeCheckDependencies): Promise<E
     }
   }
 
-  return { checked: following.length, newEpisodes, notified };
+  return { checked: tracked.length, newEpisodes, notified, autoCompleted };
 }
 
 async function deliverNotification(
@@ -266,9 +313,12 @@ async function deliverNotification(
 export async function checkForNewEpisodes(): Promise<EpisodeCheckResult> {
   return runEpisodeCheck({
     listFollowing,
+    listCompleted,
     fetchMetadata: (ids) => getAniListClient().fetchByIds(ids),
     loadSettings,
     refreshAnime,
+    clearAnimeCompletion,
+    setAnimeCompleted,
     claimNotification: claimEpisodeNotification,
     listPendingNotifications: listPendingEpisodeNotifications,
     markNotificationSkipped: markEpisodeNotificationSkipped,

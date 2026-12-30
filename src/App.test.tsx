@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +6,7 @@ import App from "@/App";
 import { useSettings } from "@/hooks/useSettings";
 import type { UpdaterController } from "@/hooks/useUpdater";
 import { ui } from "@/i18n";
-import { listFollowing } from "@/services/repositories/animeRepository";
+import { clearAnimeCompletion, listCompleted, listFollowing } from "@/services/repositories/animeRepository";
 import { makeAnime } from "@/test/fixtures";
 
 const useUpdaterMock = vi.hoisted(() => vi.fn());
@@ -28,6 +28,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 
 vi.mock("@/services/repositories/animeRepository", () => ({
   listFollowing: vi.fn().mockResolvedValue([]),
+  listCompleted: vi.fn().mockResolvedValue([]),
   followAnime: vi.fn(),
   unfollowAnime: vi.fn(),
   setAnimeFavorite: vi.fn(),
@@ -37,6 +38,8 @@ vi.mock("@/services/repositories/animeRepository", () => ({
   setManualWatchLink: vi.fn(),
   getAnimeById: vi.fn(),
   refreshAnime: vi.fn(),
+  setAnimeCompleted: vi.fn(),
+  clearAnimeCompletion: vi.fn(),
 }));
 
 vi.mock("@/hooks/useEpisodeChecker", () => ({
@@ -142,6 +145,15 @@ describe("App shell", () => {
     ).toBeInTheDocument();
     expect(await screen.findByText(ui.discover.noFollowingTitle)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.discover })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    await user.click(screen.getByRole("button", { name: ui.nav.completed }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: ui.pages.completed.title }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.nav.completed })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -313,5 +325,43 @@ describe("App shell", () => {
 
     await user.keyboard("{Control>}k{/Control}");
     expect(screen.queryByPlaceholderText(ui.quickSearch.placeholder)).not.toBeInTheDocument();
+  });
+
+  it("shows completed anime only on the Completed page and removes them from the list", async () => {
+    const completed = makeAnime({
+      id: 154587,
+      titleRomaji: "Sousou no Frieren",
+      titleEnglish: "Frieren: Beyond Journey's End",
+      status: "FINISHED",
+      totalEpisodes: 28,
+      lastWatchedEpisode: 28,
+      completedAt: 1_700_000_400,
+      completionSource: "auto",
+    });
+    vi.mocked(listFollowing).mockResolvedValueOnce([]);
+    vi.mocked(listCompleted).mockResolvedValueOnce([completed]);
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
+    expect(screen.getByText(ui.home.followingEmptyTitle)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: ui.details.openFor("Frieren: Beyond Journey's End") }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: ui.nav.completed }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: ui.pages.completed.title }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: ui.details.openFor("Frieren: Beyond Journey's End") }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: ui.completed.removeAction("Frieren: Beyond Journey's End") }),
+    );
+    await waitFor(() => {
+      expect(vi.mocked(clearAnimeCompletion)).toHaveBeenCalledWith(154587, expect.any(Number), true);
+    });
   });
 });

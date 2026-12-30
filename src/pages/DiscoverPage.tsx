@@ -21,6 +21,7 @@ type DiscoverTab = "for-you" | "this-season";
 
 interface DiscoverPageProps {
   following: Anime[];
+  completed?: Anime[];
   followingLoading: boolean;
   followingError: boolean;
   onRetryFollowing: () => Promise<void>;
@@ -32,6 +33,7 @@ interface DiscoverPageProps {
 
 export function DiscoverPage({
   following,
+  completed = [],
   followingLoading,
   followingError,
   onRetryFollowing,
@@ -41,7 +43,7 @@ export function DiscoverPage({
   onBrowse,
 }: DiscoverPageProps) {
   const [activeTab, setActiveTab] = useState<DiscoverTab>("for-you");
-  const recommendations = useRecommendations({ following });
+  const recommendations = useRecommendations({ following, completed });
   const season = useSeasonAnime({ enabled: activeTab === "this-season" });
   const dismissedController = useDismissedRecommendations();
   const { dismissed, loading: dismissedLoading, dismiss, restore } = dismissedController;
@@ -55,7 +57,11 @@ export function DiscoverPage({
     };
   }, []);
 
-  const followedIds = useMemo(() => new Set(following.map((anime) => anime.id)), [following]);
+  const followedIds = useMemo(
+    () => new Set([...following, ...completed].map((anime) => anime.id)),
+    [following, completed],
+  );
+  const hasSources = following.length > 0 || completed.length > 0;
   const dismissedIds = useMemo(
     () => new Set(dismissed.map((item) => item.animeId)),
     [dismissed],
@@ -155,7 +161,7 @@ export function DiscoverPage({
 
   const showRecommendationsLoading =
     followingLoading ||
-    (!followingError && following.length > 0 && (recommendations.loading || dismissedLoading));
+    (!followingError && hasSources && (recommendations.loading || dismissedLoading));
   const allDismissed =
     !showRecommendationsLoading &&
     !recommendations.error &&
@@ -168,7 +174,7 @@ export function DiscoverPage({
   const refreshDisabled = isSeasonTab
     ? season.loading || season.refreshing
     : followingLoading ||
-      following.length === 0 ||
+      !hasSources ||
       recommendations.loading ||
       recommendations.refreshing;
   const refreshLabel = isSeasonTab
@@ -236,7 +242,7 @@ export function DiscoverPage({
             />
           ) : null}
 
-          {!showRecommendationsLoading && !followingError && following.length === 0 ? (
+          {!showRecommendationsLoading && !followingError && !hasSources ? (
             <EmptyState
               icon={Compass}
               animation="search"
@@ -250,7 +256,7 @@ export function DiscoverPage({
             />
           ) : null}
 
-          {!showRecommendationsLoading && !followingError && following.length > 0 ? (
+          {!showRecommendationsLoading && !followingError && hasSources ? (
             <>
               {dismissedController.error ? (
                 <div

@@ -1,5 +1,5 @@
 import { latestAiredEpisode } from "@/services/episodes";
-import type { Anime } from "@/types/domain";
+import type { Anime, AnimeMetadata } from "@/types/domain";
 
 export const MAX_WATCHED_EPISODE = 20_000;
 
@@ -56,4 +56,65 @@ export function getWatchProgress(anime: WatchProgressAnime): WatchProgress {
   const percent =
     barMax !== null ? Math.min(100, Math.round((watched / barMax) * 100)) : null;
   return { watched, total, aired, remaining, max, barMax, percent };
+}
+
+type AutoCompletionAnime = Pick<
+  Anime,
+  "status" | "totalEpisodes" | "lastWatchedEpisode" | "completionManualOverride"
+>;
+
+/**
+ * Automatic completion requires a finished series with a known total, all
+ * episodes watched, and no manual override after removing it from Completed.
+ */
+export function isEligibleForAutoCompletion(anime: AutoCompletionAnime): boolean {
+  return (
+    anime.status === "FINISHED" &&
+    anime.totalEpisodes !== null &&
+    anime.totalEpisodes > 0 &&
+    anime.lastWatchedEpisode >= anime.totalEpisodes &&
+    !anime.completionManualOverride
+  );
+}
+
+export type CompletionProgressTransition = "complete" | "clear" | "none";
+
+/**
+ * Completion change after setting watched progress to `nextEpisode`. Lowering
+ * progress only reverses automatic completion; manual completion stays put.
+ */
+export function completionAfterProgressChange(
+  anime: Pick<
+    Anime,
+    | "status"
+    | "totalEpisodes"
+    | "lastWatchedEpisode"
+    | "completedAt"
+    | "completionSource"
+    | "completionManualOverride"
+  >,
+  nextEpisode: number,
+): CompletionProgressTransition {
+  if (anime.completedAt !== null) {
+    if (
+      anime.completionSource === "auto" &&
+      (anime.status !== "FINISHED" ||
+        anime.totalEpisodes === null ||
+        nextEpisode < anime.totalEpisodes)
+    ) {
+      return "clear";
+    }
+    return "none";
+  }
+  return isEligibleForAutoCompletion({ ...anime, lastWatchedEpisode: nextEpisode })
+    ? "complete"
+    : "none";
+}
+
+/** Fresh metadata means new episodes when status or episode total changed. */
+export function completionInvalidatedByMetadata(
+  stored: Pick<Anime, "status" | "totalEpisodes">,
+  fresh: Pick<AnimeMetadata, "status" | "totalEpisodes">,
+): boolean {
+  return stored.status !== fresh.status || stored.totalEpisodes !== fresh.totalEpisodes;
 }

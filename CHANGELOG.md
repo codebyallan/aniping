@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Add a **Completed** page to the sidebar with a responsive card grid sorted by completion date, search, favorite toggle, remove action, details sheet, empty/error/loading states, and en-US/pt-BR strings.
+- Automatically complete a series when it is `FINISHED` with a known positive episode total and every episode has been watched; airing, cancelled, hiatus, unknown-total, and partially watched series are not auto-completed.
+- Add manual **Move to completed** in the details sheet: when unwatched episodes exist, ask whether to mark all episodes as watched, and also allow moving without changing progress.
+- Add **Remove from completed** to return an anime to **Following** without changing progress or unfollowing and block automatic re-completion; lowering progress returns automatically completed anime to **Following** while manually completed anime stay completed.
+- Show undo toasts after automatic and manual completion or removal, and return completed anime to **Following** when metadata status or episode total changes.
+- Keep completed anime in recommendation sources (favorites still weigh more) while excluding them from recommendation candidates.
+- Add migration `0013_add_completed_anime.sql` with completed timestamp, source, and manual override columns, and version 13 backup export/import while keeping older backups importable via defaults.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

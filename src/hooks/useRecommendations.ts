@@ -26,6 +26,22 @@ export interface RecommendationsController {
 
 interface UseRecommendationsOptions {
   following: readonly Anime[];
+  completed?: readonly Anime[];
+}
+
+interface RecommendationSource {
+  anime: Anime;
+  isCompleted: boolean;
+}
+
+function sourceSignature(sources: readonly RecommendationSource[]): string {
+  return recommendationFollowedSignature(
+    sources.map(({ anime, isCompleted }) => ({
+      id: anime.id,
+      isFavorite: anime.isFavorite,
+      isCompleted,
+    })),
+  );
 }
 
 interface FetchRecommendationsOutcome {
@@ -35,7 +51,7 @@ interface FetchRecommendationsOutcome {
 }
 
 async function resolveRecommendations(
-  currentFollowing: readonly Anime[],
+  sourcesList: readonly RecommendationSource[],
   signature: string,
   forceNetwork: boolean,
   isCurrent: () => boolean,
@@ -60,14 +76,15 @@ async function resolveRecommendations(
 
   try {
     const sources = await getAniListClient().fetchRecommendations(
-      currentFollowing.map((anime) => anime.id),
+      sourcesList.map(({ anime }) => anime.id),
     );
     const scored = scoreRecommendations({
-      following: currentFollowing.map((anime) => ({
+      following: sourcesList.map(({ anime, isCompleted }) => ({
         id: anime.id,
         title: primaryTitle(anime),
         genres: anime.genres,
         isFavorite: anime.isFavorite,
+        isCompleted,
       })),
       sources,
     });
@@ -99,6 +116,7 @@ async function resolveRecommendations(
 
 export function useRecommendations({
   following,
+  completed = [],
 }: UseRecommendationsOptions): RecommendationsController {
   const [recommendations, setRecommendations] = useState<RecommendedAnime[]>([]);
   const [loadedSignature, setLoadedSignature] = useState<string | null>(null);
@@ -108,21 +126,28 @@ export function useRecommendations({
 
   const requestIdRef = useRef(0);
   const mountedRef = useRef(true);
-  const followingRef = useRef<readonly Anime[]>(following);
+  const sources = useMemo<readonly RecommendationSource[]>(
+    () => [
+      ...following.map((anime) => ({ anime, isCompleted: false })),
+      ...completed.map((anime) => ({ anime, isCompleted: true })),
+    ],
+    [following, completed],
+  );
+  const sourcesRef = useRef<readonly RecommendationSource[]>(sources);
 
   const recommendationSignature = useMemo(
-    () => recommendationFollowedSignature(following),
-    [following],
+    () => sourceSignature(sources),
+    [sources],
   );
 
   useEffect(() => {
-    followingRef.current = following;
-  }, [following]);
+    sourcesRef.current = sources;
+  }, [sources]);
 
   useEffect(() => {
     mountedRef.current = true;
-    const currentFollowing = followingRef.current;
-    if (currentFollowing.length === 0) {
+    const currentSources = sourcesRef.current;
+    if (currentSources.length === 0) {
       return () => {
         mountedRef.current = false;
         requestIdRef.current += 1;
@@ -133,7 +158,7 @@ export function useRecommendations({
     const signature = recommendationSignature;
     const isCurrent = () => mountedRef.current && requestId === requestIdRef.current;
 
-    void resolveRecommendations(currentFollowing, signature, false, isCurrent).then((outcome) => {
+    void resolveRecommendations(currentSources, signature, false, isCurrent).then((outcome) => {
       if (outcome === null || !isCurrent()) {
         return;
       }
@@ -151,19 +176,19 @@ export function useRecommendations({
   }, [recommendationSignature]);
 
   const refresh = useCallback(async (): Promise<void> => {
-    const currentFollowing = followingRef.current;
-    if (currentFollowing.length === 0) {
+    const currentSources = sourcesRef.current;
+    if (currentSources.length === 0) {
       return;
     }
 
     const requestId = ++requestIdRef.current;
-    const signature = recommendationFollowedSignature(currentFollowing);
+    const signature = sourceSignature(currentSources);
     const isCurrent = () => mountedRef.current && requestId === requestIdRef.current;
 
     setRefreshing(true);
     setError(false);
 
-    const outcome = await resolveRecommendations(currentFollowing, signature, true, isCurrent);
+    const outcome = await resolveRecommendations(currentSources, signature, true, isCurrent);
     if (outcome === null || !isCurrent()) {
       return;
     }
@@ -174,7 +199,7 @@ export function useRecommendations({
     setUsingCache(outcome.usingCache);
   }, []);
 
-  if (following.length === 0) {
+  if (sources.length === 0) {
     return {
       recommendations: [],
       loading: false,

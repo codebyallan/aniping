@@ -4,6 +4,7 @@ import { httpsUrlSchema } from "@/services/url";
 import {
   animeFormatSchema,
   animeStatusSchema,
+  completionSourceSchema,
   coverColorSchema,
   manualWatchLabelSchema,
   notificationDelayMinutesSchema,
@@ -115,6 +116,9 @@ export const animeRowSchema = z.object({
   followed_at: z.number().int().nonnegative(),
   followed_at_episode: z.number().int().nonnegative().nullable(),
   updated_at: z.number().int().nonnegative(),
+  completed_at: z.number().int().nonnegative().nullable(),
+  completion_source: completionSourceSchema.nullable(),
+  completion_manual_override: z.union([z.literal(0), z.literal(1)]),
 });
 
 /** Raw SQLite row as returned by the SQL plugin (JSON columns are still strings). */
@@ -161,5 +165,8 @@ export function mapAnimeRow(row: AnimeRow): Anime {
     followedAt: row.followed_at,
     followedAtEpisode: row.followed_at_episode,
     updatedAt: row.updated_at,
+    completedAt: row.completed_at,
+    completionSource: row.completion_source,
+    completionManualOverride: row.completion_manual_override === 1,
   };
 }

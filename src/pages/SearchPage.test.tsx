@@ -24,6 +24,7 @@ vi.mock("@/services/anilist", () => ({
 
 vi.mock("@/services/repositories/animeRepository", () => ({
   listFollowing: vi.fn(),
+  listCompleted: vi.fn().mockResolvedValue([]),
   followAnime: vi.fn(),
   unfollowAnime: vi.fn(),
   setAnimeFavorite: vi.fn(),
@@ -33,6 +34,8 @@ vi.mock("@/services/repositories/animeRepository", () => ({
   setManualWatchLink: vi.fn(),
   getAnimeById: vi.fn(),
   refreshAnime: vi.fn(),
+  setAnimeCompleted: vi.fn(),
+  clearAnimeCompletion: vi.fn(),
 }));
 
 const store = new Map<number, Anime>();
@@ -80,6 +83,9 @@ describe("SearchPage and follow flow", () => {
         followedAt: baseline.followedAt,
         followedAtEpisode: baseline.followedAtEpisode,
         updatedAt: baseline.followedAt,
+        completedAt: null,
+        completionSource: null,
+        completionManualOverride: false,
       });
       return Promise.resolve();
     });
@@ -153,6 +159,9 @@ describe("SearchPage and follow flow", () => {
       followedAt: 1,
       followedAtEpisode: 1181,
       updatedAt: 1,
+      completedAt: null,
+      completionSource: null,
+      completionManualOverride: false,
     });
     searchMock.mockResolvedValue({ results: [anime], hasNextPage: false });
     render(<SearchHarness />);

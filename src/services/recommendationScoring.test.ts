@@ -224,4 +224,23 @@ describe("recommendation scoring", () => {
       recommendationFollowedSignature([{ id: 1, isFavorite: false }]),
     );
   });
+
+  it("distinguishes completed sources in the signature and keeps them excluded as candidates", () => {
+    expect(
+      recommendationFollowedSignature([{ id: 21, isFavorite: false, isCompleted: true }]),
+    ).toBe("21:0:1");
+    expect(recommendationFollowedSignature([{ id: 21, isFavorite: false }])).not.toBe(
+      recommendationFollowedSignature([{ id: 21, isFavorite: false, isCompleted: true }]),
+    );
+
+    const completedCandidate = makeCandidate(1);
+    const validCandidate = makeCandidate(205);
+    const result = scoreRecommendations({
+      following: [makeFollowed({ id: 1, isFavorite: true, isCompleted: true })],
+      sources: [makeSource(1, [[12, completedCandidate], [12, validCandidate]])],
+    });
+
+    expect(result.map((item) => item.anime.id)).toEqual([205]);
+    expect(result[0]?.score).toBeCloseTo(sourceContribution(12, true));
+  });
 });

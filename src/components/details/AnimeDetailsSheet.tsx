@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Clock, Plus, Star, Tv2 } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Clock, Plus, RotateCcw, Star, Tv2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -27,6 +27,7 @@ import { countdownValue } from "@/lib/countdown";
 import { formatAiringDate } from "@/lib/datetime";
 import { getCountdown } from "@/services/countdown";
 import { latestAiredEpisode } from "@/services/episodes";
+import { airedEpisodeLimit } from "@/services/watchProgress";
 import {
   NOTIFICATION_DELAY_OPTIONS,
   notificationDelayMinutesSchema,
@@ -48,6 +49,8 @@ interface AnimeDetailsSheetProps {
   onSetNotificationDelay: (id: number, delayMinutes: NotificationDelayMinutes | null) => Promise<void>;
   onSetLastWatchedEpisode: (id: number, episode: number) => Promise<void>;
   onSaveManualLink: (id: number, link: ManualWatchLink | null) => Promise<void>;
+  onMoveToCompleted: (id: number, markAllWatched: boolean) => Promise<void>;
+  onRemoveFromCompleted: (id: number) => Promise<void>;
 }
 
 /** Right-side details sheet: metadata, countdown, watch action, follow toggle and manual link. */
@@ -64,12 +67,16 @@ export function AnimeDetailsSheet({
   onSetNotificationDelay,
   onSetLastWatchedEpisode,
   onSaveManualLink,
+  onMoveToCompleted,
+  onRemoveFromCompleted,
 }: AnimeDetailsSheetProps) {
   const nowMs = useNow();
   const [followBusy, setFollowBusy] = useState(false);
   const [muteBusy, setMuteBusy] = useState(false);
   const [delayBusy, setDelayBusy] = useState(false);
   const [confirmUnfollow, setConfirmUnfollow] = useState(false);
+  const [completeBusy, setCompleteBusy] = useState(false);
+  const [confirmComplete, setConfirmComplete] = useState(false);
 
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
@@ -97,6 +104,13 @@ export function AnimeDetailsSheet({
 
   const followLabel = isFollowed ? ui.details.unfollowAction(title) : ui.details.followAction(title);
   const hasWatchedProgress = anime.lastWatchedEpisode > 0;
+  const isCompleted = anime.completedAt !== null;
+  const completionTarget = airedEpisodeLimit(anime) ?? anime.totalEpisodes;
+  const hasUnwatchedEpisodes =
+    isFollowed &&
+    !isCompleted &&
+    completionTarget !== null &&
+    completionTarget > anime.lastWatchedEpisode;
 
   async function performFollowToggle(): Promise<void> {
     setFollowBusy(true);
@@ -132,6 +146,39 @@ export function AnimeDetailsSheet({
       toast.error(ui.details.muteNotificationsError);
     } finally {
       setMuteBusy(false);
+    }
+  }
+
+  async function performMoveToCompleted(markAllWatched: boolean): Promise<void> {
+    setConfirmComplete(false);
+    setCompleteBusy(true);
+    try {
+      await onMoveToCompleted(anime.id, markAllWatched);
+    } catch (cause: unknown) {
+      console.error("Failed to move anime to completed", cause);
+      toast.error(ui.details.completionError);
+    } finally {
+      setCompleteBusy(false);
+    }
+  }
+
+  function handleMoveToCompleted(): void {
+    if (hasUnwatchedEpisodes) {
+      setConfirmComplete(true);
+      return;
+    }
+    void performMoveToCompleted(false);
+  }
+
+  async function handleRemoveFromCompleted(): Promise<void> {
+    setCompleteBusy(true);
+    try {
+      await onRemoveFromCompleted(anime.id);
+    } catch (cause: unknown) {
+      console.error("Failed to remove anime from completed", cause);
+      toast.error(ui.details.completionError);
+    } finally {
+      setCompleteBusy(false);
     }
   }
 
@@ -290,6 +337,96 @@ export function AnimeDetailsSheet({
                   anime={anime}
                   onSetWatched={(episode) => onSetLastWatchedEpisode(anime.id, episode)}
                 />
+
+                <div className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
+                  {isCompleted ? (
+                    <div className="space-y-2.5">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                        <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
+                        {ui.details.completedLabel}
+                      </p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {anime.completionSource === "auto"
+                          ? ui.details.completedAuto
+                          : ui.details.completedManual}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={completeBusy}
+                        aria-busy={completeBusy}
+                        onClick={() => {
+                          void handleRemoveFromCompleted();
+                        }}
+                      >
+                        <RotateCcw aria-hidden="true" />
+                        {ui.details.removeFromCompleted}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={completeBusy || confirmComplete}
+                      aria-busy={completeBusy}
+                      onClick={handleMoveToCompleted}
+                    >
+                      <CheckCircle2 aria-hidden="true" />
+                      {ui.details.moveToCompleted}
+                    </Button>
+                  )}
+                </div>
+
+                {confirmComplete ? (
+                  <div
+                    role="alert"
+                    className="mt-3 space-y-3 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-3"
+                  >
+                    <p className="text-sm font-semibold text-foreground">
+                      {ui.details.unwatchedBeforeCompleteTitle}
+                    </p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {ui.details.unwatchedBeforeCompleteDescription}
+                    </p>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={completeBusy}
+                        onClick={() => {
+                          setConfirmComplete(false);
+                        }}
+                      >
+                        {ui.common.cancel}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={completeBusy}
+                        onClick={() => {
+                          void performMoveToCompleted(false);
+                        }}
+                      >
+                        {ui.details.completeWithoutWatching}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={completeBusy}
+                        onClick={() => {
+                          void performMoveToCompleted(true);
+                        }}
+                      >
+                        {ui.details.markAllAndComplete}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
                 <div className="mt-3 flex items-start justify-between gap-4 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
                   <div className="min-w-0">
                     <Label htmlFor={`mute-notifications-${String(anime.id)}`}>

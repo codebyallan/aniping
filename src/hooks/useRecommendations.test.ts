@@ -165,4 +165,77 @@ describe("useRecommendations", () => {
     expect(result.current.recommendations[0]?.anime.id).toBe(154587);
     errorSpy.mockRestore();
   });
+
+  it("uses completed anime as sources, excludes completed candidates, and keys cache by completion", async () => {
+    const completedAnime = makeAnime({
+      id: 21,
+      titleRomaji: "ONE PIECE",
+      titleEnglish: "One Piece",
+      completedAt: 1_700_000_000,
+      completionSource: "auto",
+    });
+    const completedSignature = recommendationFollowedSignature([
+      { ...completedAnime, isCompleted: true },
+    ]);
+    readCacheMock.mockResolvedValueOnce({
+      items: [cachedRecommendation],
+      followedSignature: recommendationFollowedSignature([followedAnime]),
+      updatedAt: Date.now(),
+    });
+    fetchRecommendationsMock.mockResolvedValueOnce([
+      {
+        sourceId: 21,
+        recommendations: [
+          {
+            rating: 40,
+            candidate: {
+              anime: makeAnimeMetadata({ id: 21, titleRomaji: "ONE PIECE" }),
+              isAdult: false,
+              relations: [],
+            },
+          },
+          {
+            rating: 40,
+            candidate: {
+              anime: cachedRecommendation.anime,
+              isAdult: false,
+              relations: [],
+            },
+          },
+        ],
+      },
+    ]);
+
+    const { result } = renderHook(() =>
+      useRecommendations({ following: [], completed: [completedAnime] }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(fetchRecommendationsMock).toHaveBeenCalledWith([21]);
+    expect(result.current.recommendations.map((item) => item.anime.id)).toEqual([154587]);
+    expect(writeCacheMock).toHaveBeenCalledWith(
+      expect.objectContaining({ followedSignature: completedSignature }),
+      expect.any(Number),
+    );
+  });
+
+  it("returns no recommendations when only completed anime exist and cache is unavailable", async () => {
+    const completedAnime = makeAnime({
+      id: 21,
+      completedAt: 1_700_000_000,
+      completionSource: "manual",
+    });
+
+    const { result } = renderHook(() =>
+      useRecommendations({ following: [], completed: [completedAnime] }),
+    );
+
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(fetchRecommendationsMock).toHaveBeenCalledWith([21]);
+  });
 });

@@ -46,6 +46,7 @@ export interface RecommendationScoringFollowed {
   title: string;
   genres: readonly string[];
   isFavorite: boolean;
+  isCompleted?: boolean;
 }
 
 export interface RecommendationScoringCandidate {

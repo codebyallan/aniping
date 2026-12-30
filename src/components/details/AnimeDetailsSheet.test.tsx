@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +29,8 @@ function renderSheet(anime: Anime, overrides: Partial<Parameters<typeof AnimeDet
     onSetNotificationDelay: vi.fn().mockResolvedValue(undefined),
     onSetLastWatchedEpisode: vi.fn().mockResolvedValue(undefined),
     onSaveManualLink: vi.fn().mockResolvedValue(undefined),
+    onMoveToCompleted: vi.fn().mockResolvedValue(undefined),
+    onRemoveFromCompleted: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
   return { ...props, ...render(<AnimeDetailsSheet {...props} />) };
@@ -622,5 +624,138 @@ describe("AnimeDetailsSheet", () => {
 
     await user.click(removeButton);
     expect(toastSpy).toHaveBeenCalledWith(ui.favorites.updateError);
+  });
+
+  it("asks before completing an anime with unwatched episodes and can mark all as watched", async () => {
+    const anime = makeAnime({
+      status: "RELEASING",
+      nextEpisodeNumber: 13,
+      nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3600,
+      totalEpisodes: 24,
+      lastWatchedEpisode: 11,
+    });
+    const props = renderSheet(anime);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.details.moveToCompleted }));
+    expect(screen.getByRole("alert")).toHaveTextContent(ui.details.unwatchedBeforeCompleteTitle);
+    expect(screen.getByRole("alert")).toHaveTextContent(ui.details.unwatchedBeforeCompleteDescription);
+    expect(props.onMoveToCompleted).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: ui.common.cancel }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(props.onMoveToCompleted).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: ui.details.moveToCompleted }));
+    await user.click(screen.getByRole("button", { name: ui.details.markAllAndComplete }));
+    expect(props.onMoveToCompleted).toHaveBeenCalledWith(21, true);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("allows completing an anime without marking unwatched episodes", async () => {
+    const anime = makeAnime({
+      status: "FINISHED",
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 4,
+    });
+    const props = renderSheet(anime);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.details.moveToCompleted }));
+    await user.click(screen.getByRole("button", { name: ui.details.completeWithoutWatching }));
+    expect(props.onMoveToCompleted).toHaveBeenCalledWith(21, false);
+  });
+
+  it("moves to completed directly when every episode has been watched", async () => {
+    const anime = makeAnime({
+      status: "FINISHED",
+      nextEpisodeNumber: null,
+      nextEpisodeAiringAt: null,
+      totalEpisodes: 12,
+      lastWatchedEpisode: 12,
+    });
+    const props = renderSheet(anime);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: ui.details.moveToCompleted }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(props.onMoveToCompleted).toHaveBeenCalledWith(21, false);
+  });
+
+  it("shows automatic and manual completion explanations and removes from completed", async () => {
+    const user = userEvent.setup();
+    const autoProps = renderSheet(
+      makeAnime({
+        status: "FINISHED",
+        nextEpisodeNumber: null,
+        nextEpisodeAiringAt: null,
+        totalEpisodes: 12,
+        lastWatchedEpisode: 12,
+        completedAt: 1_700_000_100,
+        completionSource: "auto",
+      }),
+    );
+
+    expect(screen.getByText(ui.details.completedLabel)).toBeInTheDocument();
+    expect(screen.getByText(ui.details.completedAuto)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.moveToCompleted })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: ui.details.removeFromCompleted }));
+    expect(autoProps.onRemoveFromCompleted).toHaveBeenCalledWith(21);
+    autoProps.unmount();
+
+    const manualProps = renderSheet(
+      makeAnime({
+        status: "FINISHED",
+        nextEpisodeNumber: null,
+        nextEpisodeAiringAt: null,
+        totalEpisodes: 12,
+        lastWatchedEpisode: 12,
+        completedAt: 1_700_000_200,
+        completionSource: "manual",
+      }),
+    );
+    expect(screen.getByText(ui.details.completedManual)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: ui.details.removeFromCompleted }));
+    expect(manualProps.onRemoveFromCompleted).toHaveBeenCalledWith(21);
+  });
+
+  it("reports completion and removal errors with a toast", async () => {
+    const toastSpy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const user = userEvent.setup();
+    const moveProps = renderSheet(
+      makeAnime({
+        status: "FINISHED",
+        nextEpisodeNumber: null,
+        nextEpisodeAiringAt: null,
+        totalEpisodes: 12,
+        lastWatchedEpisode: 12,
+      }),
+    );
+    vi.mocked(moveProps.onMoveToCompleted).mockRejectedValueOnce(new Error("db error"));
+    await user.click(screen.getByRole("button", { name: ui.details.moveToCompleted }));
+    await waitFor(() => {
+      expect(toastSpy).toHaveBeenCalledWith(ui.details.completionError);
+    });
+    moveProps.unmount();
+
+    toastSpy.mockClear();
+    const removeProps = renderSheet(
+      makeAnime({
+        status: "FINISHED",
+        nextEpisodeNumber: null,
+        nextEpisodeAiringAt: null,
+        totalEpisodes: 12,
+        lastWatchedEpisode: 12,
+        completedAt: 1_700_000_200,
+        completionSource: "manual",
+      }),
+    );
+    vi.mocked(removeProps.onRemoveFromCompleted).mockRejectedValueOnce(new Error("db error"));
+    await user.click(screen.getByRole("button", { name: ui.details.removeFromCompleted }));
+    await waitFor(() => {
+      expect(toastSpy).toHaveBeenCalledWith(ui.details.completionError);
+    });
   });
 });

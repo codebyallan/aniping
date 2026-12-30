@@ -133,6 +133,18 @@ describe("DelayedPageSkeleton", () => {
     expect(container.querySelectorAll('[class*="h-[236px]"]')).toHaveLength(6);
   });
 
+  it("shows the completed skeleton with card placeholders", () => {
+    vi.useFakeTimers();
+    const { container } = render(<DelayedPageSkeleton page="completed" />);
+
+    act(() => {
+      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
+    });
+
+    expect(screen.getByRole("status", { name: ui.completed.loading })).toBeInTheDocument();
+    expect(container.querySelectorAll('[class*="h-[206px]"]')).toHaveLength(6);
+  });
+
   it.each([
     ["search", ui.search.loading],
     ["discover", ui.discover.loading],

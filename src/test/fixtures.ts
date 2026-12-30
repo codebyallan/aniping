@@ -52,6 +52,9 @@ export function makeAnime(overrides: Partial<Anime> = {}): Anime {
     followedAt: 1_700_000_000,
     followedAtEpisode: 1181,
     updatedAt: 1_700_000_000,
+    completedAt: null,
+    completionSource: null,
+    completionManualOverride: false,
     ...overrides,
   };
 }
@@ -89,6 +92,9 @@ export function makeAnimeRow(overrides: Partial<AnimeRowInput> = {}): AnimeRowIn
     followed_at: anime.followedAt,
     followed_at_episode: anime.followedAtEpisode,
     updated_at: anime.updatedAt,
+    completed_at: anime.completedAt,
+    completion_source: anime.completionSource,
+    completion_manual_override: anime.completionManualOverride ? 1 : 0,
     ...overrides,
   };
 }

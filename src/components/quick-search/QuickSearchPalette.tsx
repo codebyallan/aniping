@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   Bell,
+  CheckCircle2,
   Compass,
   Download,
   House,
@@ -177,6 +178,16 @@ export function QuickSearchPalette({
         icon: Compass,
         onSelect: () => {
           onNavigate("discover");
+          handleOpenChange(false);
+        },
+      },
+      {
+        id: "action-completed",
+        label: ui.quickSearch.actions.goTo(ui.nav.completed),
+        keywords: ["completed", "concluidos", "finished", "finalizados", "watched", "assistidos"],
+        icon: CheckCircle2,
+        onSelect: () => {
+          onNavigate("completed");
           handleOpenChange(false);
         },
       },

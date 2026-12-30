@@ -3,12 +3,14 @@ import { z } from "zod";
 import { getDb } from "@/services/db";
 import {
   animeMetadataSchema,
+  completionSourceSchema,
   followBaselineSchema,
   manualWatchLinkSchema,
   notificationDelayMinutesSchema,
   watchedEpisodeSchema,
   type Anime,
   type AnimeMetadata,
+  type CompletionSource,
   type FollowBaseline,
   type ManualWatchLink,
   type NotificationDelayMinutes,
@@ -24,14 +26,22 @@ const ANIME_COLUMNS = `
   id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
   synopsis, status, format, season_year, total_episodes, duration_minutes, average_score,
   genres, site_url, next_episode_number, next_episode_airing_at, streaming_episodes, platform_links,
-  manual_watch_url, manual_watch_label, is_following, is_favorite, notifications_muted, notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at
+  manual_watch_url, manual_watch_label, is_following, is_favorite, notifications_muted, notification_delay_minutes, last_watched_episode, followed_at, followed_at_episode, updated_at,
+  completed_at, completion_source, completion_manual_override
 `;
 
 const LIST_FOLLOWING_SQL = `
   SELECT ${ANIME_COLUMNS}
   FROM anime
-  WHERE is_following = 1
+  WHERE is_following = 1 AND completed_at IS NULL
   ORDER BY is_favorite DESC, title_romaji COLLATE NOCASE ASC
+`;
+
+const LIST_COMPLETED_SQL = `
+  SELECT ${ANIME_COLUMNS}
+  FROM anime
+  WHERE is_following = 1 AND completed_at IS NOT NULL
+  ORDER BY completed_at DESC, is_favorite DESC, title_romaji COLLATE NOCASE ASC
 `;
 
 const GET_ANIME_SQL = `SELECT ${ANIME_COLUMNS} FROM anime WHERE id = $1`;
@@ -73,6 +83,9 @@ const FOLLOW_ANIME_SQL = `
     followed_at = CASE WHEN anime.is_following = 1 THEN anime.followed_at ELSE excluded.followed_at END,
     followed_at_episode = CASE WHEN anime.is_following = 1 THEN anime.followed_at_episode ELSE excluded.followed_at_episode END,
     last_watched_episode = CASE WHEN anime.is_following = 1 THEN anime.last_watched_episode ELSE 0 END,
+    completed_at = CASE WHEN anime.is_following = 1 THEN anime.completed_at ELSE NULL END,
+    completion_source = CASE WHEN anime.is_following = 1 THEN anime.completion_source ELSE NULL END,
+    completion_manual_override = CASE WHEN anime.is_following = 1 THEN anime.completion_manual_override ELSE 0 END,
     updated_at = excluded.updated_at
 `;
 
@@ -102,7 +115,7 @@ const REFRESH_ANIME_SQL = `
 `;
 
 const UNFOLLOW_ANIME_SQL = `
-  UPDATE anime SET is_following = 0, is_favorite = 0, notifications_muted = 0, notification_delay_minutes = NULL, last_watched_episode = 0, updated_at = $2 WHERE id = $1
+  UPDATE anime SET is_following = 0, is_favorite = 0, notifications_muted = 0, notification_delay_minutes = NULL, last_watched_episode = 0, completed_at = NULL, completion_source = NULL, completion_manual_override = 0, updated_at = $2 WHERE id = $1
 `;
 
 const SET_LAST_WATCHED_EPISODE_SQL = `
@@ -125,6 +138,14 @@ const SET_MANUAL_WATCH_LINK_SQL = `
   UPDATE anime SET manual_watch_url = $2, manual_watch_label = $3, updated_at = $4 WHERE id = $1
 `;
 
+const SET_COMPLETED_SQL = `
+  UPDATE anime SET completed_at = $2, completion_source = $3, completion_manual_override = 0, updated_at = $2 WHERE id = $1 AND is_following = 1
+`;
+
+const CLEAR_COMPLETION_SQL = `
+  UPDATE anime SET completed_at = NULL, completion_source = NULL, completion_manual_override = $3, updated_at = $2 WHERE id = $1 AND is_following = 1
+`;
+
 const animeIdSchema = z.number().int().positive();
 const timestampSchema = z.number().int().nonnegative();
 
@@ -132,10 +153,17 @@ function parseAnimeRows(rows: unknown[]): Anime[] {
   return z.array(animeRowSchema).parse(rows).map(mapAnimeRow);
 }
 
-/** All followed anime, including finished ones, favorites first then by romaji title. */
+/** All non-completed followed anime, favorites first then by romaji title. */
 export async function listFollowing(): Promise<Anime[]> {
   const db = await getDb();
   const rows = await db.select(LIST_FOLLOWING_SQL);
+  return parseAnimeRows(rows);
+}
+
+/** All completed anime, most recently completed first. */
+export async function listCompleted(): Promise<Anime[]> {
+  const db = await getDb();
+  const rows = await db.select(LIST_COMPLETED_SQL);
   return parseAnimeRows(rows);
 }
 
@@ -302,4 +330,36 @@ export async function setManualWatchLink(
     validLink?.label ?? null,
     now,
   ]);
+}
+
+/** Marks a followed anime as completed with an automatic or manual source. */
+export async function setAnimeCompleted(
+  id: number,
+  source: CompletionSource,
+  completedAt: number,
+): Promise<void> {
+  const validId = animeIdSchema.parse(id);
+  const validSource = completionSourceSchema.parse(source);
+  const now = timestampSchema.parse(completedAt);
+  const db = await getDb();
+  const result = await db.execute(SET_COMPLETED_SQL, [validId, now, validSource]);
+  if (result.rowsAffected !== 1) {
+    throw new Error("Anime must be followed to complete");
+  }
+}
+
+/** Returns a completed anime to Following without touching progress or favorite state. */
+export async function clearAnimeCompletion(
+  id: number,
+  updatedAt: number,
+  manualOverride: boolean,
+): Promise<void> {
+  const validId = animeIdSchema.parse(id);
+  const now = timestampSchema.parse(updatedAt);
+  const override = z.boolean().parse(manualOverride);
+  const db = await getDb();
+  const result = await db.execute(CLEAR_COMPLETION_SQL, [validId, now, override ? 1 : 0]);
+  if (result.rowsAffected !== 1) {
+    throw new Error("Anime must be followed to update completion state");
+  }
 }

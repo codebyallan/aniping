@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 12,
+    version: 13,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -108,7 +108,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 11 and current version 12 backups", () => {
+  it("accepts legacy versions 1 through 12 and current version 13 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -127,7 +127,8 @@ describe("backup validation", () => {
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 10 })).version).toBe(10);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 11 })).version).toBe(11);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 12 })).version).toBe(12);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 13 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 13 })).version).toBe(13);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 14 }))).toThrow(
       BackupError,
     );
   });
@@ -166,6 +167,66 @@ describe("backup validation", () => {
 
     const withCache = { ...makeBackup(), recommendationCache: { id: 1, payload: "{}" } };
     expect(() => parseBackupText(JSON.stringify(withCache))).toThrow(BackupError);
+  });
+
+  it("defaults completion state in version 12 backups, preserves it in version 13, and validates it", () => {
+    const current = makeBackup();
+    const currentAnime = current.anime[0];
+    if (currentAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    currentAnime.completedAt = 1_700_000_300;
+    currentAnime.completionSource = "manual";
+    const parsedCurrent = parseBackupText(JSON.stringify(current));
+    expect(parsedCurrent.anime[0]?.completedAt).toBe(1_700_000_300);
+    expect(parsedCurrent.anime[0]?.completionSource).toBe("manual");
+    expect(parsedCurrent.anime[0]?.completionManualOverride).toBe(false);
+
+    const legacy = makeBackup();
+    const legacyAnime = legacy.anime[0];
+    if (legacyAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    const {
+      completedAt: _completedAt,
+      completionSource: _completionSource,
+      completionManualOverride: _override,
+      ...legacyAnimeFields
+    } = legacyAnime;
+    const parsedLegacy = parseBackupText(
+      JSON.stringify({ ...legacy, version: 12, anime: [legacyAnimeFields] }),
+    );
+    expect(parsedLegacy.anime[0]?.completedAt).toBeNull();
+    expect(parsedLegacy.anime[0]?.completionSource).toBeNull();
+    expect(parsedLegacy.anime[0]?.completionManualOverride).toBe(false);
+
+    const missingSource = makeBackup();
+    const missingAnime = missingSource.anime[0];
+    if (missingAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    missingAnime.completedAt = 10;
+    expect(() => parseBackupText(JSON.stringify(missingSource))).toThrow(BackupError);
+
+    const invalidSource = makeBackup();
+    const invalidAnime = invalidSource.anime[0];
+    if (invalidAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    invalidAnime.completedAt = 10;
+    // @ts-expect-error exercise runtime validation with an invalid source
+    invalidAnime.completionSource = "other";
+    expect(() => parseBackupText(JSON.stringify(invalidSource))).toThrow(BackupError);
+
+    const overrideWhileCompleted = makeBackup();
+    const overrideAnime = overrideWhileCompleted.anime[0];
+    if (overrideAnime === undefined) {
+      throw new Error("Expected an anime");
+    }
+    overrideAnime.completedAt = 10;
+    overrideAnime.completionSource = "auto";
+    overrideAnime.completionManualOverride = true;
+    expect(() => parseBackupText(JSON.stringify(overrideWhileCompleted))).toThrow(BackupError);
   });
 
   it("defaults automatic updates in version 10 backups and preserves them in version 11", () => {

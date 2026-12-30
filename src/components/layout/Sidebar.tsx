@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
 import {
   Bell,
+  CheckCircle2,
   Compass,
   Download,
   House,
@@ -107,6 +108,7 @@ export function Sidebar({
     { id: "home", label: ui.nav.home, icon: House },
     { id: "search", label: ui.nav.search, icon: Search },
     { id: "discover", label: ui.nav.discover, icon: Compass },
+    { id: "completed", label: ui.nav.completed, icon: CheckCircle2 },
     { id: "notifications", label: ui.nav.notifications, icon: Bell },
     { id: "updates", label: ui.nav.updates, icon: Download },
     { id: "settings", label: ui.nav.settings, icon: Settings },

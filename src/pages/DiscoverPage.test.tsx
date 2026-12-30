@@ -468,4 +468,46 @@ describe("DiscoverPage", () => {
       );
     });
   });
+
+  it("treats completed anime as recommendation sources and keeps them excluded from suggestions", async () => {
+    const completedSource = makeAnime({
+      id: 21,
+      titleRomaji: "ONE PIECE",
+      titleEnglish: "One Piece",
+      genres: ["Action", "Adventure"],
+      completedAt: 1_700_000_000,
+      completionSource: "auto",
+    });
+    const completedMeta = makeAnimeMetadata({
+      id: 21,
+      titleRomaji: "ONE PIECE",
+      titleEnglish: "One Piece",
+      genres: ["Action"],
+    });
+    fetchRecommendationsMock.mockResolvedValueOnce([
+      {
+        sourceId: 21,
+        recommendations: [
+          { rating: 50, candidate: { anime: completedMeta, isAdult: false, relations: [] } },
+          { rating: 50, candidate: { anime: frierenMeta, isAdult: false, relations: [] } },
+        ],
+      },
+    ]);
+    const onOpenDetails = vi.fn();
+    renderPage({ following: [], completed: [completedSource], onOpenDetails });
+
+    expect(await screen.findByText("Frieren: Beyond Journey's End")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.openFor("One Piece") })).not.toBeInTheDocument();
+    expect(fetchRecommendationsMock).toHaveBeenCalledWith([21]);
+    expect(screen.queryByText(ui.discover.noFollowingTitle)).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    fetchSeasonMock.mockResolvedValueOnce({ results: [completedMeta], hasNextPage: false, page: 1 });
+    await user.click(screen.getByRole("tab", { name: ui.discover.tabs.thisSeason }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: ui.search.unfollowAction("One Piece") }),
+      ).toBeInTheDocument();
+    });
+  });
 });

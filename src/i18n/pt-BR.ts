@@ -8,6 +8,7 @@ export const ptBR = {
     home: "Início",
     search: "Buscar",
     discover: "Descobrir",
+    completed: "Concluídos",
     notifications: "Notificações",
     unreadCount: (count: number) =>
       count === 1 ? "1 notificação não lida" : `${String(count)} notificações não lidas`,
@@ -94,6 +95,10 @@ export const ptBR = {
       title: "Descobrir",
       subtitle: "Recomendações de animes com base nos animes que você acompanha.",
     },
+    completed: {
+      title: "Concluídos",
+      subtitle: "Animes que você terminou de assistir.",
+    },
     notifications: {
       title: "Notificações",
       subtitle: "Notificações de episódios que você recebeu.",
@@ -111,7 +116,7 @@ export const ptBR = {
     upcomingTitle: "Próximos episódios",
     upcomingSubtitle: "Em ordem de exibição, do mais próximo ao mais distante.",
     followingTitle: "Acompanhando",
-    followingSubtitle: "Todos os animes que você segue, inclusive os finalizados.",
+    followingSubtitle: "Animes que você está acompanhando no momento.",
     upcomingEmptyTitle: "Nenhum episódio a caminho",
     upcomingEmptyDescription:
       "Quando um anime que você acompanha tiver um próximo episódio agendado, ele aparece aqui em contagem regressiva.",
@@ -262,6 +267,17 @@ export const ptBR = {
     unfollowProgressWarning:
       "Deixar de acompanhar apaga seu progresso de episódios assistidos deste anime.",
     unfollowProgressConfirm: "Deixar de acompanhar e apagar progresso",
+    moveToCompleted: "Mover para concluídos",
+    removeFromCompleted: "Remover de concluídos",
+    completedLabel: "Concluído",
+    completedAuto: "Concluído automaticamente após assistir todos os episódios.",
+    completedManual: "Movido para concluídos manualmente.",
+    completionError: "Não foi possível atualizar o estado de conclusão.",
+    unwatchedBeforeCompleteTitle: "Episódios não assistidos",
+    unwatchedBeforeCompleteDescription:
+      "Este anime tem episódios não assistidos. Deseja marcar todos como assistidos antes de movê-lo para Concluídos?",
+    markAllAndComplete: "Marcar todos como assistidos e concluir",
+    completeWithoutWatching: "Mover sem marcar",
     openManualLink: "Abrir link manual salvo",
     openManualLinkNamed: (name: string) => `Abrir em ${name}`,
     openPlatformSeries: (platform: string) => `Abrir página da série em ${platform}`,
@@ -305,6 +321,32 @@ export const ptBR = {
       "Espere antes de avisar sobre novos episódios. O horário do envio é aproximado e depende do intervalo de verificação.",
     notificationDelayUseDefault: "Usar padrão",
     notificationDelayError: "Não foi possível atualizar o atraso das notificações.",
+  },
+  completed: {
+    loading: "Carregando animes concluídos",
+    searchLabel: "Buscar animes concluídos",
+    searchPlaceholder: "Buscar animes concluídos…",
+    clearSearch: "Limpar busca",
+    listLabel: "Animes concluídos",
+    count: (count: number) =>
+      count === 1 ? "1 anime concluído" : `${String(count)} animes concluídos`,
+    emptyTitle: "Nenhum anime concluído ainda",
+    emptyDescription:
+      "Termine todos os episódios de uma série finalizada ou mova um anime para Concluídos nos detalhes.",
+    browseAction: "Buscar animes",
+    noResultsTitle: "Nenhum anime concluído corresponde à busca",
+    noResultsDescription: (term: string) => `Nenhum anime concluído encontrado para “${term}”.`,
+    loadErrorTitle: "Não foi possível carregar os animes concluídos",
+    loadErrorDescription: "Verifique se o banco de dados está disponível e tente novamente.",
+    completedOn: (date: string) => `Concluído em ${date}`,
+    removeAction: (title: string) => `Mover ${title} de volta para Acompanhando`,
+    removeError: "Não foi possível mover este anime de volta para Acompanhando.",
+    removeToast: (title: string) => `Moveu ${title} de volta para Acompanhando.`,
+    completeToast: (title: string) => `Moveu ${title} para Concluídos.`,
+    autoCompleteToast: (title: string) =>
+      `Moveu ${title} para Concluídos porque você assistiu todos os episódios.`,
+    undoError: "Não foi possível desfazer esta alteração.",
+    completedBadge: "Concluído",
   },
   favorites: {
     add: "Adicionar aos favoritos",

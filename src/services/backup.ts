@@ -5,6 +5,7 @@ import { languageSchema } from "@/types/settings";
 import { httpsUrlSchema } from "@/services/url";
 import {
   animeMetadataSchema,
+  completionSourceSchema,
   manualWatchLabelSchema,
   notificationDelayMinutesSchema,
   streamingPlatformLinkSchema,
@@ -36,6 +37,9 @@ const backupAnimeSchema = animeMetadataSchema
     followedAt: z.number().int().nonnegative(),
     followedAtEpisode: z.number().int().nonnegative().nullable(),
     updatedAt: z.number().int().nonnegative(),
+    completedAt: z.number().int().nonnegative().nullable().default(null),
+    completionSource: completionSourceSchema.nullable().default(null),
+    completionManualOverride: z.boolean().default(false),
   })
   .strict();
 
@@ -89,6 +93,7 @@ export const backupSchema = z
       z.literal(10),
       z.literal(11),
       z.literal(12),
+      z.literal(13),
     ]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
@@ -124,6 +129,30 @@ export const backupSchema = z
           code: "custom",
           path: ["anime"],
           message: "Unfollowed anime cannot be favorited",
+        });
+        return;
+      }
+      if ((anime.completedAt === null) !== (anime.completionSource === null)) {
+        context.addIssue({
+          code: "custom",
+          path: ["anime"],
+          message: "Completion date and source must be set together",
+        });
+        return;
+      }
+      if (anime.completedAt !== null && anime.completionManualOverride) {
+        context.addIssue({
+          code: "custom",
+          path: ["anime"],
+          message: "Completed anime cannot have a manual override",
+        });
+        return;
+      }
+      if (anime.completedAt !== null && !anime.isFollowing) {
+        context.addIssue({
+          code: "custom",
+          path: ["anime"],
+          message: "Unfollowed anime cannot be completed",
         });
         return;
       }

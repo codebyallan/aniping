@@ -10,3 +10,12 @@ export function formatAiringDate(airingAtSeconds: number): string {
     minute: "2-digit",
   }).format(new Date(airingAtSeconds * 1000));
 }
+
+/** Local calendar date of a completion instant given in Unix seconds. */
+export function formatCalendarDate(timestampSeconds: number): string {
+  return new Intl.DateTimeFormat(getLocale(), {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(timestampSeconds * 1000));
+}

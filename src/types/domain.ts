@@ -74,6 +74,10 @@ export type AnimeMetadata = z.infer<typeof animeMetadataSchema>;
 export const watchedEpisodeSchema = z.number().int().min(0).max(20_000);
 export type WatchedEpisode = z.infer<typeof watchedEpisodeSchema>;
 
+export const COMPLETION_SOURCES = ["auto", "manual"] as const;
+export const completionSourceSchema = z.enum(COMPLETION_SOURCES);
+export type CompletionSource = z.infer<typeof completionSourceSchema>;
+
 export const manualWatchLabelSchema = z.string().trim().min(1).max(80);
 export type ManualWatchLabel = z.infer<typeof manualWatchLabelSchema>;
 
@@ -95,6 +99,9 @@ export interface Anime extends AnimeMetadata {
   followedAt: number;
   followedAtEpisode: number | null;
   updatedAt: number;
+  completedAt: number | null;
+  completionSource: CompletionSource | null;
+  completionManualOverride: boolean;
 }
 
 export const followBaselineSchema = z.object({
