@@ -15,9 +15,11 @@ import { ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ReleaseNotesMarkdown } from "@/components/updates/ReleaseNotesMarkdown";
 import type { UpdaterController } from "@/hooks/useUpdater";
 import { getLocale, ui } from "@/i18n";
 import { openExternalUrl, type InstallKind } from "@/services/native";
+import { isSafeHttpsUrl } from "@/services/url";
 
 interface UpdatesPageProps {
   controller: UpdaterController;
@@ -134,6 +136,18 @@ export function UpdatesPage({ controller }: UpdatesPageProps) {
   const canDownload =
     check?.available === true && check.canInstall && check.asset !== null;
   const errorMessage = error === null ? null : updateErrorMessage(error.code);
+
+  async function handleOpenLink(url: string): Promise<void> {
+    if (!isSafeHttpsUrl(url)) {
+      return;
+    }
+    try {
+      await openExternalUrl(url);
+    } catch (cause: unknown) {
+      console.error("Failed to open release note link", cause);
+      toast.error(ui.updates.openLinkError);
+    }
+  }
 
   async function handleOpenRelease(): Promise<void> {
     const url = check?.releaseUrl ?? context?.releasesUrl;
@@ -288,12 +302,15 @@ export function UpdatesPage({ controller }: UpdatesPageProps) {
                     </h3>
                     <ScrollArea
                       className="mt-1.5 rounded-xl border border-white/[0.06] bg-white/[0.02]"
-                      viewportClassName="max-h-[calc(16rem-2px)]"
-                      contentClassName="px-4 py-3"
+                      viewportClassName="max-h-[calc(16rem-2px)] overflow-x-hidden"
+                      contentClassName="min-w-0 max-w-full px-4 py-3"
                     >
-                      <p className="text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
-                        {check.notes.trim()}
-                      </p>
+                      <ReleaseNotesMarkdown
+                        notes={check.notes.trim()}
+                        onOpenLink={(url) => {
+                          void handleOpenLink(url);
+                        }}
+                      />
                     </ScrollArea>
                   </div>
                 ) : null}

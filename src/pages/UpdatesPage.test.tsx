@@ -180,6 +180,46 @@ describe("UpdatesPage", () => {
     );
   });
 
+  it("renders markdown release notes safely and opens https links externally", async () => {
+    const user = userEvent.setup();
+    const notes = [
+      "### Fixed",
+      "",
+      "- Improved **stability** and [docs](https://example.com/docs)",
+      "- Blocked [http link](http://example.com/insecure)",
+      "- ![remote](https://evil.example/tracker.png)",
+      "- <script>alert(1)</script>",
+    ].join("\n");
+    const controller = makeController({
+      check: makeCheck({ notes }),
+      phase: "available",
+      hasUpdate: true,
+    });
+    const { container } = render(<UpdatesPage controller={controller} />);
+
+    expect(screen.getByRole("heading", { level: 3, name: "Fixed" })).toBeInTheDocument();
+    expect(screen.getByText("stability").tagName).toBe("STRONG");
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.textContent).not.toContain("<script>");
+
+    const docsLink = screen.getByRole("link", { name: "docs" });
+    await user.click(docsLink);
+    expect(openExternalUrl).toHaveBeenCalledWith("https://example.com/docs");
+
+    vi.mocked(openExternalUrl).mockClear();
+    expect(screen.queryByRole("link", { name: "http link" })).not.toBeInTheDocument();
+    await user.click(screen.getByText("http link"));
+    expect(openExternalUrl).not.toHaveBeenCalled();
+
+    vi.mocked(openExternalUrl).mockRejectedValueOnce(new Error("no browser"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await user.click(docsLink);
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalled();
+    });
+  });
+
   it("shows download progress and cancels an in-progress download", async () => {
     const user = userEvent.setup();
     const controller = makeController({

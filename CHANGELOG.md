@@ -20,6 +20,10 @@ All notable changes to this project are documented in this file.
 - Keep completed anime in recommendation sources (favorites still weigh more) while excluding them from recommendation candidates.
 - Add migration `0013_add_completed_anime.sql` with completed timestamp, source, and manual override columns, and version 13 backup export/import while keeping older backups importable via defaults.
 
+### Fixed
+
+- Render Markdown release notes on the **Updates** page (headings, lists, bold, italic, inline code, code blocks, and safe `https` links) using lazy-loaded `react-markdown`, ignoring raw HTML and images, opening links externally without navigating the app window, and wrapping/scrolling long lines and code inside the box.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

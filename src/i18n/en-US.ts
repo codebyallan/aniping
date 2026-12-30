@@ -413,6 +413,7 @@ export const enUS = {
       "This installation cannot be updated automatically. Open the release page to download the update.",
     openRelease: "Open release page",
     openReleaseError: "Could not open the release page.",
+    openLinkError: "Could not open the link.",
     formatUnavailable: "Automatic installation is not available for this installation.",
     errorTitle: "Update failed",
     errors: {

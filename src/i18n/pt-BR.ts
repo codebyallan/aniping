@@ -418,6 +418,7 @@ export const ptBR = {
       "Esta instalação não pode ser atualizada automaticamente. Abra a página da versão para baixar a atualização.",
     openRelease: "Abrir página da versão",
     openReleaseError: "Não foi possível abrir a página da versão.",
+    openLinkError: "Não foi possível abrir o link.",
     formatUnavailable: "A instalação automática não está disponível para esta instalação.",
     errorTitle: "Falha na atualização",
     errors: {
