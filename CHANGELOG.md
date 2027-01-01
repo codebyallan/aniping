@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.7.0] - 2027-01-01
 
 ### Changed
 
@@ -15,6 +15,10 @@ All notable changes to this project are documented in this file.
 - Add pagination and date filters to **Following**, **Completed**, **Notifications**, and dismissed recommendations; preserve incremental pagination in Search/Discover and week navigation in Schedule.
 - Move dismissed recommendations from the long Settings list into a dedicated view linked from Settings, and organize Settings with visually grouped sections and in-page navigation.
 - Make individual anime cards in **Following** open details across the full card while keeping card actions independent. Replace the lifting/cover-zoom hover with a subtle border and shadow that preserves rounded cover clipping.
+
+### Fixed
+
+- Keep Following cards the same height when optional progress or episode details are absent.
 
 ## [0.6.0] - 2026-12-31
 
