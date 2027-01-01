@@ -155,13 +155,17 @@ function App() {
           onToggleMaximize={windowControls.toggleMaximize}
           onClose={windowControls.close}
           onStartDragging={windowControls.startDragging}
+          unreadCount={notificationsController.unreadCount}
+          notificationsActive={page === "notifications"}
+          onOpenNotifications={() => {
+            navigateToPage("notifications");
+          }}
         />
         <div className="flex min-h-0 flex-1">
           <Sidebar
             currentPage={page}
             onNavigate={navigateToPage}
             onOpenQuickSearch={quickSearch.openPalette}
-            unreadCount={notificationsController.unreadCount}
             hasUpdate={updaterController.hasUpdate}
             version={updaterController.context?.currentVersion ?? null}
           />

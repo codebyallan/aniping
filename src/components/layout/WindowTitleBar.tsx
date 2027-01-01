@@ -1,6 +1,7 @@
 import { Copy, Minus, Square, X } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
+import { NotificationButton } from "@/components/layout/NotificationButton";
 import { Button } from "@/components/ui/button";
 import { getLanguage, subscribeToLanguage, ui } from "@/i18n";
 
@@ -11,6 +12,9 @@ interface WindowTitleBarProps {
   onToggleMaximize: () => void;
   onClose: () => void;
   onStartDragging: () => void;
+  unreadCount: number;
+  notificationsActive: boolean;
+  onOpenNotifications: () => void;
 }
 
 export function WindowTitleBar({
@@ -20,6 +24,9 @@ export function WindowTitleBar({
   onToggleMaximize,
   onClose,
   onStartDragging,
+  unreadCount,
+  notificationsActive,
+  onOpenNotifications,
 }: WindowTitleBarProps) {
   useSyncExternalStore(subscribeToLanguage, getLanguage, getLanguage);
   const MaximizeIcon = isMaximized ? Copy : Square;
@@ -47,6 +54,12 @@ export function WindowTitleBar({
       />
 
       <div className="flex h-full shrink-0 items-stretch">
+        <NotificationButton
+          unreadCount={unreadCount}
+          active={notificationsActive}
+          onClick={onOpenNotifications}
+          className="h-full w-11 rounded-none focus-visible:ring-inset"
+        />
         <Button
           type="button"
           variant="ghost"

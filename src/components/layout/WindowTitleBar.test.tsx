@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,7 +28,15 @@ vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => windowMocks,
 }));
 
-function ConnectedWindowTitleBar() {
+interface ConnectedWindowTitleBarProps {
+  onOpenNotifications?: () => void;
+  notificationsActive?: boolean;
+}
+
+function ConnectedWindowTitleBar({
+  onOpenNotifications = () => undefined,
+  notificationsActive = false,
+}: ConnectedWindowTitleBarProps) {
   const controls = useWindowControls();
   return (
     <WindowTitleBar
@@ -38,6 +46,9 @@ function ConnectedWindowTitleBar() {
       onToggleMaximize={controls.toggleMaximize}
       onClose={controls.close}
       onStartDragging={controls.startDragging}
+      unreadCount={2}
+      notificationsActive={notificationsActive}
+      onOpenNotifications={onOpenNotifications}
     />
   );
 }
@@ -67,6 +78,34 @@ describe("WindowTitleBar", () => {
     expect(windowMocks.minimize).toHaveBeenCalledOnce();
     expect(windowMocks.toggleMaximize).toHaveBeenCalledOnce();
     expect(windowMocks.close).toHaveBeenCalledOnce();
+  });
+
+  it("opens Notifications without starting a drag or maximizing on double-click", async () => {
+    const user = userEvent.setup();
+    const onOpenNotifications = vi.fn();
+    render(
+      <ConnectedWindowTitleBar
+        onOpenNotifications={onOpenNotifications}
+        notificationsActive
+      />,
+    );
+
+    const notificationsButton = screen.getByRole("button", {
+      name: ui.nav.notificationsButtonLabel(2),
+    });
+    expect(notificationsButton).toHaveAttribute("aria-current", "page");
+    expect(notificationsButton).toHaveClass("focus-visible:ring-2");
+    expect(screen.getByRole("status", { name: ui.nav.unreadCount(2) })).toHaveTextContent("2");
+
+    fireEvent.mouseDown(notificationsButton, { button: 0, detail: 2 });
+    fireEvent.doubleClick(notificationsButton, { button: 0 });
+    expect(windowMocks.startDragging).not.toHaveBeenCalled();
+    expect(windowMocks.toggleMaximize).not.toHaveBeenCalled();
+
+    await user.hover(notificationsButton);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.nav.notifications);
+    await user.click(notificationsButton);
+    expect(onOpenNotifications).toHaveBeenCalledOnce();
   });
 
   it("updates the maximize control after its action and external window resizing", async () => {
@@ -108,5 +147,8 @@ describe("WindowTitleBar", () => {
     expect(screen.getByRole("button", { name: ui.windowControls.minimize })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.windowControls.maximize })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.windowControls.close })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: ui.nav.notificationsButtonLabel(2) }),
+    ).toBeInTheDocument();
   });
 });

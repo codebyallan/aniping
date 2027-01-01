@@ -15,6 +15,14 @@ export const enUS = {
     discover: "Discover",
     completed: "Completed",
     notifications: "Notifications",
+    notificationsButtonLabel: (count: number) => {
+      if (count === 0) {
+        return "Notifications";
+      }
+      return count === 1
+        ? "Notifications, 1 unread notification"
+        : `Notifications, ${String(count)} unread notifications`;
+    },
     unreadCount: (count: number) => (count === 1 ? "1 unread notification" : `${String(count)} unread notifications`),
     updates: "Updates",
     updateAvailable: "Update available",

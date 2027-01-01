@@ -26,7 +26,6 @@ describe("Sidebar", () => {
         currentPage="home"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
-        unreadCount={4}
       />,
     );
 
@@ -36,7 +35,6 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Descobrir" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Concluídos" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Notificações/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Configurações" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Atualizações" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Recolher menu" })).toHaveAttribute(
@@ -54,7 +52,6 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Discover" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Completed" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Updates" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Collapse menu" })).toHaveAttribute(
@@ -67,54 +64,6 @@ describe("Sidebar", () => {
       .map((button) => button.textContent?.trim() ?? "");
     expect(navLabels.indexOf("Discover")).toBe(navLabels.indexOf("Search") + 1);
   });
-
-
-  it("pops the unread badge when the count rises without restarting on unrelated rerenders", () => {
-    const { rerender } = render(
-      <Sidebar
-        currentPage="home"
-        onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
-        unreadCount={1}
-      />,
-    );
-    const initialBadge = screen.getByRole("status", { name: ui.nav.unreadCount(1) });
-    expect(initialBadge).not.toHaveClass("animate-badge-pop");
-
-    rerender(
-      <Sidebar
-        currentPage="home"
-        onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
-        unreadCount={2}
-      />,
-    );
-    const risenBadge = screen.getByRole("status", { name: ui.nav.unreadCount(2) });
-    expect(risenBadge).toHaveClass("animate-badge-pop");
-    expect(risenBadge).not.toBe(initialBadge);
-
-    rerender(
-      <Sidebar
-        currentPage="home"
-        onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
-        unreadCount={2}
-      />,
-    );
-    expect(screen.getByRole("status", { name: ui.nav.unreadCount(2) })).toBe(risenBadge);
-
-    rerender(
-      <Sidebar
-        currentPage="home"
-        onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
-        unreadCount={1}
-      />,
-    );
-    const loweredBadge = screen.getByRole("status", { name: ui.nav.unreadCount(1) });
-    expect(loweredBadge).toBe(risenBadge);
-  });
-
   it("collapses and expands with the logo toggle button and persists the state", async () => {
     const user = userEvent.setup();
     render(
@@ -122,7 +71,6 @@ describe("Sidebar", () => {
         currentPage="home"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
-        unreadCount={3}
       />,
     );
 
@@ -139,7 +87,7 @@ describe("Sidebar", () => {
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("min-w-0", "flex-1", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
     expect(footerText).toHaveClass("whitespace-nowrap");
-    expect(screen.getAllByRole("button")).toHaveLength(10);
+    expect(screen.getAllByRole("button")).toHaveLength(9);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
@@ -163,21 +111,19 @@ describe("Sidebar", () => {
 
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(10);
+    expect(screen.getAllByRole("button")).toHaveLength(9);
     expect(screen.getByText(ui.app.tagline)).toBe(tagline);
     expect(brandTextBlock).toHaveAttribute("aria-hidden", "true");
     expect(brandTextBlock).toHaveClass("opacity-0", "pointer-events-none");
     expect(screen.getByText(ui.sidebar.footer(null))).toBe(footerText);
     expect(footerWrapper).toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("opacity-0", "pointer-events-none");
-    expect(screen.getByRole("status", { name: ui.nav.unreadCount(3) })).toBeVisible();
     expect(screen.getByRole("button", { name: ui.nav.home })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.following })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.schedule })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.search })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.discover })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.completed })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ui.nav.updates })).not.toBeInTheDocument();
     const collapsedSettingsButton = screen.getByRole("button", { name: ui.nav.settings });
     expect(collapsedSettingsButton).toBeVisible();
@@ -212,7 +158,6 @@ describe("Sidebar", () => {
         currentPage="home"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
-        unreadCount={0}
       />,
     );
 
@@ -255,7 +200,6 @@ describe("Sidebar", () => {
         currentPage="home"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
-        unreadCount={0}
       />,
     );
 
@@ -285,7 +229,6 @@ describe("Sidebar", () => {
         currentPage="search"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
-        unreadCount={2}
       />,
     );
 
@@ -295,7 +238,6 @@ describe("Sidebar", () => {
     expect(expandButton).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText(ui.app.tagline).parentElement).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText(ui.sidebar.footer(null)).parentElement).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByRole("status", { name: ui.nav.unreadCount(2) })).toBeVisible();
 
     await user.hover(expandButton);
     expect(screen.getByRole("tooltip")).toHaveTextContent(ui.sidebar.expand);
@@ -326,7 +268,6 @@ describe("Sidebar", () => {
         currentPage="settings"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
-        unreadCount={0}
         version="0.2.2"
         hasUpdate
       />,
@@ -342,7 +283,6 @@ describe("Sidebar", () => {
         currentPage="settings"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
-        unreadCount={0}
         version="0.2.2"
       />,
     );
@@ -358,7 +298,6 @@ describe("Sidebar", () => {
         currentPage="home"
         onNavigate={onNavigate}
         onOpenQuickSearch={() => undefined}
-        unreadCount={0}
       />,
     );
 
@@ -380,7 +319,6 @@ describe("Sidebar", () => {
         currentPage="home"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
-        unreadCount={0}
       />,
     );
 
@@ -399,7 +337,6 @@ describe("Sidebar", () => {
         currentPage="home"
         onNavigate={() => undefined}
         onOpenQuickSearch={onOpenQuickSearch}
-        unreadCount={0}
       />,
     );
 

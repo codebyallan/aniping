@@ -12,6 +12,14 @@ export const ptBR = {
     discover: "Descobrir",
     completed: "Concluídos",
     notifications: "Notificações",
+    notificationsButtonLabel: (count: number) => {
+      if (count === 0) {
+        return "Notificações";
+      }
+      return count === 1
+        ? "Notificações, 1 notificação não lida"
+        : `Notificações, ${String(count)} notificações não lidas`;
+    },
     unreadCount: (count: number) =>
       count === 1 ? "1 notificação não lida" : `${String(count)} notificações não lidas`,
     updates: "Atualizações",

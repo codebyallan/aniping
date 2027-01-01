@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
 import {
-  Bell,
   CalendarDays,
   CheckCircle2,
   Compass,
@@ -47,7 +46,6 @@ interface SidebarProps {
   currentPage: PageId;
   onNavigate: (page: PageId) => void;
   onOpenQuickSearch: () => void;
-  unreadCount: number;
   hasUpdate?: boolean;
   version?: string | null;
 }
@@ -56,23 +54,12 @@ export function Sidebar({
   currentPage,
   onNavigate,
   onOpenQuickSearch,
-  unreadCount,
   hasUpdate = false,
   version = null,
 }: SidebarProps) {
   useSyncExternalStore(subscribeToLanguage, getLanguage, getLanguage);
   const navId = useId();
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsedState);
-  const [previousUnreadCount, setPreviousUnreadCount] = useState(unreadCount);
-  const [badgePopKey, setBadgePopKey] = useState(0);
-
-  if (previousUnreadCount !== unreadCount) {
-    const increased = unreadCount > previousUnreadCount;
-    setPreviousUnreadCount(unreadCount);
-    if (increased) {
-      setBadgePopKey((key) => key + 1);
-    }
-  }
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((previous) => {
@@ -113,7 +100,6 @@ export function Sidebar({
     { id: "search", label: ui.nav.search, icon: Search },
     { id: "discover", label: ui.nav.discover, icon: Compass },
     { id: "completed", label: ui.nav.completed, icon: CheckCircle2 },
-    { id: "notifications", label: ui.nav.notifications, icon: Bell },
   ];
 
   const toggleLabel = collapsed ? ui.sidebar.expand : ui.sidebar.collapse;
@@ -208,7 +194,6 @@ export function Sidebar({
         <nav id={navId} aria-label={ui.nav.ariaLabel} className="flex flex-col gap-1.5 px-3">
           {navItems.map((item) => {
             const active = item.id === currentPage;
-            const showUpdateBadge = item.id === "settings" && hasUpdate;
             const Icon = item.icon;
             return (
               <Tooltip key={item.id} disabled={!collapsed}>
@@ -216,7 +201,6 @@ export function Sidebar({
                   <button
                     type="button"
                     aria-current={active ? "page" : undefined}
-                    aria-label={showUpdateBadge ? ui.nav.settingsUpdateAvailable : undefined}
                     onClick={() => {
                       onNavigate(item.id);
                     }}
@@ -236,35 +220,7 @@ export function Sidebar({
                       aria-hidden="true"
                     />
                     <span className={cn(collapsed ? "sr-only" : "truncate")}>{item.label}</span>
-                    {item.id === "notifications" && unreadCount > 0 ? (
-                      <span
-                        key={badgePopKey}
-                        role="status"
-                        aria-label={ui.nav.unreadCount(unreadCount)}
-                        className={cn(
-                          "rounded-full text-center leading-none",
-                          badgePopKey > 0 && "animate-badge-pop",
-                          collapsed
-                            ? "absolute top-1.5 right-1.5 min-w-4 bg-primary px-1 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-[0_0_0_2px_#1d1427]"
-                            : "ml-auto min-w-5 bg-primary/20 px-1.5 py-0.5 text-[11px] text-primary",
-                        )}
-                      >
-                        {unreadCount}
-                      </span>
-                    ) : null}
-                    {showUpdateBadge ? (
-                      <span
-                        role="status"
-                        aria-label={ui.nav.updateAvailable}
-                        className={cn(
-                          "shrink-0 rounded-full bg-primary shadow-[0_0_10px_rgba(240,108,168,0.8)]",
-                          collapsed
-                            ? "absolute top-1.5 right-1.5 size-2"
-                            : "ml-auto size-2",
-                        )}
-                      />
-                    ) : null}
-                    {active && !collapsed && !showUpdateBadge ? (
+                    {active && !collapsed ? (
                       <span aria-hidden="true" className="absolute right-3 size-1.5 rounded-full bg-primary" />
                     ) : null}
                   </button>

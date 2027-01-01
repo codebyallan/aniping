@@ -174,10 +174,15 @@ describe("App shell", () => {
     await user.click(screen.getByRole("button", { name: ui.nav.settings }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.settings.title })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    await user.click(
+      screen.getByRole("button", { name: ui.nav.notificationsButtonLabel(2) }),
+    );
     expect(
       await screen.findByRole("heading", { level: 1, name: ui.pages.notifications.title }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: ui.nav.notificationsButtonLabel(2) }),
+    ).toHaveAttribute("aria-current", "page");
 
     await user.click(screen.getByRole("button", { name: ui.nav.home }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();

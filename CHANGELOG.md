@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file.
 
 - Move the Updates page into **Settings → Updates** and route the quick-search Updates action to that section.
 - Remove Settings from the sidebar navigation and add an always-reachable footer gear with an active state and update indicator.
+- Move Notifications out of the sidebar and add a reusable, localized title-bar bell with unread count and active state.
 
 ## [0.6.0] - 2026-12-31
 
