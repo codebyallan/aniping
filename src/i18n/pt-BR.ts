@@ -6,6 +6,7 @@ export const ptBR = {
   nav: {
     ariaLabel: "Navegação principal",
     home: "Início",
+    following: "Acompanhando",
     schedule: "Agenda",
     search: "Buscar",
     discover: "Descobrir",
@@ -88,6 +89,10 @@ export const ptBR = {
       title: "Início",
       subtitle: "Acompanhe os próximos episódios e tudo o que você segue.",
     },
+    following: {
+      title: "Acompanhando",
+      subtitle: "Seus animes acompanhados, agrupados pelas relações de história do AniList.",
+    },
     schedule: {
       title: "Agenda",
       subtitle: "Agenda semanal de episódios dos animes que você acompanha, no seu fuso horário.",
@@ -138,6 +143,23 @@ export const ptBR = {
     next: "Próximo",
     carouselLabelUpcoming: "Lista de próximos episódios",
     carouselLabelFollowing: "Lista de animes acompanhados",
+  },
+  following: {
+    loading: "Carregando animes acompanhados",
+    listLabel: "Animes acompanhados",
+    emptyTitle: "Você ainda não acompanha nenhum anime",
+    emptyDescription: "Busque um anime no AniList e acompanhe para vê-lo aqui e receber notificações.",
+    browseAction: "Buscar animes",
+    loadErrorTitle: "Não foi possível carregar sua lista",
+    loadErrorDescription: "Verifique sua conexão e tente novamente.",
+    offlineNotice: "Você está offline. Exibindo animes e grupos salvos.",
+    groupsError: "Não foi possível atualizar as relações de séries do AniList. Seus grupos salvos continuam disponíveis.",
+    seasonCount: (count: number) => (count === 1 ? "1 temporada" : `${String(count)} temporadas`),
+    pendingCount: (count: number) =>
+      count === 1 ? "1 episódio para assistir" : `${String(count)} episódios para assistir`,
+    completedCount: (completed: number, total: number) =>
+      `${String(completed)} de ${String(total)} concluídos`,
+    nextEpisode: (title: string, episode: number) => `Próximo: ${title} · Episódio ${String(episode)}`,
   },
   search: {
     resultsLabel: "Resultados da busca",

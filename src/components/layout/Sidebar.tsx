@@ -10,6 +10,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  Tv2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -107,6 +108,7 @@ export function Sidebar({
 
   const navItems: readonly NavItem[] = [
     { id: "home", label: ui.nav.home, icon: House },
+    { id: "following", label: ui.nav.following, icon: Tv2 },
     { id: "schedule", label: ui.nav.schedule, icon: CalendarDays },
     { id: "search", label: ui.nav.search, icon: Search },
     { id: "discover", label: ui.nav.discover, icon: Compass },

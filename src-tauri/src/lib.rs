@@ -1,6 +1,7 @@
 mod backup;
 mod migrations;
 mod scheduler;
+mod series_groups;
 mod text_guard;
 mod tray;
 mod updater;
@@ -256,6 +257,7 @@ pub fn run() {
         ))
         .invoke_handler(tauri::generate_handler![
             open_external_url,
+            series_groups::replace_automatic_series_groups,
             set_check_interval,
             set_tray_language,
             notify_episode,

@@ -31,6 +31,7 @@ describe("Sidebar", () => {
     );
 
     expect(screen.getByRole("button", { name: "Início" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Acompanhando" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Agenda" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Descobrir" })).toBeInTheDocument();
@@ -48,6 +49,7 @@ describe("Sidebar", () => {
     });
 
     expect(screen.getByRole("button", { name: "Home" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Following" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Schedule" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Discover" })).toBeInTheDocument();
@@ -137,7 +139,7 @@ describe("Sidebar", () => {
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("shrink-0", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
     expect(footerText).toHaveClass("w-[199px]", "whitespace-nowrap");
-    expect(screen.getAllByRole("button")).toHaveLength(10);
+    expect(screen.getAllByRole("button")).toHaveLength(11);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
@@ -161,7 +163,7 @@ describe("Sidebar", () => {
 
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(10);
+    expect(screen.getAllByRole("button")).toHaveLength(11);
     expect(screen.getByText(ui.app.tagline)).toBe(tagline);
     expect(brandTextBlock).toHaveAttribute("aria-hidden", "true");
     expect(brandTextBlock).toHaveClass("opacity-0", "pointer-events-none");
@@ -170,6 +172,7 @@ describe("Sidebar", () => {
     expect(footerWrapper).toHaveClass("opacity-0", "pointer-events-none");
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(3) })).toBeVisible();
     expect(screen.getByRole("button", { name: ui.nav.home })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.nav.following })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.schedule })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.search })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.discover })).toBeInTheDocument();

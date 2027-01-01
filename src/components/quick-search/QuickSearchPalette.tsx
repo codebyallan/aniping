@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Tv2,
   WifiOff,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -159,6 +160,16 @@ export function QuickSearchPalette({
         icon: House,
         onSelect: () => {
           onNavigate("home");
+          handleOpenChange(false);
+        },
+      },
+      {
+        id: "action-following",
+        label: ui.quickSearch.actions.goTo(ui.nav.following),
+        keywords: ["following", "acompanhando", "followed", "anime list"],
+        icon: Tv2,
+        onSelect: () => {
+          onNavigate("following");
           handleOpenChange(false);
         },
       },

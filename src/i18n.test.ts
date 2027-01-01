@@ -12,6 +12,8 @@ describe("localization", () => {
 
     expect(getLocale()).toBe("en-US");
     expect(ui.nav.home).toBe("Home");
+    expect(ui.nav.following).toBe("Following");
+    expect(ui.following.seasonCount(3)).toBe("3 seasons");
     expect(document.documentElement.lang).toBe("en-US");
   });
 
@@ -20,6 +22,8 @@ describe("localization", () => {
 
     expect(getLocale()).toBe("pt-BR");
     expect(ui.nav.home).toBe("Início");
+    expect(ui.nav.following).toBe("Acompanhando");
+    expect(ui.following.completedCount(2, 3)).toBe("2 de 3 concluídos");
     expect(ui.favorites.add).toBe("Adicionar aos favoritos");
     expect(ui.favorites.remove).toBe("Remover dos favoritos");
     expect(document.documentElement.lang).toBe("pt-BR");

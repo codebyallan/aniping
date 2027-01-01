@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 
 import type { SeriesGroup } from "@/lib/seriesGroups";
@@ -80,38 +81,21 @@ export async function replaceAutomaticSeriesGroups(
     }
   }
 
-  const db = await getDb();
-  await db.execute("BEGIN IMMEDIATE");
-  try {
-    await db.execute("DELETE FROM series_groups WHERE grouping_mode = 'automatic'");
-    for (const group of validated) {
-      const firstAnime = animeById.get(group.animeIds[0] ?? 0);
-      if (firstAnime === undefined) {
-        throw new Error("Series group has no available title");
-      }
-      const englishTitle = firstAnime.titleEnglish?.trim();
-      const name =
-        englishTitle === undefined || englishTitle.length === 0
-          ? firstAnime.titleRomaji
-          : englishTitle;
-      await db.execute(
-        "INSERT INTO series_groups (id, name, grouping_mode, updated_at) VALUES ($1, $2, 'automatic', $3)",
-        [group.id, name, now],
-      );
-      for (const [position, animeId] of group.animeIds.entries()) {
-        await db.execute(
-          "INSERT INTO series_group_members (group_id, anime_id, position) VALUES ($1, $2, $3)",
-          [group.id, animeId, position],
-        );
-      }
+  const commandGroups = validated.map((group) => {
+    const firstAnime = animeById.get(group.animeIds[0] ?? 0);
+    if (firstAnime === undefined) {
+      throw new Error("Series group has no available title");
     }
-    await db.execute("COMMIT");
-  } catch (cause: unknown) {
-    try {
-      await db.execute("ROLLBACK");
-    } catch (rollbackCause: unknown) {
-      console.error("Failed to roll back automatic series group replacement", rollbackCause);
-    }
-    throw cause;
-  }
+    const englishTitle = firstAnime.titleEnglish?.trim();
+    const name =
+      englishTitle === undefined || englishTitle.length === 0
+        ? firstAnime.titleRomaji
+        : englishTitle;
+    return { id: group.id, name, animeIds: group.animeIds };
+  });
+
+  await invoke<void>("replace_automatic_series_groups", {
+    groups: commandGroups,
+    updatedAt: now,
+  });
 }

@@ -49,6 +49,10 @@ vi.mock("@/hooks/useEpisodeChecker", () => ({
   })),
 }));
 
+vi.mock("@/hooks/useSeriesGroups", () => ({
+  useSeriesGroups: () => ({ groups: [], loading: false, error: false, refresh: vi.fn() }),
+}));
+
 vi.mock("@/services/repositories/recommendationRepository", () => ({
   listDismissedRecommendations: vi.fn().mockResolvedValue([]),
   dismissRecommendation: vi.fn().mockResolvedValue(undefined),
@@ -138,6 +142,9 @@ describe("App shell", () => {
     await user.click(screen.getByRole("button", { name: ui.nav.search }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.search.title })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.search })).toHaveAttribute("aria-current", "page");
+
+    await user.click(screen.getByRole("button", { name: ui.nav.following }));
+    expect(await screen.findByRole("heading", { level: 1, name: ui.pages.following.title })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.nav.discover }));
     expect(

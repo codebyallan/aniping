@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { invoke } from "@tauri-apps/api/core";
 import { getDb, type SqlExecutor } from "@/services/db";
 import { listSeriesGroups, replaceAutomaticSeriesGroups } from "@/services/repositories/seriesGroupRepository";
 import { makeAnime } from "@/test/fixtures";
 
 vi.mock("@/services/db", () => ({ getDb: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 function mockExecutor() {
   const select = vi.fn<SqlExecutor["select"]>();
@@ -17,6 +19,7 @@ function mockExecutor() {
 describe("seriesGroupRepository", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(invoke).mockResolvedValue(undefined);
   });
 
   it("reads ordered group rows and validates them", async () => {
@@ -31,7 +34,7 @@ describe("seriesGroupRepository", () => {
     ]);
   });
 
-  it("persists automatic groups transactionally without touching manual groups", async () => {
+  it("sends validated automatic groups to the transactional native command", async () => {
     const { execute } = mockExecutor();
     const first = makeAnime({ id: 21, titleRomaji: "First" });
     const second = makeAnime({ id: 22, titleRomaji: "Second" });
@@ -45,15 +48,11 @@ describe("seriesGroupRepository", () => {
       1_700_000_000,
     );
 
-    expect(execute.mock.calls.map(([query]) => query)).toEqual([
-      "BEGIN IMMEDIATE",
-      "DELETE FROM series_groups WHERE grouping_mode = 'automatic'",
-      "INSERT INTO series_groups (id, name, grouping_mode, updated_at) VALUES ($1, $2, 'automatic', $3)",
-      "INSERT INTO series_group_members (group_id, anime_id, position) VALUES ($1, $2, $3)",
-      "INSERT INTO series_group_members (group_id, anime_id, position) VALUES ($1, $2, $3)",
-      "COMMIT",
-    ]);
-    expect(execute.mock.calls[2]?.[1]).toEqual(["auto:21", "One Piece", 1_700_000_000]);
+    expect(execute).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenCalledWith("replace_automatic_series_groups", {
+      groups: [{ id: "auto:21", name: "One Piece", animeIds: [21, 22] }],
+      updatedAt: 1_700_000_000,
+    });
   });
 
   it("rejects duplicated membership before modifying the database", async () => {

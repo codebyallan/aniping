@@ -9,6 +9,7 @@ export const enUS = {
   nav: {
     ariaLabel: "Main navigation",
     home: "Home",
+    following: "Following",
     schedule: "Schedule",
     search: "Search",
     discover: "Discover",
@@ -90,6 +91,10 @@ export const enUS = {
       title: "Home",
       subtitle: "Keep up with upcoming episodes and all the anime you follow.",
     },
+    following: {
+      title: "Following",
+      subtitle: "Your followed anime, grouped by AniList story connections.",
+    },
     schedule: {
       title: "Schedule",
       subtitle: "Weekly episode schedule for your followed anime, in your local time zone.",
@@ -140,6 +145,22 @@ export const enUS = {
     next: "Next",
     carouselLabelUpcoming: "Upcoming episodes list",
     carouselLabelFollowing: "Followed anime list",
+  },
+  following: {
+    loading: "Loading followed anime",
+    listLabel: "Followed anime",
+    emptyTitle: "You are not following any anime yet",
+    emptyDescription: "Search AniList and follow an anime to see it here and get notifications.",
+    browseAction: "Search anime",
+    loadErrorTitle: "Could not load your list",
+    loadErrorDescription: "Check your connection and try again.",
+    offlineNotice: "You are offline. Showing saved anime and series groups.",
+    groupsError: "Could not refresh AniList series connections. Your saved groups are still available.",
+    seasonCount: (count: number) => (count === 1 ? "1 season" : `${String(count)} seasons`),
+    pendingCount: (count: number) => (count === 1 ? "1 episode to watch" : `${String(count)} episodes to watch`),
+    completedCount: (completed: number, total: number) =>
+      `${String(completed)} of ${String(total)} completed`,
+    nextEpisode: (title: string, episode: number) => `Next: ${title} · Episode ${String(episode)}`,
   },
   search: {
     resultsLabel: "Search results",

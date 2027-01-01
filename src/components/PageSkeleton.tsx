@@ -8,6 +8,9 @@ import { SchedulePageSkeleton } from "@/components/skeletons/SchedulePageSkeleto
 import { SearchPageSkeleton } from "@/components/skeletons/SearchPageSkeleton";
 import { SettingsPageSkeleton } from "@/components/skeletons/SettingsPageSkeleton";
 import { UpdatesPageSkeleton } from "@/components/skeletons/UpdatesPageSkeleton";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ui } from "@/i18n";
 import type { PageId } from "@/types/navigation";
 
 export const PAGE_SKELETON_DELAY_MS = 150;
@@ -45,6 +48,18 @@ export function DelayedPageSkeleton({
 
   if (page === "home") {
     return <HomePageSkeleton hasUpcoming={hasUpcoming} hasFollowing={hasFollowing} />;
+  }
+  if (page === "following") {
+    return (
+      <div>
+        <PageHeader title={ui.pages.following.title} subtitle={ui.pages.following.subtitle} />
+        <div role="status" aria-label={ui.following.loading} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {["following-a", "following-b", "following-c"].map((key) => (
+            <Skeleton key={key} className="h-[150px] rounded-2xl" />
+          ))}
+        </div>
+      </div>
+    );
   }
   if (page === "schedule") {
     return <SchedulePageSkeleton />;

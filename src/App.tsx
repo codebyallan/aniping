@@ -14,6 +14,7 @@ import { useFollowing } from "@/hooks/useFollowing";
 import { useNotifications } from "@/hooks/useNotifications";
 import { usePauseLoopsWhenHidden } from "@/hooks/usePauseLoopsWhenHidden";
 import { useQuickSearchShortcut } from "@/hooks/useQuickSearchShortcut";
+import { useSeriesGroups } from "@/hooks/useSeriesGroups";
 import { useSettings } from "@/hooks/useSettings";
 import { useUpdater } from "@/hooks/useUpdater";
 import { useWindowControls } from "@/hooks/useWindowControls";
@@ -32,6 +33,10 @@ const HomePage = lazy(async () => {
 const SchedulePage = lazy(async () => {
   const module = await import("@/pages/SchedulePage");
   return { default: module.SchedulePage };
+});
+const FollowingPage = lazy(async () => {
+  const module = await import("@/pages/FollowingPage");
+  return { default: module.FollowingPage };
 });
 const SearchPage = lazy(async () => {
   const module = await import("@/pages/SearchPage");
@@ -64,6 +69,10 @@ function App() {
   const windowControls = useWindowControls();
   usePauseLoopsWhenHidden();
   const followingController = useFollowing();
+  const seriesGroupsController = useSeriesGroups(
+    followingController.following,
+    followingController.completed,
+  );
   const notificationsController = useNotifications();
   const settingsController = useSettings();
   const settingsReady = !settingsController.loading && !settingsController.error;
@@ -174,6 +183,27 @@ function App() {
                       error={followingController.error}
                       onRetry={() => {
                         void followingController.retry();
+                      }}
+                      onBrowse={() => {
+                        setPage("search");
+                      }}
+                      onOpenDetails={setSelectedAnime}
+                      onToggleFavorite={followingController.setFavorite}
+                    />
+                  ) : null}
+                  {page === "following" ? (
+                    <FollowingPage
+                      following={followingController.following}
+                      completed={followingController.completed}
+                      groups={seriesGroupsController.groups}
+                      loading={followingController.loading}
+                      error={followingController.error}
+                      groupsError={seriesGroupsController.error}
+                      onRetry={() => {
+                        void followingController.retry();
+                      }}
+                      onRetryGroups={() => {
+                        void seriesGroupsController.refresh();
                       }}
                       onBrowse={() => {
                         setPage("search");
