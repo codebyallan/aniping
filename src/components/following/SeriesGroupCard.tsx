@@ -53,7 +53,7 @@ export function SeriesGroupCard({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <div className="relative min-w-0 before:absolute before:inset-x-1 before:top-1 before:bottom-1 before:z-0 before:rounded-2xl before:border before:border-white/[0.06] before:bg-card/70 before:shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
+      <div className="relative h-full min-w-0 before:absolute before:inset-x-1 before:top-1 before:bottom-1 before:z-0 before:rounded-2xl before:border before:border-white/[0.06] before:bg-card/70 before:shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
         <FollowingCard
           groupCard={{
             title,

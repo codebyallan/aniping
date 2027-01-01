@@ -59,6 +59,7 @@ const GROUPED_VIEW_STORAGE_KEY = "aniping.following.grouped";
 const PAGE_SIZE = 12;
 const RESPONSIVE_CARD_GRID_STYLE = {
   gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
+  gridAutoRows: "1fr",
 };
 
 export function FollowingPage({
@@ -363,7 +364,7 @@ export function FollowingPage({
                 }
               />
             ) : (
-              <div className="grid items-start gap-4" style={RESPONSIVE_CARD_GRID_STYLE}>
+              <div className="grid items-stretch gap-4" style={RESPONSIVE_CARD_GRID_STYLE}>
                 {visibleCards.map((card) => {
                   if (card.kind === "anime") {
                     return (

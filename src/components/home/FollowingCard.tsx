@@ -48,11 +48,11 @@ function SeriesCard({ groupCard, className }: SeriesCardProps) {
   return (
     <article
       className={cn(
-        "anime-card group relative flex h-auto w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]",
+        "anime-card group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]",
         className,
       )}
     >
-      <div className="relative flex flex-col">
+      <div className="relative flex h-full flex-col">
         <div className="anime-card__cover relative aspect-square w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
           <CoverImage src={cover?.coverUrl ?? null} fallbackIcon={Tv2} />
           <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
@@ -131,7 +131,7 @@ function AnimeFollowingCard({
   }
 
   return (
-    <article className={cn("anime-card group relative flex h-[320px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]", gridLayout && "h-auto w-full min-w-0", className)}>
+    <article className={cn("anime-card group relative flex h-[320px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]", gridLayout && "h-full w-full min-w-0", className)}>
       <div className={cn("anime-card__cover relative w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]", gridLayout ? "aspect-square" : "h-[176px]")}>
         <CoverImage src={anime.coverUrl} fallbackIcon={Tv2} />
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
@@ -150,7 +150,7 @@ function AnimeFollowingCard({
         )}
       </div>
 
-      <div className={cn("flex flex-1 flex-col p-4", gridLayout && "flex-none")}>
+      <div className="flex flex-1 flex-col p-4">
         <div className="flex items-center gap-1">
           <h3 className="min-w-0 flex-1 truncate text-sm leading-5 font-semibold text-foreground">{title}</h3>
           {anime.notificationsMuted ? (

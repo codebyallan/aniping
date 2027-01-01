@@ -77,12 +77,14 @@ describe("FollowingPage", () => {
     if (groupCard === null) {
       throw new Error("Expected a series group card");
     }
-    expect(groupCard).toHaveClass("w-full", "h-auto");
+    expect(groupCard).toHaveClass("w-full", "h-full");
+    expect(groupCard).not.toHaveClass("h-auto");
     expect(groupCard).not.toHaveClass("h-[320px]", "w-[176px]");
     expect(groupCard?.querySelector(".anime-card__cover")).toHaveClass("aspect-square");
     expect(groupCard?.parentElement).toHaveClass("relative");
     expect(groupCard?.parentElement?.parentElement).toHaveStyle({
       gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
+      gridAutoRows: "1fr",
     });
     expect(within(groupCard).getByText(ui.following.pendingCount(2352))).toBeInTheDocument();
 
@@ -250,7 +252,8 @@ describe("FollowingPage", () => {
       within(card).getByRole("progressbar", { name: ui.anime.watchProgressLabel }),
     );
     expect(within(card).getByText(ui.anime.toWatch(1178))).toBeInTheDocument();
-    expect(card).toHaveClass("w-full", "h-auto");
+    expect(card).toHaveClass("w-full", "h-full");
+    expect(card).not.toHaveClass("h-auto");
     expect(card).not.toHaveClass("w-[176px]", "h-[320px]");
     expect(card?.querySelector(".anime-card__cover")).toHaveClass("aspect-square");
 
