@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { invoke } from "@tauri-apps/api/core";
 import { getDb, type SqlExecutor } from "@/services/db";
-import { listSeriesGroups, replaceAutomaticSeriesGroups } from "@/services/repositories/seriesGroupRepository";
+import {
+  listSeriesGroups,
+  replaceAutomaticSeriesGroups,
+  replaceSeriesGroups,
+} from "@/services/repositories/seriesGroupRepository";
 import { makeAnime } from "@/test/fixtures";
 
 vi.mock("@/services/db", () => ({ getDb: vi.fn() }));
@@ -74,5 +78,58 @@ describe("seriesGroupRepository", () => {
       ),
     ).rejects.toThrow("An anime cannot appear in multiple series groups");
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("persists manual groups and singleton overrides through the native transaction", async () => {
+    mockExecutor();
+    await replaceSeriesGroups(
+      [
+        {
+          id: "manual:21",
+          name: "Custom series",
+          groupingMode: "manual",
+          animeIds: [21, 22],
+        },
+        {
+          id: "manual:solo:23",
+          name: "Standalone",
+          groupingMode: "manual",
+          animeIds: [23],
+        },
+      ],
+      1_700_000_000,
+    );
+
+    expect(invoke).toHaveBeenCalledWith("replace_series_groups", {
+      groups: [
+        {
+          id: "manual:21",
+          name: "Custom series",
+          groupingMode: "manual",
+          animeIds: [21, 22],
+        },
+        {
+          id: "manual:solo:23",
+          name: "Standalone",
+          groupingMode: "manual",
+          animeIds: [23],
+        },
+      ],
+      updatedAt: 1_700_000_000,
+    });
+  });
+
+  it("rejects duplicate group membership before invoking the native transaction", async () => {
+    mockExecutor();
+    await expect(
+      replaceSeriesGroups(
+        [
+          { id: "manual:21", name: "A", groupingMode: "manual", animeIds: [21, 22] },
+          { id: "manual:22", name: "B", groupingMode: "manual", animeIds: [22, 23] },
+        ],
+        1_700_000_000,
+      ),
+    ).rejects.toThrow("An anime cannot appear in multiple series groups");
+    expect(invoke).not.toHaveBeenCalled();
   });
 });

@@ -50,7 +50,13 @@ vi.mock("@/hooks/useEpisodeChecker", () => ({
 }));
 
 vi.mock("@/hooks/useSeriesGroups", () => ({
-  useSeriesGroups: () => ({ groups: [], loading: false, error: false, refresh: vi.fn() }),
+  useSeriesGroups: () => ({
+    groups: [],
+    loading: false,
+    error: false,
+    refresh: vi.fn(),
+    saveGroups: vi.fn().mockResolvedValue(undefined),
+  }),
 }));
 
 vi.mock("@/services/repositories/recommendationRepository", () => ({

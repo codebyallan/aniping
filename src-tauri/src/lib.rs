@@ -258,6 +258,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_external_url,
             series_groups::replace_automatic_series_groups,
+            series_groups::replace_series_groups,
             set_check_interval,
             set_tray_language,
             notify_episode,

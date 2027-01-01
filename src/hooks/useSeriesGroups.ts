@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { buildSeriesGroups } from "@/lib/seriesGroups";
+import type { EditableSeriesGroup } from "@/lib/seriesGroupEdits";
 import { getAniListClient } from "@/services/anilist";
 import {
   listSeriesGroups,
   replaceAutomaticSeriesGroups,
+  replaceSeriesGroups,
   type StoredSeriesGroup,
 } from "@/services/repositories/seriesGroupRepository";
 import { loadSeriesRelationships } from "@/services/seriesRelationships";
@@ -16,6 +18,7 @@ export interface SeriesGroupsController {
   loading: boolean;
   error: boolean;
   refresh: () => Promise<void>;
+  saveGroups: (groups: readonly EditableSeriesGroup[]) => Promise<void>;
 }
 
 function currentAnime(following: readonly Anime[], completed: readonly Anime[]): Anime[] {
@@ -99,9 +102,21 @@ export function useSeriesGroups(
     }
   }, [following, completed, online]);
 
+  const saveGroups = useCallback(async (nextGroups: readonly EditableSeriesGroup[]) => {
+    const requestId = ++requestIdRef.current;
+    await replaceSeriesGroups(nextGroups, Math.floor(Date.now() / 1000));
+    const savedGroups = await listSeriesGroups();
+    if (mountedRef.current && requestId === requestIdRef.current) {
+      setGroups(savedGroups);
+      setError(false);
+      setLoading(false);
+      hasLoadedRef.current = true;
+    }
+  }, []);
+
   useEffect(() => {
     void Promise.resolve().then(refresh);
   }, [refresh]);
 
-  return { groups, loading, error, refresh };
+  return { groups, loading, error, refresh, saveGroups };
 }

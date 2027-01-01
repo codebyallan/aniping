@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSeriesGroups } from "@/hooks/useSeriesGroups";
@@ -6,6 +6,7 @@ import { getAniListClient, type AniListClient } from "@/services/anilist";
 import {
   listSeriesGroups,
   replaceAutomaticSeriesGroups,
+  replaceSeriesGroups,
   type StoredSeriesGroup,
 } from "@/services/repositories/seriesGroupRepository";
 import { makeAnime } from "@/test/fixtures";
@@ -18,6 +19,7 @@ vi.mock("@/services/anilist", async () => {
 vi.mock("@/services/repositories/seriesGroupRepository", () => ({
   listSeriesGroups: vi.fn(),
   replaceAutomaticSeriesGroups: vi.fn(),
+  replaceSeriesGroups: vi.fn(),
 }));
 
 function setOnline(online: boolean): void {
@@ -43,6 +45,7 @@ describe("useSeriesGroups", () => {
     setOnline(true);
     vi.mocked(listSeriesGroups).mockResolvedValue([]);
     vi.mocked(replaceAutomaticSeriesGroups).mockResolvedValue(undefined);
+    vi.mocked(replaceSeriesGroups).mockResolvedValue(undefined);
   });
 
   it("reconciles completed and active seasons using AniList relations", async () => {
@@ -123,5 +126,34 @@ describe("useSeriesGroups", () => {
       expect(hook.result.current.error).toBe(true);
     });
     expect(hook.result.current.groups).toEqual([saved]);
+  });
+
+  it("persists manual edits and reloads the committed snapshot while offline", async () => {
+    setOnline(false);
+    const saved: StoredSeriesGroup = {
+      id: "auto:21",
+      name: "One Piece",
+      groupingMode: "automatic",
+      animeIds: [21, 22],
+    };
+    const edited: StoredSeriesGroup = {
+      id: "manual:21",
+      name: "Custom series",
+      groupingMode: "manual",
+      animeIds: [21, 22],
+    };
+    vi.mocked(listSeriesGroups).mockResolvedValue([saved]);
+    const hook = renderHook(() => useSeriesGroups([makeAnime({ id: 21 }), makeAnime({ id: 22 })], []));
+
+    await waitFor(() => {
+      expect(hook.result.current.groups).toEqual([saved]);
+    });
+    vi.mocked(listSeriesGroups).mockResolvedValue([edited]);
+    await act(async () => {
+      await hook.result.current.saveGroups([edited]);
+    });
+
+    expect(replaceSeriesGroups).toHaveBeenCalledWith([edited], expect.any(Number));
+    expect(hook.result.current.groups).toEqual([edited]);
   });
 });

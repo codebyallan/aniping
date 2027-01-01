@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 
+import type { EditableSeriesGroup } from "@/lib/seriesGroupEdits";
 import type { SeriesGroup } from "@/lib/seriesGroups";
 import { getDb } from "@/services/db";
 import type { Anime } from "@/types/domain";
@@ -16,6 +17,13 @@ const groupRowSchema = z.object({
 const groupInputSchema = z.object({
   id: z.string().trim().min(1).max(200),
   animeIds: z.array(z.number().int().positive()).min(2).max(500),
+});
+
+const storedGroupInputSchema = z.object({
+  id: z.string().trim().min(1).max(200),
+  name: z.string().trim().min(1).max(300),
+  groupingMode: z.enum(["automatic", "manual"]),
+  animeIds: z.array(z.number().int().positive()).min(1).max(500),
 });
 
 const timestampSchema = z.number().int().nonnegative();
@@ -98,4 +106,32 @@ export async function replaceAutomaticSeriesGroups(
     groups: commandGroups,
     updatedAt: now,
   });
+}
+
+/** Replaces the complete group snapshot, including manual singleton overrides, transactionally. */
+export async function replaceSeriesGroups(
+  groups: readonly EditableSeriesGroup[],
+  updatedAt: number,
+): Promise<void> {
+  const now = timestampSchema.parse(updatedAt);
+  const validated = groups.map((group) => storedGroupInputSchema.parse(group));
+  const groupIds = new Set<string>();
+  const animeIds = new Set<number>();
+  for (const group of validated) {
+    if (group.groupingMode === "automatic" && group.animeIds.length < 2) {
+      throw new Error("Automatic series groups must contain at least two anime");
+    }
+    if (groupIds.has(group.id)) {
+      throw new Error("Series group identifiers must be unique");
+    }
+    groupIds.add(group.id);
+    for (const animeId of group.animeIds) {
+      if (animeIds.has(animeId)) {
+        throw new Error("An anime cannot appear in multiple series groups");
+      }
+      animeIds.add(animeId);
+    }
+  }
+
+  await invoke<void>("replace_series_groups", { groups: validated, updatedAt: now });
 }

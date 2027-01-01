@@ -1,4 +1,5 @@
 import { BellOff, Clock, Tv2 } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
@@ -17,10 +18,17 @@ interface FollowingCardProps {
   nowMs: number;
   onOpenDetails: (anime: Anime) => void;
   onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
+  seriesActions?: ReactNode;
 }
 
 /** Poster card for the "Acompanhando" carousel, including finished series. */
-export function FollowingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }: FollowingCardProps) {
+export function FollowingCard({
+  anime,
+  nowMs,
+  onOpenDetails,
+  onToggleFavorite,
+  seriesActions,
+}: FollowingCardProps) {
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
   const latest = latestAiredEpisode(anime);
@@ -106,6 +114,9 @@ export function FollowingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }:
         className="absolute top-2 right-2 z-20"
         onToggle={(nextFavorite) => onToggleFavorite(anime.id, nextFavorite)}
       />
+      {seriesActions === undefined ? null : (
+        <div className="absolute bottom-2 left-2 z-20">{seriesActions}</div>
+      )}
     </article>
   );
 }

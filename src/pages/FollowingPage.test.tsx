@@ -1,10 +1,18 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 
 import { FollowingPage } from "@/pages/FollowingPage";
 import { ui } from "@/i18n";
 import { makeAnime } from "@/test/fixtures";
+
+vi.mock("sonner", () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
 
 const GROUPED_VIEW_STORAGE_KEY = "aniping.following.grouped";
 
@@ -12,6 +20,8 @@ describe("FollowingPage", () => {
   beforeEach(() => {
     window.localStorage.removeItem(GROUPED_VIEW_STORAGE_KEY);
     Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.error).mockClear();
   });
 
   it("shows grouped seasons, completion progress, and each active entry on expansion", async () => {
@@ -53,6 +63,7 @@ describe("FollowingPage", () => {
         onBrowse={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+        onSaveGroups={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
@@ -88,6 +99,7 @@ describe("FollowingPage", () => {
         onBrowse={onBrowse}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+        onSaveGroups={vi.fn().mockResolvedValue(undefined)}
       />,
     );
     expect(screen.getByRole("button", { name: ui.details.openFor("One Piece") })).toBeInTheDocument();
@@ -105,6 +117,7 @@ describe("FollowingPage", () => {
         onBrowse={onBrowse}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+        onSaveGroups={vi.fn().mockResolvedValue(undefined)}
       />,
     );
     await user.click(screen.getByRole("button", { name: ui.following.browseAction }));
@@ -129,6 +142,7 @@ describe("FollowingPage", () => {
         onBrowse={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+        onSaveGroups={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
@@ -152,6 +166,7 @@ describe("FollowingPage", () => {
         onBrowse={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+        onSaveGroups={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
@@ -186,6 +201,7 @@ describe("FollowingPage", () => {
         onBrowse={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+        onSaveGroups={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
@@ -224,6 +240,7 @@ describe("FollowingPage", () => {
       onBrowse: vi.fn(),
       onOpenDetails: vi.fn(),
       onToggleFavorite: vi.fn().mockResolvedValue(undefined),
+      onSaveGroups: vi.fn().mockResolvedValue(undefined),
     };
 
     const { unmount } = render(<FollowingPage {...props} />);
@@ -241,5 +258,70 @@ describe("FollowingPage", () => {
       "false",
     );
     expect(screen.queryByRole("button", { name: /Series.*2 seasons/ })).toBeNull();
+  });
+
+  it("renames a group manually and offers undo for the saved change", async () => {
+    const user = userEvent.setup();
+    const originalGroup = {
+      id: "auto:51",
+      name: "Original series",
+      groupingMode: "automatic" as const,
+      animeIds: [51, 52],
+    };
+    const onSaveGroups = vi.fn().mockResolvedValue(undefined);
+    render(
+      <FollowingPage
+        following={[
+          makeAnime({ id: 51, titleEnglish: "Series one" }),
+          makeAnime({ id: 52, titleEnglish: "Series two" }),
+        ]}
+        completed={[]}
+        groups={[originalGroup]}
+        loading={false}
+        error={false}
+        groupsError={false}
+        onRetry={vi.fn()}
+        onRetryGroups={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+        onSaveGroups={onSaveGroups}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: ui.following.editGroup(originalGroup.name) }),
+    );
+    const nameInput = screen.getByRole("textbox", { name: ui.following.groupEditor.nameLabel });
+    await user.clear(nameInput);
+    await user.type(nameInput, "My series");
+    await user.click(screen.getByRole("button", { name: ui.following.groupEditor.rename }));
+
+    await waitFor(() => {
+      expect(onSaveGroups).toHaveBeenCalledWith(
+        [
+          {
+            id: "manual:51",
+            name: "My series",
+            groupingMode: "manual",
+            animeIds: [51, 52],
+          },
+        ],
+      );
+    });
+
+    const action = vi.mocked(toast.success).mock.calls[0]?.[1]?.action;
+    if (
+      typeof action !== "object" ||
+      action === null ||
+      !("onClick" in action) ||
+      typeof action.onClick !== "function"
+    ) {
+      throw new Error("Expected an undo action for the saved series change");
+    }
+    Reflect.apply(action.onClick, null, [undefined]);
+    await waitFor(() => {
+      expect(onSaveGroups).toHaveBeenLastCalledWith([originalGroup]);
+    });
   });
 });

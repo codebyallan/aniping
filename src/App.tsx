@@ -210,6 +210,7 @@ function App() {
                       }}
                       onOpenDetails={setSelectedAnime}
                       onToggleFavorite={followingController.setFavorite}
+                      onSaveGroups={seriesGroupsController.saveGroups}
                     />
                   ) : null}
                   {page === "schedule" ? (
