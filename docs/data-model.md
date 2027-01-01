@@ -97,6 +97,16 @@ Key/value table. Values are JSON-encoded strings validated by the settings schem
 
 Missing or invalid settings fall back to defaults individually and are rewritten on next save.
 
+### `series_groups` and `series_group_members`
+
+`series_groups` stores a stable group id, display name, automatic/manual mode, and update
+timestamp. `series_group_members` stores ordered anime ids with foreign keys to both the
+group and `anime`; an anime may belong to at most one group. Group membership is
+presentation metadata only: watched progress, favorites, mute state, completion, and
+notifications remain on each anime or notification row. Completed anime can be counted in
+a group but remain in the separate Completed list. Automatic groups use explicit AniList
+`PREQUEL`/`SEQUEL` relation chains only; titles are never used to infer a relationship.
+
 ## Migrations
 
 Migrations are Rust `tauri_plugin_sql::Migration` values in `src-tauri/src/migrations.rs`, with
@@ -113,6 +123,9 @@ SQL in `src-tauri/migrations/*.sql` via `include_str!`.
 - `9` – notification delay settings, per-anime overrides, and pending notification air times.
 - `10` – last watched episode per anime (integer 0–20000, default 0).
 - `11` – optional manual watch link label (non-blank, 1–80 characters, default null).
+- `12` – recommendation dismissals and cache.
+- `13` – completed anime state.
+- `14` – persist series groups and their ordered anime members.
 
 The plugin records applied versions in `_sqlx_migrations`. Migration tests apply all
 migrations to an in-memory SQLite database and assert the resulting tables, indexes,

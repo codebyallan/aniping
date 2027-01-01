@@ -65,6 +65,7 @@ describe("useRecommendations", () => {
     vi.mocked(getAniListClient).mockReturnValue({
       search: vi.fn(),
       fetchByIds: vi.fn(),
+      fetchRelationsByIds: vi.fn(),
       fetchRecommendations: fetchRecommendationsMock,
       fetchSeason: vi.fn(),
       fetchAiringSchedules: vi.fn(),

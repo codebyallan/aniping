@@ -55,6 +55,7 @@ describe("useSchedule", () => {
     vi.mocked(getAniListClient).mockReturnValue({
       search: vi.fn(),
       fetchByIds: vi.fn(),
+      fetchRelationsByIds: vi.fn(),
       fetchRecommendations: vi.fn(),
       fetchSeason: vi.fn(),
       fetchAiringSchedules: fetchAiringSchedulesMock,
@@ -63,6 +64,7 @@ describe("useSchedule", () => {
     vi.mocked(getAniListClient).mockReturnValue({
       search: vi.fn(),
       fetchByIds: vi.fn(),
+      fetchRelationsByIds: vi.fn(),
       fetchRecommendations: vi.fn(),
       fetchSeason: vi.fn(),
       fetchAiringSchedules: fetchAiringSchedulesMock,

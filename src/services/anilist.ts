@@ -222,6 +222,17 @@ const BATCH_QUERY = `
   ${MEDIA_FIELDS}
 `;
 
+const RELATIONS_QUERY = `
+  query AnimeRelationsByIds($ids: [Int]) {
+    Page(page: 1, perPage: 50) {
+      media(id_in: $ids, type: ANIME) {
+        id
+        relations { edges { relationType node { id type } } }
+      }
+    }
+  }
+`;
+
 const RECOMMENDATIONS_QUERY = `
   query RecommendationsBySources($ids: [Int]) {
     Page(page: 1, perPage: ${String(RECOMMENDATION_SOURCE_BATCH_SIZE)}) {
@@ -341,6 +352,16 @@ const rawRelationEdgeSchema = z.object({
   }),
 });
 
+const rawMediaRelationsSchema = z.object({
+  id: z.number().int().positive(),
+  relations: z
+    .object({
+      edges: z.array(z.unknown()).max(200),
+    })
+    .nullable()
+    .optional(),
+});
+
 const rawRecommendationMediaSchema = rawMediaSchema.extend({
   isAdult: z.boolean(),
   type: z.string().min(1).max(30).nullable().optional(),
@@ -391,6 +412,12 @@ const seasonResponseSchema = z.object({
 });
 
 const batchResponseSchema = z.object({
+  Page: z.object({
+    media: z.array(z.unknown()).max(BATCH_SIZE),
+  }),
+});
+
+const relationsResponseSchema = z.object({
   Page: z.object({
     media: z.array(z.unknown()).max(BATCH_SIZE),
   }),
@@ -554,6 +581,35 @@ function parseSeasonMediaItems(items: unknown[]): AnimeMetadata[] {
   return parseMediaItems(items, true);
 }
 
+function parseMediaRelations(items: unknown[]): AnimeMediaRelations[] {
+  return items.flatMap((item, index) => {
+    const media = rawMediaRelationsSchema.safeParse(item);
+    if (!media.success) {
+      console.warn("Skipping invalid AniList media relations", { index, issues: media.error.issues });
+      return [];
+    }
+
+    const relations = (media.data.relations?.edges ?? []).flatMap((rawEdge, edgeIndex) => {
+      const edge = rawRelationEdgeSchema.safeParse(rawEdge);
+      if (!edge.success) {
+        console.warn("Skipping invalid AniList media relation edge", {
+          animeId: media.data.id,
+          edgeIndex,
+          issues: edge.error.issues,
+        });
+        return [];
+      }
+      return [{
+        relationType: edge.data.relationType,
+        nodeId: edge.data.node.id,
+        nodeType: edge.data.node.type,
+      }];
+    });
+
+    return [{ animeId: media.data.id, relations }];
+  });
+}
+
 function parseRecommendationSources(items: unknown[]): RecommendationSourceResult[] {
   return items.flatMap((item, index) => {
     const source = rawRecommendationSourceSchema.safeParse(item);
@@ -714,9 +770,21 @@ export interface AiringScheduleResult {
   hasNextPage: boolean;
 }
 
+export interface AnimeMediaRelation {
+  relationType: string;
+  nodeId: number;
+  nodeType: string;
+}
+
+export interface AnimeMediaRelations {
+  animeId: number;
+  relations: AnimeMediaRelation[];
+}
+
 export interface AniListClient {
   search: (search: string, page?: number, options?: RequestOptions) => Promise<SearchResult>;
   fetchByIds: (ids: number[]) => Promise<AnimeMetadata[]>;
+  fetchRelationsByIds: (ids: number[]) => Promise<AnimeMediaRelations[]>;
   fetchRecommendations: (sourceIds: number[]) => Promise<RecommendationSourceResult[]>;
   fetchSeason: (params: SeasonQueryParams, page?: number) => Promise<SeasonResult>;
   fetchAiringSchedules: (
@@ -931,6 +999,21 @@ export function createAniListClient(options: AniListClientOptions = {}): AniList
         const chunk = uniqueIds.slice(offset, offset + BATCH_SIZE);
         const data = await request(BATCH_QUERY, { ids: chunk }, batchResponseSchema);
         collected.push(...parseMediaItems(data.Page.media));
+      }
+
+      return collected;
+    },
+
+    async fetchRelationsByIds(ids: number[]): Promise<AnimeMediaRelations[]> {
+      const uniqueIds = [...new Set(ids)].filter(
+        (id) => Number.isInteger(id) && id > 0 && id <= 2_147_483_647,
+      );
+      const collected: AnimeMediaRelations[] = [];
+
+      for (let offset = 0; offset < uniqueIds.length; offset += BATCH_SIZE) {
+        const chunk = uniqueIds.slice(offset, offset + BATCH_SIZE);
+        const data = await request(RELATIONS_QUERY, { ids: chunk }, relationsResponseSchema);
+        collected.push(...parseMediaRelations(data.Page.media));
       }
 
       return collected;

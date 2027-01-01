@@ -84,6 +84,12 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0013_add_completed_anime.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 14,
+            description: "add automatic anime series groups",
+            sql: include_str!("../migrations/0014_add_series_groups.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -150,7 +156,10 @@ mod tests {
                 .fetch_all(&pool)
                 .await
                 .expect("migration versions");
-        assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+        assert_eq!(
+            versions,
+            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        );
 
         let mut tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -165,7 +174,9 @@ mod tests {
                 "dismissed_recommendations",
                 "episode_notifications",
                 "recommendation_cache",
-                "settings"
+                "series_group_members",
+                "series_groups",
+                "settings",
             ]
         );
 
@@ -183,7 +194,52 @@ mod tests {
                 "idx_anime_following_airing",
                 "idx_anime_following_title",
                 "idx_episode_notifications_anime",
+                "idx_series_group_members_order",
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn series_group_migration_stores_ordered_anime_members() {
+        let pool = memory_pool().await;
+        test_migrator().run(&pool).await.expect("migrations run");
+
+        sqlx::query(
+            "INSERT INTO anime (id, title_romaji, status, site_url, followed_at, updated_at) \
+             VALUES (21, 'Series', 'FINISHED', 'https://anilist.co/anime/21', 1000, 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert anime");
+        sqlx::query(
+            "INSERT INTO series_groups (id, name, updated_at) VALUES ('auto:21', 'Series', 1000)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert group");
+        sqlx::query(
+            "INSERT INTO series_group_members (group_id, anime_id, position) VALUES ('auto:21', 21, 0)",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert group member");
+
+        let position: i64 = sqlx::query_scalar(
+            "SELECT position FROM series_group_members WHERE group_id = 'auto:21' AND anime_id = 21",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("read group member position");
+        assert_eq!(position, 0);
+
+        let invalid_duplicate = sqlx::query(
+            "INSERT INTO series_group_members (group_id, anime_id, position) VALUES ('auto:21', 21, 1)",
+        )
+        .execute(&pool)
+        .await;
+        assert!(
+            invalid_duplicate.is_err(),
+            "anime may belong to only one group"
         );
     }
 
@@ -965,7 +1021,7 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .expect("count migrations");
-            assert_eq!(applied, 13, "migrations are recorded once");
+            assert_eq!(applied, 14, "migrations are recorded once");
             pool.close().await;
         }
 

@@ -49,6 +49,7 @@ describe("useQuickSearch", () => {
     vi.mocked(getAniListClient).mockReturnValue({
       search: searchMock,
       fetchByIds: vi.fn(),
+      fetchRelationsByIds: vi.fn(),
       fetchRecommendations: vi.fn(),
       fetchSeason: vi.fn(),
       fetchAiringSchedules: vi.fn(),

@@ -465,6 +465,55 @@ describe("AniList client: batching", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("fetches relation edges in batches and preserves relation types and node types", async () => {
+    const fetchMock = makeFetch();
+    const requestedIds: number[][] = [];
+    fetchMock.mockImplementation((_url, init) => {
+      const body = z
+        .object({ variables: z.object({ ids: z.array(z.number()) }) })
+        .parse(parseRequestBody(init));
+      requestedIds.push(body.variables.ids);
+      return Promise.resolve(
+        jsonResponse({
+          data: {
+            Page: {
+              media: body.variables.ids.map((id) => ({
+                id,
+                relations: {
+                  edges: [
+                    { relationType: "SEQUEL", node: { id: id + 1, type: "ANIME" } },
+                    { relationType: "ADAPTATION", node: { id: id + 2, type: "MANGA" } },
+                  ],
+                },
+              })),
+            },
+          },
+        }),
+      );
+    });
+    const { client } = makeClient(fetchMock);
+
+    const results = await client.fetchRelationsByIds([1, 2, 1, 0]);
+
+    expect(requestedIds).toEqual([[1, 2]]);
+    expect(results).toEqual([
+      {
+        animeId: 1,
+        relations: [
+          { relationType: "SEQUEL", nodeId: 2, nodeType: "ANIME" },
+          { relationType: "ADAPTATION", nodeId: 3, nodeType: "MANGA" },
+        ],
+      },
+      {
+        animeId: 2,
+        relations: [
+          { relationType: "SEQUEL", nodeId: 3, nodeType: "ANIME" },
+          { relationType: "ADAPTATION", nodeId: 4, nodeType: "MANGA" },
+        ],
+      },
+    ]);
+  });
+
   it("skips and logs media without a title while preserving other results", async () => {
     const fetchMock = makeFetch();
     fetchMock.mockResolvedValueOnce(

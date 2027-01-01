@@ -119,6 +119,7 @@ describe("DiscoverPage", () => {
     vi.mocked(getAniListClient).mockReturnValue({
       search: vi.fn(),
       fetchByIds: vi.fn(),
+      fetchRelationsByIds: vi.fn(),
       fetchRecommendations: fetchRecommendationsMock,
       fetchSeason: fetchSeasonMock,
       fetchAiringSchedules: vi.fn(),
