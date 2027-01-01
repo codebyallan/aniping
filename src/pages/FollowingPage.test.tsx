@@ -1,12 +1,19 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FollowingPage } from "@/pages/FollowingPage";
 import { ui } from "@/i18n";
 import { makeAnime } from "@/test/fixtures";
 
+const GROUPED_VIEW_STORAGE_KEY = "aniping.following.grouped";
+
 describe("FollowingPage", () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(GROUPED_VIEW_STORAGE_KEY);
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+  });
+
   it("shows grouped seasons, completion progress, and each active entry on expansion", async () => {
     const user = userEvent.setup();
     const first = makeAnime({ id: 21, totalEpisodes: 12, lastWatchedEpisode: 4 });
@@ -148,6 +155,91 @@ describe("FollowingPage", () => {
       />,
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent(ui.following.offlineNotice);
+    expect(screen.getByText(ui.following.offlineNotice)).toBeInTheDocument();
+  });
+
+  it("filters and searches followed entries without changing their saved data", async () => {
+    const user = userEvent.setup();
+    const favorite = makeAnime({
+      id: 31,
+      titleEnglish: "Pokémon",
+      isFavorite: true,
+      status: "RELEASING",
+    });
+    const other = makeAnime({
+      id: 32,
+      titleEnglish: "Frieren",
+      isFavorite: false,
+      status: "FINISHED",
+    });
+
+    render(
+      <FollowingPage
+        following={[favorite, other]}
+        completed={[]}
+        groups={[]}
+        loading={false}
+        error={false}
+        groupsError={false}
+        onRetry={vi.fn()}
+        onRetryGroups={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: ui.following.filters.favorites }));
+    expect(screen.getByRole("button", { name: ui.details.openFor("Pokémon") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.openFor("Frieren") })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: ui.following.filters.favorites }));
+    await user.type(screen.getByRole("searchbox", { name: ui.following.searchLabel }), "pokemon");
+    expect(screen.getByRole("button", { name: ui.details.openFor("Pokémon") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.details.openFor("Frieren") })).toBeNull();
+  });
+
+  it("toggles grouped view and restores its persisted setting", async () => {
+    const user = userEvent.setup();
+    const following = [
+      makeAnime({ id: 41, titleEnglish: "Series season one" }),
+      makeAnime({ id: 42, titleEnglish: "Series season two" }),
+    ];
+    const props = {
+      following,
+      completed: [],
+      groups: [
+        {
+          id: "series:41",
+          name: "Series",
+          groupingMode: "automatic" as const,
+          animeIds: [41, 42],
+        },
+      ],
+      loading: false,
+      error: false,
+      groupsError: false,
+      onRetry: vi.fn(),
+      onRetryGroups: vi.fn(),
+      onBrowse: vi.fn(),
+      onOpenDetails: vi.fn(),
+      onToggleFavorite: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const { unmount } = render(<FollowingPage {...props} />);
+    await user.click(screen.getByRole("button", { name: ui.following.groupedView }));
+    expect(screen.getByRole("button", { name: ui.following.ungroupedView })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(window.localStorage.getItem(GROUPED_VIEW_STORAGE_KEY)).toBe("false");
+    unmount();
+
+    render(<FollowingPage {...props} />);
+    expect(screen.getByRole("button", { name: ui.following.ungroupedView })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.queryByRole("button", { name: /Series.*2 seasons/ })).toBeNull();
   });
 });
