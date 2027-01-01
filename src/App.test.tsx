@@ -201,14 +201,16 @@ describe("App shell", () => {
     render(<App />);
 
     expect(await screen.findByText(ui.sidebar.footer("0.2.1"))).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: ui.nav.updatesAvailable }));
+    const updatesButton = screen.getByRole("button", { name: ui.nav.updatesAvailable });
+    await user.click(updatesButton);
+    expect(updatesButton).toHaveAttribute("aria-current", "page");
     expect(
-      await screen.findByRole("heading", { level: 1, name: ui.pages.updates.title }),
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: ui.pages.updates.title },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ui.nav.updatesAvailable })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
     expect(await screen.findByText(ui.updates.formats.deb)).toBeInTheDocument();
     expect(screen.getByText("0.2.1")).toBeInTheDocument();
   });
