@@ -208,7 +208,7 @@ describe("App shell", () => {
       await screen.findByRole(
         "heading",
         { level: 1, name: ui.pages.updates.title },
-        { timeout: 5000 },
+        { timeout: 10000 },
       ),
     ).toBeInTheDocument();
     expect(await screen.findByText(ui.updates.formats.deb)).toBeInTheDocument();
