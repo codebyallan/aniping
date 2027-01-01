@@ -1,3 +1,4 @@
+import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -8,16 +9,19 @@ import {
 } from "@/components/ui/select";
 import { ui } from "@/i18n";
 import { FOLLOWING_FILTERS, FOLLOWING_SORTS, type FollowingFilter, type FollowingSort } from "@/lib/following";
+import type { DateRange } from "@/lib/dateRange";
 
 interface FollowingToolbarProps {
   query: string;
   filters: ReadonlySet<FollowingFilter>;
   sort: FollowingSort;
   grouped: boolean;
+  dateRange: DateRange;
   onQueryChange: (query: string) => void;
   onToggleFilter: (filter: FollowingFilter) => void;
   onSortChange: (sort: FollowingSort) => void;
   onToggleGrouped: () => void;
+  onDateRangeChange: (value: DateRange) => void;
 }
 
 const FILTER_LABELS: Record<FollowingFilter, string> = {
@@ -33,10 +37,12 @@ export function FollowingToolbar({
   filters,
   sort,
   grouped,
+  dateRange,
   onQueryChange,
   onToggleFilter,
   onSortChange,
   onToggleGrouped,
+  onDateRangeChange,
 }: FollowingToolbarProps) {
   return (
     <div className="mb-6 space-y-3">
@@ -113,6 +119,10 @@ export function FollowingToolbar({
           {grouped ? ui.following.groupedView : ui.following.ungroupedView}
         </button>
       </div>
+      <fieldset className="flex flex-wrap items-end gap-2">
+        <legend className="mb-1 text-xs text-muted-foreground">{ui.following.followedDateRange}</legend>
+        <DateRangeFilter value={dateRange} onChange={onDateRangeChange} />
+      </fieldset>
     </div>
   );
 }

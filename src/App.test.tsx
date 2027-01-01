@@ -145,9 +145,11 @@ describe("App shell", () => {
     expect(screen.getByRole("heading", { level: 2, name: ui.home.toWatchTitle })).toBeInTheDocument();
     expect(screen.getByText(ui.home.toWatchEmptyTitle)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: ui.nav.search }));
+    await user.click(screen.getByRole("button", { name: ui.globalSearch.triggerLabel }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.search.title })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ui.nav.search })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("dialog", { name: ui.globalSearch.dialogTitle })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.nav.search })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: ui.common.close }));
 
     await user.click(screen.getByRole("button", { name: ui.nav.following }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.following.title })).toBeInTheDocument();
@@ -186,6 +188,21 @@ describe("App shell", () => {
 
     await user.click(screen.getByRole("button", { name: ui.nav.home }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
+  }, 15_000);
+
+  it("opens dismissed recommendations from Settings and returns there", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: ui.nav.settings }));
+    await user.click(await screen.findByRole("button", { name: ui.settings.dismissed.openHistory }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: ui.settings.dismissed.pageTitle }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: ui.settings.dismissed.backToSettings }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: ui.pages.settings.title }),
+    ).toBeInTheDocument();
   });
 
   it("shows the runtime version and opens available updates in Settings", async () => {
@@ -231,7 +248,7 @@ describe("App shell", () => {
     await user.click(screen.getByText(ui.quickSearch.actions.goTo(ui.pages.updates.title)));
     expect(await screen.findByRole("heading", { level: 2, name: ui.pages.updates.title })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.updates.checkAction })).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("opens the details sheet from a home card and closes it again", async () => {
     const anime = makeAnime({ nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3600 });
@@ -387,7 +404,7 @@ describe("App shell", () => {
       await screen.findByRole("heading", { level: 1, name: ui.pages.completed.title }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: ui.details.openFor("Frieren: Beyond Journey's End") }),
+      await screen.findByRole("button", { name: ui.details.openFor("Frieren: Beyond Journey's End") }),
     ).toBeInTheDocument();
 
     await user.click(

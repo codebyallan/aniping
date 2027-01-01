@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, Bell, Download, FolderOpen, RotateCcw, Upload } from "lucide-react";
-import { useEffect, useState, type ChangeEvent } from "react";
+import { ArrowDown, ArrowUp, Bell, Download, FolderOpen, Upload } from "lucide-react";
+import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -17,9 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { useDismissedRecommendations } from "@/hooks/useDismissedRecommendations";
 import type { SettingsController } from "@/hooks/useSettings";
 import type { UpdaterController } from "@/hooks/useUpdater";
 import { LANGUAGE_OPTIONS, ui } from "@/i18n";
@@ -49,6 +47,7 @@ interface SettingsPageProps {
   onImported: () => Promise<void>;
   updatesController?: UpdaterController;
   updatesNavigationRequest?: number;
+  onOpenDismissedRecommendations?: () => void;
 }
 
 interface PendingImport {
@@ -75,15 +74,14 @@ export function SettingsPage({
   onImported,
   updatesController,
   updatesNavigationRequest = 0,
+  onOpenDismissedRecommendations,
 }: SettingsPageProps) {
   const { settings, loading, error, savingKey } = controller;
-  const dismissedController = useDismissedRecommendations();
   const [testBusy, setTestBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportPath, setExportPath] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
-  const [restoringId, setRestoringId] = useState<number | null>(null);
 
   useEffect(() => {
     if (updatesNavigationRequest > 0) {
@@ -193,7 +191,7 @@ export function SettingsPage({
         throw cause;
       }
 
-      await Promise.all([onImported(), dismissedController.refresh()]);
+      await onImported();
       setPendingImport(null);
       toast.success(ui.settings.backup.importSuccess);
     } catch (cause: unknown) {
@@ -201,18 +199,6 @@ export function SettingsPage({
       toast.error(ui.settings.backup.importError);
     } finally {
       setImportBusy(false);
-    }
-  }
-
-  async function handleRestoreDismissed(animeId: number): Promise<void> {
-    setRestoringId(animeId);
-    try {
-      await dismissedController.restore(animeId);
-    } catch (cause: unknown) {
-      console.error("Failed to restore dismissed recommendation", cause);
-      toast.error(ui.settings.dismissed.restoreError);
-    } finally {
-      setRestoringId(null);
     }
   }
 
@@ -259,7 +245,32 @@ export function SettingsPage({
       ) : null}
 
       {!loading && !error ? (
-        <div className="space-y-4">
+        <>
+        <nav
+          aria-label={ui.settings.sectionsLabel}
+          className="mb-5 flex flex-wrap gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3"
+        >
+          {[
+            ["settings-language", ui.settings.sections.language],
+            ["settings-notifications", ui.settings.sections.notifications],
+            ["settings-checks", ui.settings.sections.checks],
+            ["settings-platforms", ui.settings.sections.platforms],
+            ["settings-system", ui.settings.sections.system],
+            ["settings-updates-section", ui.settings.sections.updates],
+            ["settings-recommendations", ui.settings.sections.recommendations],
+            ["settings-backup", ui.settings.sections.backup],
+          ].map(([id, label]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-muted-foreground outline-none hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+        <div className="space-y-5">
+          <SettingsSection id="settings-language" title={ui.settings.sections.language}>
           <Card>
             <CardHeader>
               <CardTitle>{ui.settings.language.title}</CardTitle>
@@ -294,7 +305,9 @@ export function SettingsPage({
               </div>
             </CardContent>
           </Card>
+          </SettingsSection>
 
+          <SettingsSection id="settings-notifications" title={ui.settings.sections.notifications}>
           <Card>
             <CardHeader>
               <CardTitle>{ui.settings.notifications.title}</CardTitle>
@@ -399,7 +412,9 @@ export function SettingsPage({
               </div>
             </CardContent>
           </Card>
+          </SettingsSection>
 
+          <SettingsSection id="settings-checks" title={ui.settings.sections.checks}>
           <Card>
             <CardHeader>
               <CardTitle>{ui.settings.check.title}</CardTitle>
@@ -435,7 +450,9 @@ export function SettingsPage({
               </div>
             </CardContent>
           </Card>
+          </SettingsSection>
 
+          <SettingsSection id="settings-platforms" title={ui.settings.sections.platforms}>
           <Card>
             <CardHeader>
               <CardTitle>{ui.settings.platforms.title}</CardTitle>
@@ -507,7 +524,9 @@ export function SettingsPage({
               </ul>
             </CardContent>
           </Card>
+          </SettingsSection>
 
+          <SettingsSection id="settings-system" title={ui.settings.sections.system}>
           <Card>
             <CardHeader>
               <CardTitle>{ui.settings.system.title}</CardTitle>
@@ -533,7 +552,9 @@ export function SettingsPage({
               </div>
             </CardContent>
           </Card>
+          </SettingsSection>
 
+          <SettingsSection id="settings-updates-section" title={ui.settings.sections.updates}>
           <Card>
             <CardHeader>
               <CardTitle>{ui.settings.updates.title}</CardTitle>
@@ -563,86 +584,25 @@ export function SettingsPage({
           {updatesController === undefined ? null : (
             <UpdatesPage controller={updatesController} embedded />
           )}
+          </SettingsSection>
 
+          <SettingsSection id="settings-recommendations" title={ui.settings.sections.recommendations}>
           <Card>
             <CardHeader>
               <CardTitle>{ui.settings.dismissed.title}</CardTitle>
               <CardDescription>{ui.settings.dismissed.description}</CardDescription>
             </CardHeader>
             <CardContent>
-              {dismissedController.loading ? (
-                <div
-                  role="status"
-                  aria-label={ui.settings.dismissed.loading}
-                  className="space-y-2"
-                >
-                  <Skeleton className="h-14 w-full rounded-xl" />
-                  <Skeleton className="h-14 w-full rounded-xl" />
-                </div>
-              ) : dismissedController.error ? (
-                <div
-                  role="alert"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/[0.06] px-4 py-3 text-sm text-muted-foreground"
-                >
-                  <span>{ui.settings.dismissed.loadError}</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      void dismissedController.retry();
-                    }}
-                  >
-                    {ui.common.retry}
-                  </Button>
-                </div>
-              ) : dismissedController.dismissed.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{ui.settings.dismissed.empty}</p>
-              ) : (
-                <ul aria-label={ui.settings.dismissed.listLabel} className="space-y-2">
-                  {dismissedController.dismissed.map((item) => {
-                    const title = item.titleEnglish ?? item.titleRomaji;
-                    const secondary =
-                      item.titleEnglish !== null && item.titleEnglish !== item.titleRomaji
-                        ? item.titleRomaji
-                        : null;
-                    return (
-                      <li
-                        key={item.animeId}
-                        className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-foreground">
-                            {title}
-                          </span>
-                          {secondary !== null ? (
-                            <span className="block truncate text-xs text-muted-foreground">
-                              {secondary}
-                            </span>
-                          ) : null}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-label={ui.settings.dismissed.restore(title)}
-                          disabled={restoringId === item.animeId}
-                          aria-busy={restoringId === item.animeId}
-                          onClick={() => {
-                            void handleRestoreDismissed(item.animeId);
-                          }}
-                        >
-                          <RotateCcw aria-hidden="true" />
-                          {ui.settings.dismissed.restoreAction}
-                        </Button>
-                      </li>
-                    );
-                  })}
-                </ul>
+              {onOpenDismissedRecommendations === undefined ? null : (
+                <Button type="button" variant="outline" onClick={onOpenDismissedRecommendations}>
+                  {ui.settings.dismissed.openHistory}
+                </Button>
               )}
             </CardContent>
           </Card>
+          </SettingsSection>
 
+          <SettingsSection id="settings-backup" title={ui.settings.sections.backup}>
           <Card>
             <CardHeader>
               <CardTitle>{ui.settings.backup.title}</CardTitle>
@@ -753,8 +713,36 @@ export function SettingsPage({
               </div>
             </CardContent>
           </Card>
+          </SettingsSection>
         </div>
+        </>
       ) : null}
     </div>
+  );
+}
+
+function SettingsSection({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-heading`}
+      className="scroll-mt-5 rounded-2xl border border-white/[0.07] bg-white/[0.015] p-3 sm:p-4"
+    >
+      <h2
+        id={`${id}-heading`}
+        className="mb-3 px-1 text-xs font-semibold tracking-wide text-primary uppercase"
+      >
+        {title}
+      </h2>
+      <div className="space-y-4">{children}</div>
+    </section>
   );
 }

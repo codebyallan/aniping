@@ -7,6 +7,7 @@ import { SeriesGroupCard } from "@/components/following/SeriesGroupCard";
 import { SeriesActionsMenu } from "@/components/following/SeriesActionsMenu";
 import { SeriesGroupEditorDialog } from "@/components/following/SeriesGroupEditorDialog";
 import { FollowingToolbar } from "@/components/following/FollowingToolbar";
+import { PaginationControls } from "@/components/PaginationControls";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import {
   type SeriesGroupSortSummary,
 } from "@/lib/following";
 import { getWatchProgress } from "@/services/watchProgress";
+import { isWithinDateRange, type DateRange } from "@/lib/dateRange";
 import type { StoredSeriesGroup } from "@/services/repositories/seriesGroupRepository";
 import type { Anime } from "@/types/domain";
 
@@ -54,6 +56,7 @@ interface VisibleGroup extends SeriesGroupSortSummary {
 }
 
 const GROUPED_VIEW_STORAGE_KEY = "aniping.following.grouped";
+const PAGE_SIZE = 12;
 const RESPONSIVE_CARD_GRID_STYLE = {
   gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
 };
@@ -76,6 +79,8 @@ export function FollowingPage({
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<ReadonlySet<FollowingFilter>>(() => new Set());
   const [sort, setSort] = useState<FollowingSort>("nextEpisode");
+  const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
+  const [page, setPage] = useState(1);
   const [grouped, setGrouped] = useState(
     () => window.localStorage.getItem(GROUPED_VIEW_STORAGE_KEY) !== "false",
   );
@@ -84,8 +89,11 @@ export function FollowingPage({
   const followingById = useMemo(() => new Map(following.map((anime) => [anime.id, anime])), [following]);
   const completedById = useMemo(() => new Map(completed.map((anime) => [anime.id, anime])), [completed]);
   const filteredFollowing = useMemo(
-    () => filterFollowingAnime(following, query, filters),
-    [following, query, filters],
+    () =>
+      filterFollowingAnime(following, query, filters).filter((anime) =>
+        isWithinDateRange(anime.followedAt, dateRange),
+      ),
+    [following, query, filters, dateRange],
   );
 
   const visibleGroups = useMemo<VisibleGroup[]>(() => {
@@ -168,8 +176,12 @@ export function FollowingPage({
       ),
     [visibleGroups, filteredFollowing, groupedIds, sort],
   );
+  const pageCount = Math.max(1, Math.ceil(listCards.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visibleCards = listCards.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const toggleFilter = (filter: FollowingFilter) => {
+    setPage(1);
     setFilters((previous) => {
       const next = new Set(previous);
       if (next.has(filter)) {
@@ -182,6 +194,7 @@ export function FollowingPage({
   };
 
   const toggleGrouped = () => {
+    setPage(1);
     setGrouped((previous) => {
       const next = !previous;
       window.localStorage.setItem(GROUPED_VIEW_STORAGE_KEY, String(next));
@@ -309,10 +322,21 @@ export function FollowingPage({
               filters={filters}
               sort={sort}
               grouped={grouped}
-              onQueryChange={setQuery}
+              dateRange={dateRange}
+              onQueryChange={(value) => {
+                setPage(1);
+                setQuery(value);
+              }}
               onToggleFilter={toggleFilter}
-              onSortChange={setSort}
+              onSortChange={(value) => {
+                setPage(1);
+                setSort(value);
+              }}
               onToggleGrouped={toggleGrouped}
+              onDateRangeChange={(value) => {
+                setPage(1);
+                setDateRange(value);
+              }}
             />
             <p role="status" className="-mt-3 text-xs text-muted-foreground">
               {ui.following.resultsCount(filteredFollowing.length)}
@@ -330,6 +354,8 @@ export function FollowingPage({
                     onClick={() => {
                       setQuery("");
                       setFilters(new Set());
+                      setDateRange({ from: "", to: "" });
+                      setPage(1);
                     }}
                   >
                     {ui.following.clearFilters}
@@ -338,7 +364,7 @@ export function FollowingPage({
               />
             ) : (
               <div className="grid items-start gap-4" style={RESPONSIVE_CARD_GRID_STYLE}>
-                {listCards.map((card) => {
+                {visibleCards.map((card) => {
                   if (card.kind === "anime") {
                     return (
                       <FollowingCard
@@ -348,6 +374,7 @@ export function FollowingPage({
                         layout="grid"
                         onOpenDetails={onOpenDetails}
                         onToggleFavorite={onToggleFavorite}
+                        fullCardClickable
                         className="w-full min-w-0"
                         actionMenu={
                           groupByAnimeId.has(card.entry.id) ? (
@@ -433,6 +460,14 @@ export function FollowingPage({
                 })}
               </div>
             )}
+            {filteredFollowing.length > 0 ? (
+              <PaginationControls
+                page={currentPage}
+                pageSize={PAGE_SIZE}
+                totalItems={listCards.length}
+                onPageChange={setPage}
+              />
+            ) : null}
           </section>
           {editor === null ? null : (
             <SeriesGroupEditorDialog

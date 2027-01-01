@@ -128,28 +128,17 @@
 
 @layer components {
   .anime-card {
-    transition: transform var(--motion-duration-base) var(--motion-ease-out);
+    transition:
+      border-color var(--motion-duration-base) var(--motion-ease-out),
+      box-shadow var(--motion-duration-base) var(--motion-ease-out);
   }
 
-  .anime-card:hover {
-    transform: translateY(calc(var(--motion-lift-card) * -1));
-    border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
-  }
-
+  .anime-card:hover,
   .anime-card:focus-within {
-    border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
-  }
-
-  .anime-card:active {
-    transform: translateY(calc(var(--motion-lift-card) * -1)) scale(var(--motion-scale-press));
-  }
-
-  .anime-card .anime-card__cover img {
-    transition: transform var(--motion-duration-base) var(--motion-ease-out);
-  }
-
-  .anime-card:hover .anime-card__cover img {
-    transform: scale(var(--motion-scale-cover-hover));
+    border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+    box-shadow:
+      0 16px 36px -24px rgb(240 108 168 / 0.3),
+      0 0 0 1px color-mix(in srgb, var(--color-primary) 18%, transparent);
   }
 
   .watch-progress-input {
@@ -374,14 +363,15 @@
   }
 
   .motion-press:not(:disabled):not([aria-disabled="true"]):active,
-  .anime-card:hover,
-  .anime-card:active,
-  .anime-card:hover .anime-card__cover img,
   .group:hover .motion-arrow-left,
   .group:focus-visible .motion-arrow-left,
   .group:hover .motion-arrow-right,
   .group:focus-visible .motion-arrow-right {
     transform: none;
+  }
+
+  .anime-card {
+    transition: none !important;
   }
 
   .app-scrollbar,

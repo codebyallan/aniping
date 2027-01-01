@@ -1,11 +1,13 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Bell, Trash2 } from "lucide-react";
+import { Bell, SearchX, Trash2 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { NotificationRow } from "@/components/notifications/NotificationRow";
+import { DateRangeFilter } from "@/components/DateRangeFilter";
+import { PaginationControls } from "@/components/PaginationControls";
 import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NotificationsContentSkeleton } from "@/components/skeletons/NotificationsPageSkeleton";
@@ -15,6 +17,7 @@ import { useNow } from "@/hooks/useNow";
 import type { NotificationsController } from "@/hooks/useNotifications";
 import { ui } from "@/i18n";
 import { motionTokens, motionTween } from "@/lib/motion";
+import { isWithinDateRange, type DateRange } from "@/lib/dateRange";
 import { openExternalUrl } from "@/services/native";
 import type { Anime } from "@/types/domain";
 import type { EpisodeNotification } from "@/services/repositories/notificationRepository";
@@ -23,6 +26,7 @@ const EMPTY_STATE_TRANSITION = motionTween("base");
 const EMPTY_STATE_INITIAL = { opacity: 0 };
 const EMPTY_STATE_VISIBLE = { opacity: 1 };
 const CLEAR_FALLBACK_MS = motionTokens.durationMs.slow * 2;
+const PAGE_SIZE = 12;
 
 interface NotificationsPageProps {
   controller: NotificationsController;
@@ -39,6 +43,21 @@ export function NotificationsPage({
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [clearComplete, setClearComplete] = useState(false);
+  const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
+  const [page, setPage] = useState(1);
+  const filteredNotifications = useMemo(
+    () =>
+      controller.notifications.filter((notification) =>
+        isWithinDateRange(notification.notifiedAt, dateRange),
+      ),
+    [controller.notifications, dateRange],
+  );
+  const pageCount = Math.max(1, Math.ceil(filteredNotifications.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visibleNotifications = filteredNotifications.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
 
   useEffect(() => {
     if (!clearing || !clearComplete) {
@@ -172,14 +191,36 @@ export function NotificationsPage({
         </m.div>
       ) : null}
 
-      {!controller.loading && !controller.error ? (
+      {!controller.loading && !controller.error && controller.notifications.length > 0 ? (
+        <fieldset className="mb-5">
+          <legend className="mb-1 text-xs text-muted-foreground">{ui.notifications.receivedDateRange}</legend>
+          <DateRangeFilter
+            value={dateRange}
+            onChange={(value) => {
+              setPage(1);
+              setDateRange(value);
+            }}
+          />
+        </fieldset>
+      ) : null}
+
+      {!controller.loading && !controller.error && controller.notifications.length > 0 && filteredNotifications.length === 0 ? (
+        <EmptyState
+          icon={SearchX}
+          animation="search"
+          title={ui.notifications.noDateResults}
+          description={ui.notifications.noDateResultsDescription}
+        />
+      ) : null}
+
+      {!controller.loading && !controller.error && filteredNotifications.length > 0 ? (
         <ul aria-label={ui.notifications.listLabel} className="relative space-y-2">
           <AnimatePresence
             initial={false}
             mode="popLayout"
             onExitComplete={handleExitComplete}
           >
-            {controller.notifications.map((notification) => (
+            {visibleNotifications.map((notification) => (
               <NotificationRow
                 key={`${String(notification.animeId)}:${String(notification.episodeNumber)}`}
                 notification={notification}
@@ -199,6 +240,14 @@ export function NotificationsPage({
             ))}
           </AnimatePresence>
         </ul>
+      ) : null}
+      {!controller.loading && !controller.error ? (
+        <PaginationControls
+          page={currentPage}
+          pageSize={PAGE_SIZE}
+          totalItems={filteredNotifications.length}
+          onPageChange={setPage}
+        />
       ) : null}
 
       <DialogPrimitive.Root open={confirmClearAll} onOpenChange={setConfirmClearAll}>

@@ -24,6 +24,7 @@ interface AnimeCardProps {
   completed?: boolean;
   actionMenu?: ReactNode;
   className?: string;
+  fullCardClickable?: boolean;
 }
 
 interface SeriesCardProps {
@@ -111,6 +112,7 @@ function AnimeFollowingCard({
   completed = false,
   actionMenu,
   className,
+  fullCardClickable = false,
 }: AnimeCardProps) {
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
@@ -136,14 +138,16 @@ function AnimeFollowingCard({
         <Badge variant="cover" className="absolute top-3 left-3">
           {completed ? ui.details.completedLabel : ui.anime.status[anime.status]}
         </Badge>
-        <button
-          type="button"
-          aria-label={ui.details.openFor(title)}
-          onClick={() => {
-            onOpenDetails(anime);
-          }}
-          className="absolute inset-0 z-10 cursor-pointer rounded-t-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        />
+        {fullCardClickable ? null : (
+          <button
+            type="button"
+            aria-label={ui.details.openFor(title)}
+            onClick={() => {
+              onOpenDetails(anime);
+            }}
+            className="absolute inset-0 z-10 cursor-pointer rounded-t-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        )}
       </div>
 
       <div className={cn("flex flex-1 flex-col p-4", gridLayout && "flex-none")}>
@@ -198,6 +202,16 @@ function AnimeFollowingCard({
         </div>
       </div>
 
+      {fullCardClickable ? (
+        <button
+          type="button"
+          aria-label={ui.details.openFor(title)}
+          onClick={() => {
+            onOpenDetails(anime);
+          }}
+          className="absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      ) : null}
       <FavoriteButton
         title={title}
         isFavorite={anime.isFavorite}

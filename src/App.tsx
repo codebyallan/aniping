@@ -7,6 +7,7 @@ import { DelayedPageSkeleton } from "@/components/PageSkeleton";
 import { PageTransition } from "@/components/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { WindowTitleBar } from "@/components/layout/WindowTitleBar";
+import { GlobalSearchBar } from "@/components/search/GlobalSearchBar";
 import { QuickSearchPalette } from "@/components/quick-search/QuickSearchPalette";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
@@ -39,10 +40,6 @@ const FollowingPage = lazy(async () => {
   const module = await import("@/pages/FollowingPage");
   return { default: module.FollowingPage };
 });
-const SearchPage = lazy(async () => {
-  const module = await import("@/pages/SearchPage");
-  return { default: module.SearchPage };
-});
 const DiscoverPage = lazy(async () => {
   const module = await import("@/pages/DiscoverPage");
   return { default: module.DiscoverPage };
@@ -59,9 +56,14 @@ const NotificationsPage = lazy(async () => {
   const module = await import("@/pages/NotificationsPage");
   return { default: module.NotificationsPage };
 });
+const DismissedRecommendationsPage = lazy(async () => {
+  const module = await import("@/pages/DismissedRecommendationsPage");
+  return { default: module.DismissedRecommendationsPage };
+});
 function App() {
   const [page, setPage] = useState<PageId>("home");
   const [updatesNavigationRequest, setUpdatesNavigationRequest] = useState(0);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
   const windowControls = useWindowControls();
   usePauseLoopsWhenHidden();
@@ -72,6 +74,10 @@ function App() {
   );
 
   function navigateToPage(nextPage: PageId): void {
+    if (nextPage === "search") {
+      setSearchOpen(true);
+      return;
+    }
     setUpdatesNavigationRequest(0);
     setPage(nextPage);
   }
@@ -169,27 +175,36 @@ function App() {
             hasUpdate={updaterController.hasUpdate}
             version={updaterController.context?.currentVersion ?? null}
           />
-          <ScrollArea
-            className="min-h-0 min-w-0 flex-1"
-            renderViewport={(content) => (
-              <m.main layoutScroll className="size-full overflow-y-auto">
-                {content}
-              </m.main>
-            )}
-          >
-            <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
-              <Suspense
-                fallback={
-                  <DelayedPageSkeleton
-                    key={page}
-                    page={page}
-                    hasUpcoming={hasUpcomingEpisodes}
-                    hasToWatch={hasPendingAnime}
-                    hasNotifications={notificationsController.notifications.length > 0}
-                  />
-                }
-              >
-                <PageTransition key={page}>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <GlobalSearchBar
+              open={searchOpen}
+              onOpenChange={setSearchOpen}
+              followedIds={followedIds}
+              watchedProgressById={watchedProgressById}
+              onFollow={followingController.follow}
+              onUnfollow={followingController.unfollow}
+            />
+            <ScrollArea
+              className="min-h-0 min-w-0 flex-1"
+              renderViewport={(content) => (
+                <m.main layoutScroll className="size-full overflow-y-auto">
+                  {content}
+                </m.main>
+              )}
+            >
+              <div className="mx-auto w-full max-w-[1320px] px-8 py-8 lg:px-10">
+                <Suspense
+                  fallback={
+                    <DelayedPageSkeleton
+                      key={page}
+                      page={page}
+                      hasUpcoming={hasUpcomingEpisodes}
+                      hasToWatch={hasPendingAnime}
+                      hasNotifications={notificationsController.notifications.length > 0}
+                    />
+                  }
+                >
+                  <PageTransition key={page}>
                   {page === "home" ? (
                     <HomePage
                       following={followingController.following}
@@ -198,11 +213,12 @@ function App() {
                       onRetry={() => {
                         void followingController.retry();
                       }}
-                      onBrowse={() => {
-                        setPage("search");
-                      }}
+                      onBrowse={() => navigateToPage("search")}
                       onViewAll={() => {
                         setPage("following");
+                      }}
+                      onViewSchedule={() => {
+                        setPage("schedule");
                       }}
                       onOpenDetails={setSelectedAnime}
                       onToggleFavorite={followingController.setFavorite}
@@ -222,9 +238,7 @@ function App() {
                       onRetryGroups={() => {
                         void seriesGroupsController.refresh();
                       }}
-                      onBrowse={() => {
-                        setPage("search");
-                      }}
+                      onBrowse={() => navigateToPage("search")}
                       onOpenDetails={setSelectedAnime}
                       onToggleFavorite={followingController.setFavorite}
                       onSaveGroups={seriesGroupsController.saveGroups}
@@ -239,18 +253,8 @@ function App() {
                       onRetryFollowing={() => {
                         void followingController.retry();
                       }}
-                      onBrowse={() => {
-                        setPage("search");
-                      }}
+                      onBrowse={() => navigateToPage("search")}
                       onOpenDetails={setSelectedAnime}
-                    />
-                  ) : null}
-                  {page === "search" ? (
-                    <SearchPage
-                      followedIds={followedIds}
-                      watchedProgressById={watchedProgressById}
-                      onFollow={followingController.follow}
-                      onUnfollow={followingController.unfollow}
                     />
                   ) : null}
                   {page === "completed" ? (
@@ -261,9 +265,7 @@ function App() {
                       onRetry={() => {
                         void followingController.retry();
                       }}
-                      onBrowse={() => {
-                        setPage("search");
-                      }}
+                      onBrowse={() => navigateToPage("search")}
                       onOpenDetails={setSelectedAnime}
                       onToggleFavorite={followingController.setFavorite}
                       onRemove={followingController.removeFromCompleted}
@@ -279,9 +281,7 @@ function App() {
                       onFollow={followingController.follow}
                       onUnfollow={followingController.unfollow}
                       onOpenDetails={setSelectedAnime}
-                      onBrowse={() => {
-                        setPage("search");
-                      }}
+                      onBrowse={() => navigateToPage("search")}
                     />
                   ) : null}
                   {page === "notifications" ? (
@@ -296,6 +296,9 @@ function App() {
                       controller={settingsController}
                       updatesController={updaterController}
                       updatesNavigationRequest={updatesNavigationRequest}
+                      onOpenDismissedRecommendations={() => {
+                        setPage("dismissedRecommendations");
+                      }}
                       onImported={async () => {
                         await Promise.all([
                           settingsController.refresh(),
@@ -305,10 +308,18 @@ function App() {
                       }}
                     />
                   ) : null}
-                </PageTransition>
-              </Suspense>
-            </div>
-          </ScrollArea>
+                  {page === "dismissedRecommendations" ? (
+                    <DismissedRecommendationsPage
+                      onBack={() => {
+                        setPage("settings");
+                      }}
+                    />
+                  ) : null}
+                  </PageTransition>
+                </Suspense>
+              </div>
+            </ScrollArea>
+          </div>
         </div>
 
         <QuickSearchPalette

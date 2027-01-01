@@ -32,7 +32,7 @@ export function UpcomingCard({ anime, nowMs, onOpenDetails, onToggleFavorite }: 
     anime.nextEpisodeNumber !== null ? ui.anime.nextEpisode(anime.nextEpisodeNumber) : ui.anime.status[anime.status];
 
   return (
-    <article className="anime-card group relative flex h-[332px] w-[318px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
+    <article className="anime-card group relative flex h-[332px] w-full min-w-0 flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
       <div className="anime-card__cover relative h-[136px] w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
         <CoverImage src={imageUrl} fallbackIcon={Tv2} fallbackClassName="size-8" />
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />

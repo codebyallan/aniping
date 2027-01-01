@@ -32,7 +32,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Início" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Acompanhando" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Agenda" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buscar" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Descobrir" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Concluídos" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Configurações" })).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Following" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Schedule" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Search" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Discover" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Completed" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
@@ -62,7 +62,7 @@ describe("Sidebar", () => {
     const navLabels = screen
       .getAllByRole("button")
       .map((button) => button.textContent?.trim() ?? "");
-    expect(navLabels.indexOf("Discover")).toBe(navLabels.indexOf("Search") + 1);
+    expect(navLabels.indexOf("Discover")).toBeGreaterThan(navLabels.indexOf("Schedule"));
   });
   it("collapses and expands with the logo toggle button and persists the state", async () => {
     const user = userEvent.setup();
@@ -87,7 +87,7 @@ describe("Sidebar", () => {
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("min-w-0", "flex-1", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
     expect(footerText).toHaveClass("whitespace-nowrap");
-    expect(screen.getAllByRole("button")).toHaveLength(9);
+    expect(screen.getAllByRole("button")).toHaveLength(8);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
@@ -111,7 +111,7 @@ describe("Sidebar", () => {
 
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(9);
+    expect(screen.getAllByRole("button")).toHaveLength(8);
     expect(screen.getByText(ui.app.tagline)).toBe(tagline);
     expect(brandTextBlock).toHaveAttribute("aria-hidden", "true");
     expect(brandTextBlock).toHaveClass("opacity-0", "pointer-events-none");
@@ -121,7 +121,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: ui.nav.home })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.following })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.schedule })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ui.nav.search })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.nav.search })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.discover })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.completed })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ui.nav.updates })).not.toBeInTheDocument();
@@ -245,18 +245,18 @@ describe("Sidebar", () => {
     await user.unhover(expandButton);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
-    const searchButton = screen.getByRole("button", { name: ui.nav.search });
+    const searchButton = screen.getByRole("button", { name: ui.sidebar.quickSearchTooltip });
     await user.hover(searchButton);
 
     const tooltip = screen.getByRole("tooltip");
-    expect(tooltip).toHaveTextContent(ui.nav.search);
+    expect(tooltip).toHaveTextContent(ui.sidebar.quickSearchTooltip);
     expect(searchButton).toHaveAttribute("aria-describedby", tooltip.id);
 
     await user.unhover(searchButton);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
     fireEvent.focus(searchButton);
-    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.nav.search);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.sidebar.quickSearchTooltip);
 
     fireEvent.keyDown(searchButton, { key: "Escape" });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();

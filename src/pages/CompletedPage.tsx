@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { CompletedCard } from "@/components/completed/CompletedCard";
+import { DateRangeFilter } from "@/components/DateRangeFilter";
+import { PaginationControls } from "@/components/PaginationControls";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CompletedContentSkeleton } from "@/components/skeletons/CompletedPageSkeleton";
 import { EmptyState, ErrorState } from "@/components/StateMessage";
@@ -10,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ui } from "@/i18n";
 import { filterFollowedAnime } from "@/lib/quickSearch";
+import { isWithinDateRange, type DateRange } from "@/lib/dateRange";
 import type { Anime } from "@/types/domain";
 
 interface CompletedPageProps {
@@ -24,6 +27,7 @@ interface CompletedPageProps {
 }
 
 const COMPLETED_SEARCH_INPUT_ID = "completed-search-input";
+const PAGE_SIZE = 12;
 
 export function CompletedPage({
   completed,
@@ -36,6 +40,8 @@ export function CompletedPage({
   onRemove,
 }: CompletedPageProps) {
   const [query, setQuery] = useState("");
+  const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
+  const [page, setPage] = useState(1);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set());
   const mountedRef = useRef(true);
 
@@ -56,7 +62,17 @@ export function CompletedPage({
     [completed],
   );
   const term = query.trim();
-  const visible = useMemo(() => filterFollowedAnime(sorted, query), [sorted, query]);
+  const visible = useMemo(
+    () =>
+      filterFollowedAnime(
+        sorted.filter((anime) => isWithinDateRange(anime.completedAt ?? 0, dateRange)),
+        query,
+      ),
+    [sorted, query, dateRange],
+  );
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visiblePage = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const handleRemove = useCallback(
     async (id: number): Promise<void> => {
@@ -127,6 +143,7 @@ export function CompletedPage({
               type="search"
               value={query}
               onChange={(event) => {
+                setPage(1);
                 setQuery(event.target.value);
               }}
               placeholder={ui.completed.searchPlaceholder}
@@ -151,6 +168,17 @@ export function CompletedPage({
             ) : null}
           </form>
 
+          <fieldset className="mb-5">
+            <legend className="mb-1 text-xs text-muted-foreground">{ui.completed.completedDateRange}</legend>
+            <DateRangeFilter
+              value={dateRange}
+              onChange={(value) => {
+                setPage(1);
+                setDateRange(value);
+              }}
+            />
+          </fieldset>
+
           <p
             role="status"
             aria-live="polite"
@@ -163,8 +191,8 @@ export function CompletedPage({
             <EmptyState
               icon={SearchX}
               animation="search"
-              title={ui.completed.noResultsTitle}
-              description={ui.completed.noResultsDescription(term)}
+              title={term.length > 0 ? ui.completed.noResultsTitle : ui.completed.noFilterTitle}
+              description={term.length > 0 ? ui.completed.noResultsDescription(term) : ui.completed.noFilterResults}
               action={
                 <Button
                   type="button"
@@ -172,16 +200,18 @@ export function CompletedPage({
                   size="sm"
                   onClick={() => {
                     setQuery("");
+                    setDateRange({ from: "", to: "" });
+                    setPage(1);
                   }}
                 >
-                  {ui.completed.clearSearch}
+                  {ui.completed.clearFilters}
                 </Button>
               }
             />
           ) : (
             <section aria-label={ui.completed.listLabel}>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {visible.map((anime) => (
+                {visiblePage.map((anime) => (
                   <CompletedCard
                     key={anime.id}
                     anime={anime}
@@ -194,6 +224,14 @@ export function CompletedPage({
               </div>
             </section>
           )}
+          {visible.length > 0 ? (
+            <PaginationControls
+              page={currentPage}
+              pageSize={PAGE_SIZE}
+              totalItems={visible.length}
+              onPageChange={setPage}
+            />
+          ) : null}
         </>
       ) : null}
 

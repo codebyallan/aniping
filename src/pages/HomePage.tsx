@@ -1,8 +1,6 @@
 import { CalendarClock, RefreshCw, Search, Tv2 } from "lucide-react";
-import * as m from "motion/react-m";
 import { useMemo } from "react";
 
-import { Carousel } from "@/components/home/Carousel";
 import { FollowingCard } from "@/components/home/FollowingCard";
 import { UpcomingCard, type UpcomingAnime } from "@/components/home/UpcomingCard";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -12,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/useNow";
 import { ui } from "@/i18n";
 import { getHomeToWatchAnime, getPendingEpisodeCount } from "@/lib/home";
-import { motionSpring } from "@/lib/motion";
 import type { Anime } from "@/types/domain";
 
 interface HomePageProps {
@@ -22,11 +19,12 @@ interface HomePageProps {
   onRetry: () => void;
   onBrowse: () => void;
   onViewAll: () => void;
+  onViewSchedule?: () => void;
   onOpenDetails: (anime: Anime) => void;
   onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
 }
 
-const CARD_LAYOUT_TRANSITION = motionSpring();
+const PREVIEW_LIMIT = 4;
 
 export function HomePage({
   following,
@@ -35,6 +33,7 @@ export function HomePage({
   onRetry,
   onBrowse,
   onViewAll,
+  onViewSchedule,
   onOpenDetails,
   onToggleFavorite,
 }: HomePageProps) {
@@ -53,6 +52,8 @@ export function HomePage({
   );
   const toWatch = useMemo(() => getHomeToWatchAnime(following), [following]);
   const pendingEpisodeCount = useMemo(() => getPendingEpisodeCount(following), [following]);
+  const upcomingPreview = upcoming.slice(0, PREVIEW_LIMIT);
+  const toWatchPreview = toWatch.slice(0, PREVIEW_LIMIT);
 
   return (
     <div>
@@ -84,81 +85,96 @@ export function HomePage({
             </div>
           ) : null}
 
-          <Carousel
-            title={ui.home.upcomingTitle}
-            subtitle={ui.home.upcomingSubtitle}
-            countLabel={ui.home.upcomingCount(upcoming.length)}
-            ariaLabel={ui.home.carouselLabelUpcoming}
-            prevLabel={ui.home.previous}
-            nextLabel={ui.home.next}
-            itemCount={upcoming.length}
-            empty={
-              <EmptyState
-                icon={CalendarClock}
-                animation="calendar"
-                title={ui.home.upcomingEmptyTitle}
-                description={ui.home.upcomingEmptyDescription}
-              />
-            }
-          >
-            {upcoming.map((anime) => (
-              <li key={anime.id} className="snap-start">
-                <UpcomingCard
-                  anime={anime}
-                  nowMs={nowMs}
-                  onOpenDetails={onOpenDetails}
-                  onToggleFavorite={onToggleFavorite}
-                />
-              </li>
-            ))}
-          </Carousel>
-
-          <Carousel
-            title={ui.home.toWatchTitle}
-            subtitle={ui.home.toWatchSubtitle}
-            countLabel={ui.home.toWatchCount(pendingEpisodeCount)}
-            ariaLabel={ui.home.carouselLabelToWatch}
-            prevLabel={ui.home.previous}
-            nextLabel={ui.home.next}
-            itemCount={toWatch.length}
-            headerAction={
-              following.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={onViewAll}
-                >
-                  {ui.home.seeAll}
-                </Button>
-              ) : null
-            }
-            empty={
-              <EmptyState
-                icon={Tv2}
-                animation="tv"
-                title={ui.home.toWatchEmptyTitle}
-                description={ui.home.toWatchEmptyDescription}
-                action={following.length === 0 ? (
-                  <Button type="button" onClick={onBrowse}>
-                    <Search aria-hidden="true" />
-                    {ui.following.browseAction}
+          <div className="grid items-start gap-5 lg:grid-cols-12">
+            <section
+              aria-label={ui.home.carouselLabelUpcoming}
+              className="rounded-3xl border border-white/[0.08] bg-gradient-to-br from-primary/[0.08] via-card/70 to-card/50 p-4 shadow-[0_24px_70px_-45px_rgba(240,108,168,0.5)] sm:p-5 lg:col-span-7"
+            >
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">
+                    {ui.home.upcomingCount(upcoming.length)}
+                  </p>
+                  <h2 className="mt-1 text-lg font-bold text-foreground">{ui.home.upcomingTitle}</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">{ui.home.upcomingSubtitle}</p>
+                </div>
+                {onViewSchedule === undefined ? null : (
+                  <Button type="button" variant="outline" size="sm" onClick={onViewSchedule}>
+                    {ui.home.upcomingViewAll}
                   </Button>
-                ) : undefined}
-              />
-            }
-          >
-            {toWatch.map((anime) => (
-              <m.li key={anime.id} layout="position" transition={CARD_LAYOUT_TRANSITION} className="snap-start">
-                <FollowingCard
-                  anime={anime}
-                  nowMs={nowMs}
-                  onOpenDetails={onOpenDetails}
-                  onToggleFavorite={onToggleFavorite}
+                )}
+              </div>
+              {upcomingPreview.length === 0 ? (
+                <EmptyState
+                  icon={CalendarClock}
+                  animation="calendar"
+                  title={ui.home.upcomingEmptyTitle}
+                  description={ui.home.upcomingEmptyDescription}
                 />
-              </m.li>
-            ))}
-          </Carousel>
+              ) : (
+                <ul aria-label={ui.home.carouselLabelUpcoming} className="grid gap-3 sm:grid-cols-2">
+                  {upcomingPreview.map((anime) => (
+                    <li key={anime.id} className="min-w-0">
+                      <UpcomingCard
+                        anime={anime}
+                        nowMs={nowMs}
+                        onOpenDetails={onOpenDetails}
+                        onToggleFavorite={onToggleFavorite}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section
+              aria-label={ui.home.carouselLabelToWatch}
+              className="rounded-3xl border border-white/[0.08] bg-gradient-to-br from-[#322342]/90 to-card/60 p-4 shadow-[0_24px_70px_-48px_rgba(124,92,255,0.45)] sm:p-5 lg:col-span-5"
+            >
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">
+                    {ui.home.toWatchCount(pendingEpisodeCount)}
+                  </p>
+                  <h2 className="mt-1 text-lg font-bold text-foreground">{ui.home.toWatchTitle}</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">{ui.home.toWatchSubtitle}</p>
+                </div>
+                {following.length > 0 ? (
+                  <Button type="button" variant="outline" size="sm" onClick={onViewAll}>
+                    {ui.home.seeAll}
+                  </Button>
+                ) : null}
+              </div>
+              {toWatchPreview.length === 0 ? (
+                <EmptyState
+                  icon={Tv2}
+                  animation="tv"
+                  title={ui.home.toWatchEmptyTitle}
+                  description={ui.home.toWatchEmptyDescription}
+                  action={following.length === 0 ? (
+                    <Button type="button" onClick={onBrowse}>
+                      <Search aria-hidden="true" />
+                      {ui.following.browseAction}
+                    </Button>
+                  ) : undefined}
+                />
+              ) : (
+                <ul aria-label={ui.home.carouselLabelToWatch} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                  {toWatchPreview.map((anime) => (
+                    <li key={anime.id} className="min-w-0">
+                      <FollowingCard
+                        anime={anime}
+                        nowMs={nowMs}
+                        layout="grid"
+                        onOpenDetails={onOpenDetails}
+                        onToggleFavorite={onToggleFavorite}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
         </>
       ) : null}
     </div>

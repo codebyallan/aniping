@@ -97,7 +97,6 @@ export function Sidebar({
     { id: "home", label: ui.nav.home, icon: House },
     { id: "following", label: ui.nav.following, icon: Tv2 },
     { id: "schedule", label: ui.nav.schedule, icon: CalendarDays },
-    { id: "search", label: ui.nav.search, icon: Search },
     { id: "discover", label: ui.nav.discover, icon: Compass },
     { id: "completed", label: ui.nav.completed, icon: CheckCircle2 },
   ];
@@ -255,7 +254,11 @@ export function Sidebar({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={hasUpdate ? ui.nav.settingsUpdateAvailable : ui.nav.settings}
-                aria-current={currentPage === "settings" ? "page" : undefined}
+                aria-current={
+                  currentPage === "settings" || currentPage === "dismissedRecommendations"
+                    ? "page"
+                    : undefined
+                }
                 onClick={() => {
                   onNavigate("settings");
                 }}

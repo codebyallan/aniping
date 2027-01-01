@@ -1,5 +1,5 @@
 import { Loader2, Search, SearchX, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -8,6 +8,13 @@ import { SearchResultCard } from "@/components/search/SearchResultCard";
 import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAnimeSearch } from "@/hooks/useAnimeSearch";
 import { ui } from "@/i18n";
 import type { AnimeMetadata } from "@/types/domain";
@@ -24,6 +31,7 @@ const SEARCH_INPUT_ID = "anime-search-input";
 export function SearchPage({ followedIds, watchedProgressById, onFollow, onUnfollow }: SearchPageProps) {
   const search = useAnimeSearch();
   const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set());
+  const [selectedYear, setSelectedYear] = useState("all");
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -44,6 +52,11 @@ export function SearchPage({ followedIds, watchedProgressById, onFollow, onUnfol
       return next;
     });
   }, []);
+
+  function setSearchQuery(value: string): void {
+    setSelectedYear("all");
+    search.setQuery(value);
+  }
 
   const handleFollow = useCallback(
     (anime: AnimeMetadata) => {
@@ -80,6 +93,19 @@ export function SearchPage({ followedIds, watchedProgressById, onFollow, onUnfol
   );
 
   const term = search.query.trim();
+  const years = useMemo(
+    () =>
+      [...new Set(search.results.flatMap((anime) => (anime.seasonYear === null ? [] : [anime.seasonYear])))]
+        .sort((first, second) => second - first),
+    [search.results],
+  );
+  const visibleResults = useMemo(
+    () =>
+      selectedYear === "all"
+        ? search.results
+        : search.results.filter((anime) => anime.seasonYear === Number(selectedYear)),
+    [search.results, selectedYear],
+  );
   const hasResults = search.results.length > 0;
   // Between a keystroke and the debounced request the stored term is still the old one.
   const showLoading = term.length > 0 && (search.loading || search.searchedTerm !== term);
@@ -108,7 +134,7 @@ export function SearchPage({ followedIds, watchedProgressById, onFollow, onUnfol
           type="search"
           value={search.query}
           onChange={(event) => {
-            search.setQuery(event.target.value);
+            setSearchQuery(event.target.value);
           }}
           placeholder={ui.search.placeholder}
           autoComplete="off"
@@ -123,7 +149,7 @@ export function SearchPage({ followedIds, watchedProgressById, onFollow, onUnfol
             size="icon-sm"
             aria-label={ui.search.clear}
             onClick={() => {
-              search.setQuery("");
+              setSearchQuery("");
             }}
             className="absolute top-1/2 right-2 -translate-y-1/2"
           >
@@ -162,12 +188,37 @@ export function SearchPage({ followedIds, watchedProgressById, onFollow, onUnfol
 
       {settled && hasResults ? (
         <section aria-label={ui.search.resultsLabel}>
-          <p role="status" aria-live="polite" className="mb-3 text-xs font-medium text-muted-foreground">
-            {ui.search.resultsCount(search.results.length)}
-          </p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p role="status" aria-live="polite" className="text-xs font-medium text-muted-foreground">
+              {ui.search.resultsCount(visibleResults.length)}
+            </p>
+            <div className="flex items-center gap-2">
+              <label htmlFor="search-release-year" className="text-xs text-muted-foreground">
+                {ui.search.yearFilterLabel}
+              </label>
+              <Select value={selectedYear} onValueChange={setSelectedYear}>
+                <SelectTrigger id="search-release-year" className="h-9 w-36 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{ui.search.anyYear}</SelectItem>
+                  {years.map((year) => (
+                    <SelectItem key={year} value={String(year)}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
-          <div className="grid gap-4 xl:grid-cols-2">
-            {search.results.map((anime) => (
+          {visibleResults.length === 0 ? (
+            <p role="status" className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-6 text-center text-sm text-muted-foreground">
+              {ui.search.noYearResults}
+            </p>
+          ) : (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {visibleResults.map((anime) => (
               <SearchResultCard
                 key={anime.id}
                 anime={anime}
@@ -177,8 +228,9 @@ export function SearchPage({ followedIds, watchedProgressById, onFollow, onUnfol
                 onFollow={handleFollow}
                 onUnfollow={handleUnfollow}
               />
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {search.loadMoreError ? (
             <div

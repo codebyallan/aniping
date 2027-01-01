@@ -337,31 +337,22 @@ describe("SettingsPage", () => {
     expect(importMock).not.toHaveBeenCalled();
   });
 
-  it("lists dismissed recommendations and restores one", async () => {
+  it("links to the dismissed recommendations history instead of rendering the full list inline", async () => {
     const user = userEvent.setup();
-    const dismissed = {
-      animeId: 154587,
-      titleRomaji: "Sousou no Frieren",
-      titleEnglish: "Frieren: Beyond Journey's End",
-      dismissedAt: 1_700_000_000,
-    };
-    listDismissedMock.mockResolvedValueOnce([dismissed]);
     const { controller } = makeController();
-    render(<SettingsPage controller={controller} onImported={vi.fn().mockResolvedValue(undefined)} />);
-
-    expect(await screen.findByText("Frieren: Beyond Journey's End")).toBeInTheDocument();
-    expect(screen.getByText("Sousou no Frieren")).toBeInTheDocument();
-    await user.click(
-      screen.getByRole("button", {
-        name: ui.settings.dismissed.restore("Frieren: Beyond Journey's End"),
-      }),
+    const onOpenDismissedRecommendations = vi.fn();
+    render(
+      <SettingsPage
+        controller={controller}
+        onImported={vi.fn().mockResolvedValue(undefined)}
+        onOpenDismissedRecommendations={onOpenDismissedRecommendations}
+      />,
     );
 
-    await waitFor(() => {
-      expect(restoreDismissedMock).toHaveBeenCalledWith(154587);
-    });
-    expect(await screen.findByText(ui.settings.dismissed.empty)).toBeInTheDocument();
-    expect(listDismissedMock).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole("button", { name: ui.settings.dismissed.openHistory }));
+    expect(onOpenDismissedRecommendations).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("list", { name: ui.settings.dismissed.listLabel })).not.toBeInTheDocument();
+    expect(listDismissedMock).not.toHaveBeenCalled();
   });
 
   it("shows a load error with retry", async () => {

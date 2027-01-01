@@ -156,7 +156,7 @@ describe("CompletedPage", () => {
     expect(screen.getByText(ui.completed.noResultsTitle)).toBeInTheDocument();
     const empty = screen.getByText(ui.completed.noResultsTitle).closest("div");
     expect(empty).not.toBeNull();
-    await user.click(within(empty as HTMLElement).getByRole("button", { name: ui.completed.clearSearch }));
+    await user.click(within(empty as HTMLElement).getByRole("button", { name: ui.completed.clearFilters }));
     expect(screen.getByText("One Piece")).toBeInTheDocument();
     expect(screen.getByText("Frieren: Beyond Journey's End")).toBeInTheDocument();
   });
