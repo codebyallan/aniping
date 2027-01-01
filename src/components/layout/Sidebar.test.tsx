@@ -137,8 +137,8 @@ describe("Sidebar", () => {
     expect(brandTextBlock).toHaveClass("w-[155px]", "shrink-0", "opacity-100", "motion-reduce:transition-none");
     expect(footerWrapper).not.toBeNull();
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
-    expect(footerWrapper).toHaveClass("shrink-0", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
-    expect(footerText).toHaveClass("w-[199px]", "whitespace-nowrap");
+    expect(footerWrapper).toHaveClass("min-w-0", "flex-1", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
+    expect(footerText).toHaveClass("whitespace-nowrap");
     expect(screen.getAllByRole("button")).toHaveLength(10);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
@@ -178,8 +178,13 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: ui.nav.discover })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.completed })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ui.nav.settings })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ui.nav.updates })).not.toBeInTheDocument();
+    const collapsedSettingsButton = screen.getByRole("button", { name: ui.nav.settings });
+    expect(collapsedSettingsButton).toBeVisible();
+    await user.hover(collapsedSettingsButton);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.nav.settings);
+    expect(screen.getByRole("tooltip")).toHaveAttribute("data-side", "right");
+    await user.unhover(collapsedSettingsButton);
 
     const expandButton = screen.getByRole("button", { name: ui.sidebar.expand });
     expect(expandButton).toHaveAttribute("aria-expanded", "false");
@@ -343,6 +348,22 @@ describe("Sidebar", () => {
     );
     expect(screen.getByRole("button", { name: ui.nav.settings })).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: ui.nav.updateAvailable })).not.toBeInTheDocument();
+  });
+
+  it("opens Settings from the footer gear", async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    render(
+      <Sidebar
+        currentPage="home"
+        onNavigate={onNavigate}
+        onOpenQuickSearch={() => undefined}
+        unreadCount={0}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: ui.nav.settings }));
+    expect(onNavigate).toHaveBeenCalledWith("settings");
   });
 
   it("handles localStorage errors gracefully", async () => {

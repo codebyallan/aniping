@@ -41,6 +41,7 @@ AniList, get notified when new episodes air, and open available streaming links.
 - Export and import validated JSON backups (up to 5 MiB, versions 1–14 supported).
 - Use a theme-matched custom title bar with minimize, maximize/restore, close, and drag controls.
 - Collapse the sidebar into an icon-only rail (click the logo or press `Ctrl+B`).
+- Open **Settings** from the gear beside the version in the sidebar footer; the gear remains available when the sidebar is collapsed and shows an update dot when a new version is available.
 - Open the quick search command palette from any page with `Ctrl+K` (or the sidebar **Quick search** button): filter followed anime locally (ignoring case and accents, including alternative titles), search AniList from 3 characters (debounced, adult titles excluded, rate-limited, and cancellable), follow directly with a **Following** state, open anime details with `Enter`, jump to any page, or trigger **Check now**, with loading, empty, and offline states.
 - Keep AniPing running in the system tray when the window is closed.
 

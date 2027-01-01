@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { getLanguage, subscribeToLanguage, ui } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -113,7 +114,6 @@ export function Sidebar({
     { id: "discover", label: ui.nav.discover, icon: Compass },
     { id: "completed", label: ui.nav.completed, icon: CheckCircle2 },
     { id: "notifications", label: ui.nav.notifications, icon: Bell },
-    { id: "settings", label: ui.nav.settings, icon: Settings },
   ];
 
   const toggleLabel = collapsed ? ui.sidebar.expand : ui.sidebar.collapse;
@@ -276,15 +276,50 @@ export function Sidebar({
         </nav>
 
         <div
-          aria-hidden={collapsed || undefined}
           className={cn(
-            "motion-opacity mt-auto shrink-0 overflow-hidden px-5 pb-5 motion-reduce:transition-none",
-            collapsed ? "pointer-events-none opacity-0" : "opacity-100",
+            "mt-auto flex shrink-0 items-center gap-2 pb-5",
+            collapsed ? "justify-center px-3" : "px-3",
           )}
         >
-          <div className="w-[199px] truncate whitespace-nowrap rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-[11px] text-muted-foreground">
-            {ui.sidebar.footer(version)}
+          <div
+            aria-hidden={collapsed || undefined}
+            className={cn(
+              "motion-opacity min-w-0 flex-1 overflow-hidden motion-reduce:transition-none",
+              collapsed ? "pointer-events-none opacity-0" : "opacity-100",
+            )}
+          >
+            <div className="truncate whitespace-nowrap rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-[11px] text-muted-foreground">
+              {ui.sidebar.footer(version)}
+            </div>
           </div>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={hasUpdate ? ui.nav.settingsUpdateAvailable : ui.nav.settings}
+                aria-current={currentPage === "settings" ? "page" : undefined}
+                onClick={() => {
+                  onNavigate("settings");
+                }}
+                className={cn(
+                  "relative",
+                  currentPage === "settings" && "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary",
+                )}
+              >
+                <Settings aria-hidden="true" />
+                {hasUpdate ? (
+                  <span
+                    role="status"
+                    aria-label={ui.nav.updateAvailable}
+                    className="absolute top-1 right-1 size-2 rounded-full bg-primary shadow-[0_0_10px_rgba(240,108,168,0.8)]"
+                  />
+                ) : null}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{ui.nav.settings}</TooltipContent>
+          </Tooltip>
         </div>
       </aside>
     </TooltipProvider>
