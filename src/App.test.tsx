@@ -183,7 +183,7 @@ describe("App shell", () => {
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
   });
 
-  it("shows the runtime version, navigates to updates and marks available updates", async () => {
+  it("shows the runtime version and opens available updates in Settings", async () => {
     useUpdaterMock.mockReturnValue(
       makeUpdaterController({
         hasUpdate: true,
@@ -201,18 +201,31 @@ describe("App shell", () => {
     render(<App />);
 
     expect(await screen.findByText(ui.sidebar.footer("0.2.1"))).toBeInTheDocument();
-    const updatesButton = screen.getByRole("button", { name: ui.nav.updatesAvailable });
-    await user.click(updatesButton);
-    expect(updatesButton).toHaveAttribute("aria-current", "page");
+    const settingsButton = screen.getByRole("button", { name: ui.nav.settingsUpdateAvailable });
+    expect(screen.getByRole("status", { name: ui.nav.updateAvailable })).toBeInTheDocument();
+
+    await user.keyboard("{Control>}k{/Control}");
+    const quickSearch = await screen.findByPlaceholderText(ui.quickSearch.placeholder);
+    await user.type(quickSearch, "updates");
+    await user.click(screen.getByText(ui.quickSearch.actions.goTo(ui.pages.updates.title)));
+
+    expect(settingsButton).toHaveAttribute("aria-current", "page");
     expect(
       await screen.findByRole(
         "heading",
-        { level: 1, name: ui.pages.updates.title },
+        { level: 2, name: ui.pages.updates.title },
         { timeout: 10000 },
       ),
     ).toBeInTheDocument();
     expect(await screen.findByText(ui.updates.formats.deb)).toBeInTheDocument();
     expect(screen.getByText("0.2.1")).toBeInTheDocument();
+    expect(document.getElementById("settings-updates")).toBeInTheDocument();
+    await user.keyboard("{Control>}k{/Control}");
+    const quickSearchAgain = await screen.findByPlaceholderText(ui.quickSearch.placeholder);
+    await user.type(quickSearchAgain, "updates");
+    await user.click(screen.getByText(ui.quickSearch.actions.goTo(ui.pages.updates.title)));
+    expect(await screen.findByRole("heading", { level: 2, name: ui.pages.updates.title })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.updates.checkAction })).toBeInTheDocument();
   });
 
   it("opens the details sheet from a home card and closes it again", async () => {

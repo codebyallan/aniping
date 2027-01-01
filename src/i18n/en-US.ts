@@ -20,6 +20,7 @@ export const enUS = {
     updateAvailable: "Update available",
     updatesAvailable: "Updates, update available",
     settings: "Settings",
+    settingsUpdateAvailable: "Settings, update available",
   },
   sidebar: {
     footer: (version: string | null) => (version === null ? "Desktop" : `Desktop • v${version}`),

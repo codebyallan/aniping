@@ -37,8 +37,8 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Descobrir" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Concluídos" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notificações/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Atualizações" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Configurações" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Atualizações" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Recolher menu" })).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -55,8 +55,8 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Discover" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Completed" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Updates" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Updates" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Collapse menu" })).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -139,7 +139,7 @@ describe("Sidebar", () => {
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("shrink-0", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
     expect(footerText).toHaveClass("w-[199px]", "whitespace-nowrap");
-    expect(screen.getAllByRole("button")).toHaveLength(11);
+    expect(screen.getAllByRole("button")).toHaveLength(10);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
@@ -163,7 +163,7 @@ describe("Sidebar", () => {
 
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(11);
+    expect(screen.getAllByRole("button")).toHaveLength(10);
     expect(screen.getByText(ui.app.tagline)).toBe(tagline);
     expect(brandTextBlock).toHaveAttribute("aria-hidden", "true");
     expect(brandTextBlock).toHaveClass("opacity-0", "pointer-events-none");
@@ -179,7 +179,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: ui.nav.completed })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Notifications/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ui.nav.settings })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ui.nav.updates })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.nav.updates })).not.toBeInTheDocument();
 
     const expandButton = screen.getByRole("button", { name: ui.sidebar.expand });
     expect(expandButton).toHaveAttribute("aria-expanded", "false");
@@ -315,10 +315,10 @@ describe("Sidebar", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("shows the runtime version and an accessible update indicator", () => {
+  it("shows the runtime version and marks Settings when an update is available", () => {
     const { rerender } = render(
       <Sidebar
-        currentPage="updates"
+        currentPage="settings"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
         unreadCount={0}
@@ -328,20 +328,20 @@ describe("Sidebar", () => {
     );
 
     expect(screen.getByText(ui.sidebar.footer("0.2.2"))).toBeInTheDocument();
-    const updatesButton = screen.getByRole("button", { name: ui.nav.updatesAvailable });
-    expect(updatesButton).toHaveAttribute("aria-current", "page");
+    const settingsButton = screen.getByRole("button", { name: ui.nav.settingsUpdateAvailable });
+    expect(settingsButton).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("status", { name: ui.nav.updateAvailable })).toBeInTheDocument();
 
     rerender(
       <Sidebar
-        currentPage="updates"
+        currentPage="settings"
         onNavigate={() => undefined}
         onOpenQuickSearch={() => undefined}
         unreadCount={0}
         version="0.2.2"
       />,
     );
-    expect(screen.getByRole("button", { name: ui.nav.updates })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ui.nav.settings })).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: ui.nav.updateAvailable })).not.toBeInTheDocument();
   });
 

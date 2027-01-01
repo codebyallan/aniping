@@ -23,6 +23,7 @@ import { isSafeHttpsUrl } from "@/services/url";
 
 interface UpdatesPageProps {
   controller: UpdaterController;
+  embedded?: boolean;
 }
 
 function installKindLabel(kind: InstallKind): string {
@@ -115,7 +116,7 @@ function UpdatesCheckingState() {
   );
 }
 
-export function UpdatesPage({ controller }: UpdatesPageProps) {
+export function UpdatesPage({ controller, embedded = false }: UpdatesPageProps) {
   const {
     context,
     contextLoading,
@@ -162,27 +163,45 @@ export function UpdatesPage({ controller }: UpdatesPageProps) {
     }
   }
 
-  return (
-    <div>
-      <PageHeader
-        title={ui.pages.updates.title}
-        subtitle={ui.pages.updates.subtitle}
-        actions={
-          <Button
-            type="button"
-            variant="outline"
-            disabled={contextLoading || contextError || checkBusy}
-            aria-busy={phase === "checking"}
-            onClick={() => {
-              void controller.checkNow();
-            }}
-          >
-            <RefreshCw aria-hidden="true" />
-            {ui.updates.checkAction}
-          </Button>
-        }
-      />
+  const checkAction = (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={contextLoading || contextError || checkBusy}
+      aria-busy={phase === "checking"}
+      onClick={() => {
+        void controller.checkNow();
+      }}
+    >
+      <RefreshCw aria-hidden="true" />
+      {ui.updates.checkAction}
+    </Button>
+  );
 
+  return (
+    <section
+      id={embedded ? "settings-updates" : undefined}
+      aria-labelledby={embedded ? "settings-updates-heading" : undefined}
+    >
+      {embedded ? (
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h2 id="settings-updates-heading" className="text-2xl font-bold tracking-tight text-foreground">
+              {ui.pages.updates.title}
+            </h2>
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              {ui.pages.updates.subtitle}
+            </p>
+          </div>
+          {checkAction}
+        </div>
+      ) : (
+        <PageHeader
+          title={ui.pages.updates.title}
+          subtitle={ui.pages.updates.subtitle}
+          actions={checkAction}
+        />
+      )}
       {contextLoading ? (
         <UpdatesContentSkeleton hasUpdate={check?.available === true} />
       ) : null}
@@ -464,6 +483,6 @@ export function UpdatesPage({ controller }: UpdatesPageProps) {
           ) : null}
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

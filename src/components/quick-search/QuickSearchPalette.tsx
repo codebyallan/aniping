@@ -50,6 +50,7 @@ interface QuickSearchPaletteProps {
   checkingEpisodes: boolean;
   onOpenDetails: (anime: Anime) => void;
   onNavigate: (page: PageId) => void;
+  onNavigateToUpdates: () => void;
   onFollow: (anime: AnimeMetadata) => Promise<void>;
   onCheckNow: () => Promise<void>;
 }
@@ -65,6 +66,7 @@ export function QuickSearchPalette({
   checkingEpisodes,
   onOpenDetails,
   onNavigate,
+  onNavigateToUpdates,
   onFollow,
   onCheckNow,
 }: QuickSearchPaletteProps) {
@@ -225,11 +227,11 @@ export function QuickSearchPalette({
       },
       {
         id: "action-updates",
-        label: ui.quickSearch.actions.goTo(ui.nav.updates),
+        label: ui.quickSearch.actions.goTo(ui.pages.updates.title),
         keywords: ["updates", "atualizacoes", "version", "versao"],
         icon: Download,
         onSelect: () => {
-          onNavigate("updates");
+          onNavigateToUpdates();
           handleOpenChange(false);
         },
       },
@@ -244,7 +246,7 @@ export function QuickSearchPalette({
         },
       },
     ],
-    [checkingEpisodes, handleOpenChange, onCheckNow, onNavigate],
+    [checkingEpisodes, handleOpenChange, onCheckNow, onNavigate, onNavigateToUpdates],
   );
 
   const matchedActions = useMemo(

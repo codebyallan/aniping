@@ -18,6 +18,7 @@ export const ptBR = {
     updateAvailable: "Atualização disponível",
     updatesAvailable: "Atualizações, atualização disponível",
     settings: "Configurações",
+    settingsUpdateAvailable: "Configurações, atualização disponível",
   },
   sidebar: {
     footer: (version: string | null) => (version === null ? "Desktop" : `Desktop • v${version}`),

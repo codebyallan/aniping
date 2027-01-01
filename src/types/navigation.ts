@@ -6,5 +6,4 @@ export type PageId =
   | "discover"
   | "completed"
   | "notifications"
-  | "updates"
   | "settings";

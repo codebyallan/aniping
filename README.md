@@ -36,7 +36,7 @@ AniList, get notified when new episodes air, and open available streaming links.
 - Open a saved manual link or the next unwatched episode link when provided, falling back to AniList-listed platform series pages without claiming a specific episode. After opening a watch link, AniPing offers to mark that episode as watched but never does so automatically; when nothing is pending, details show **Up to date**.
 - Choose preferred platforms (including **Other platforms**) or save a named manual `https` watch link; named links show **Open in <name>** and open the saved URL.
 - Configure notification delay, check interval, notifications, automatic updates, language, and start-with-system behavior.
-- Check for new versions from the sidebar **Updates** page: see release notes and asset size, download with progress and cancel support, verify the SHA-256 checksum, and install with restart on Windows NSIS, AppImage, DEB, RPM, and Arch (pacman) installations. Unknown, development, or unverifiable builds show a link to the GitHub release page instead.
+- Check for new versions in **Settings → Updates**: see the current version, release notes and asset size, download with progress and cancel support, verify the SHA-256 checksum, and install with restart on Windows NSIS, AppImage, DEB, RPM, and Arch (pacman) installations. Unknown, development, or unverifiable builds show a link to the GitHub release page instead.
 - Enable **Settings → Automatic updates** (off by default) to check at startup at most once every 24 hours and download the matching update in the background. Installation always asks for confirmation, and Linux package installs may request administrator authorization.
 - Export and import validated JSON backups (up to 5 MiB, versions 1–14 supported).
 - Use a theme-matched custom title bar with minimize, maximize/restore, close, and drag controls.
@@ -245,7 +245,7 @@ also delete your local data, backups, and WebView2 cache:
   verify the `AniPing` entry is enabled.
 - **Automatic update is unavailable:** development builds, non-x86_64 installations, unknown
   package formats, and older releases without checksums cannot self-install. Use **Open release
-  page** on the **Updates** page. Linux package updates may prompt for administrator authorization;
+  page** in **Settings → Updates**. Linux package updates may prompt for administrator authorization;
   cancelling it leaves the current version installed.
 
 ## Contributing

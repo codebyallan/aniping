@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- Move the Updates page into **Settings → Updates** and route the quick-search Updates action to that section.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

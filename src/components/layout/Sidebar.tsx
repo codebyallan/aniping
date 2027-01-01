@@ -4,7 +4,6 @@ import {
   CalendarDays,
   CheckCircle2,
   Compass,
-  Download,
   House,
   PanelLeftClose,
   PanelLeftOpen,
@@ -114,7 +113,6 @@ export function Sidebar({
     { id: "discover", label: ui.nav.discover, icon: Compass },
     { id: "completed", label: ui.nav.completed, icon: CheckCircle2 },
     { id: "notifications", label: ui.nav.notifications, icon: Bell },
-    { id: "updates", label: ui.nav.updates, icon: Download },
     { id: "settings", label: ui.nav.settings, icon: Settings },
   ];
 
@@ -210,7 +208,7 @@ export function Sidebar({
         <nav id={navId} aria-label={ui.nav.ariaLabel} className="flex flex-col gap-1.5 px-3">
           {navItems.map((item) => {
             const active = item.id === currentPage;
-            const showUpdateBadge = item.id === "updates" && hasUpdate;
+            const showUpdateBadge = item.id === "settings" && hasUpdate;
             const Icon = item.icon;
             return (
               <Tooltip key={item.id} disabled={!collapsed}>
@@ -218,7 +216,7 @@ export function Sidebar({
                   <button
                     type="button"
                     aria-current={active ? "page" : undefined}
-                    aria-label={showUpdateBadge ? ui.nav.updatesAvailable : undefined}
+                    aria-label={showUpdateBadge ? ui.nav.settingsUpdateAvailable : undefined}
                     onClick={() => {
                       onNavigate(item.id);
                     }}

@@ -33,6 +33,7 @@ interface HarnessProps {
   followedIds?: ReadonlySet<number>;
   onOpenDetails?: (anime: Anime) => void;
   onNavigate?: (page: PageId) => void;
+  onNavigateToUpdates?: () => void;
   onFollow?: (anime: AnimeMetadata) => Promise<void>;
   onCheckNow?: () => Promise<void>;
   initialOpen?: boolean;
@@ -43,6 +44,7 @@ function Harness({
   followedIds = new Set(following.map((a) => a.id)),
   onOpenDetails = vi.fn(),
   onNavigate = vi.fn(),
+  onNavigateToUpdates = vi.fn(),
   onFollow = vi.fn().mockResolvedValue(undefined),
   onCheckNow = vi.fn().mockResolvedValue(undefined),
   initialOpen = false,
@@ -67,6 +69,7 @@ function Harness({
         checkingEpisodes={false}
         onOpenDetails={onOpenDetails}
         onNavigate={onNavigate}
+        onNavigateToUpdates={onNavigateToUpdates}
         onFollow={onFollow}
         onCheckNow={onCheckNow}
       />
@@ -305,6 +308,20 @@ describe("QuickSearchPalette", () => {
     await user.click(screen.getByText(ui.quickSearch.actions.goTo(ui.nav.schedule)));
 
     expect(onNavigate).toHaveBeenCalledWith("schedule");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens the Updates section in Settings from quick search", async () => {
+    const user = userEvent.setup();
+    const onNavigateToUpdates = vi.fn();
+    render(<Harness onNavigateToUpdates={onNavigateToUpdates} />);
+    await user.click(screen.getByTestId("outside-trigger"));
+
+    const input = await screen.findByPlaceholderText(ui.quickSearch.placeholder);
+    await user.type(input, "updates");
+    await user.click(screen.getByText(ui.quickSearch.actions.goTo(ui.pages.updates.title)));
+
+    expect(onNavigateToUpdates).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

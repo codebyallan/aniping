@@ -7,7 +7,6 @@ import { HomePageSkeleton } from "@/components/skeletons/HomePageSkeleton";
 import { SchedulePageSkeleton } from "@/components/skeletons/SchedulePageSkeleton";
 import { SearchPageSkeleton } from "@/components/skeletons/SearchPageSkeleton";
 import { SettingsPageSkeleton } from "@/components/skeletons/SettingsPageSkeleton";
-import { UpdatesPageSkeleton } from "@/components/skeletons/UpdatesPageSkeleton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ui } from "@/i18n";
@@ -20,7 +19,6 @@ interface DelayedPageSkeletonProps {
   hasUpcoming?: boolean;
   hasToWatch?: boolean;
   hasNotifications?: boolean;
-  hasUpdate?: boolean;
 }
 
 /** Delays the Suspense fallback so fast page chunks never flash a skeleton. */
@@ -29,7 +27,6 @@ export function DelayedPageSkeleton({
   hasUpcoming = false,
   hasToWatch = false,
   hasNotifications = false,
-  hasUpdate = false,
 }: DelayedPageSkeletonProps) {
   const [visible, setVisible] = useState(false);
 
@@ -75,9 +72,6 @@ export function DelayedPageSkeleton({
   }
   if (page === "notifications") {
     return <NotificationsPageSkeleton hasNotifications={hasNotifications} />;
-  }
-  if (page === "updates") {
-    return <UpdatesPageSkeleton hasUpdate={hasUpdate} />;
   }
   return <SettingsPageSkeleton />;
 }

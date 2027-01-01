@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Bell, Download, FolderOpen, RotateCcw, Upload } from "lucide-react";
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -21,7 +21,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useDismissedRecommendations } from "@/hooks/useDismissedRecommendations";
 import type { SettingsController } from "@/hooks/useSettings";
+import type { UpdaterController } from "@/hooks/useUpdater";
 import { LANGUAGE_OPTIONS, ui } from "@/i18n";
+import { UpdatesPage } from "@/pages/UpdatesPage";
 import {
   BackupError,
   exportBackup,
@@ -45,6 +47,8 @@ import {
 interface SettingsPageProps {
   controller: SettingsController;
   onImported: () => Promise<void>;
+  updatesController?: UpdaterController;
+  updatesNavigationRequest?: number;
 }
 
 interface PendingImport {
@@ -66,7 +70,12 @@ function backupErrorMessage(cause: unknown): string {
   return ui.settings.backup.importInvalid;
 }
 
-export function SettingsPage({ controller, onImported }: SettingsPageProps) {
+export function SettingsPage({
+  controller,
+  onImported,
+  updatesController,
+  updatesNavigationRequest = 0,
+}: SettingsPageProps) {
   const { settings, loading, error, savingKey } = controller;
   const dismissedController = useDismissedRecommendations();
   const [testBusy, setTestBusy] = useState(false);
@@ -75,6 +84,12 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
   const [importBusy, setImportBusy] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [restoringId, setRestoringId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (updatesNavigationRequest > 0) {
+      document.getElementById("settings-updates")?.scrollIntoView?.({ behavior: "smooth" });
+    }
+  }, [updatesNavigationRequest]);
 
   async function handleChange(change: Parameters<SettingsController["update"]>[0]): Promise<void> {
     try {
@@ -544,6 +559,10 @@ export function SettingsPage({ controller, onImported }: SettingsPageProps) {
               </div>
             </CardContent>
           </Card>
+
+          {updatesController === undefined ? null : (
+            <UpdatesPage controller={updatesController} embedded />
+          )}
 
           <Card>
             <CardHeader>

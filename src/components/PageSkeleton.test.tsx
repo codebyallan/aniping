@@ -81,21 +81,6 @@ describe("DelayedPageSkeleton", () => {
     expect(container.querySelectorAll('[class*="h-20"]')).toHaveLength(2);
   });
 
-  it("switches updates between empty-state and update-card skeletons", () => {
-    vi.useFakeTimers();
-    const { container, rerender } = render(<DelayedPageSkeleton page="updates" />);
-
-    act(() => {
-      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
-    });
-    expect(container.querySelectorAll(".border-dashed")).toHaveLength(1);
-    expect(container.querySelector('[class*="h-36"]')).toBeNull();
-
-    rerender(<DelayedPageSkeleton page="updates" hasUpdate />);
-    expect(container.querySelectorAll(".border-dashed")).toHaveLength(0);
-    expect(container.querySelector('[class*="h-36"]')).not.toBeNull();
-  });
-
   it("does not render after unmounting before the delay", () => {
     vi.useFakeTimers();
     const { unmount } = render(<DelayedPageSkeleton page="settings" />);
@@ -106,19 +91,6 @@ describe("DelayedPageSkeleton", () => {
     });
 
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  });
-
-  it("shows the updates skeleton with its loading label", () => {
-    vi.useFakeTimers();
-    render(<DelayedPageSkeleton page="updates" />);
-
-    act(() => {
-      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
-    });
-
-    expect(
-      screen.getByRole("status", { name: ui.updates.loadingContext }),
-    ).toBeInTheDocument();
   });
 
   it("shows the discover skeleton with its loading label", () => {
@@ -150,7 +122,6 @@ describe("DelayedPageSkeleton", () => {
     ["search", ui.search.loading],
     ["discover", ui.discover.loading],
     ["notifications", ui.notifications.loading],
-    ["updates", ui.updates.loadingContext],
     ["settings", ui.common.loading],
   ] as const)("shows the %s skeleton with a translated status label", (page, label) => {
     vi.useFakeTimers();

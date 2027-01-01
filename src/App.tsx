@@ -59,13 +59,9 @@ const NotificationsPage = lazy(async () => {
   const module = await import("@/pages/NotificationsPage");
   return { default: module.NotificationsPage };
 });
-const UpdatesPage = lazy(async () => {
-  const module = await import("@/pages/UpdatesPage");
-  return { default: module.UpdatesPage };
-});
-
 function App() {
   const [page, setPage] = useState<PageId>("home");
+  const [updatesNavigationRequest, setUpdatesNavigationRequest] = useState(0);
   const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
   const windowControls = useWindowControls();
   usePauseLoopsWhenHidden();
@@ -74,6 +70,16 @@ function App() {
     followingController.following,
     followingController.completed,
   );
+
+  function navigateToPage(nextPage: PageId): void {
+    setUpdatesNavigationRequest(0);
+    setPage(nextPage);
+  }
+
+  function navigateToUpdates(): void {
+    setUpdatesNavigationRequest((request) => request + 1);
+    setPage("settings");
+  }
   const notificationsController = useNotifications();
   const settingsController = useSettings();
   const settingsReady = !settingsController.loading && !settingsController.error;
@@ -153,7 +159,7 @@ function App() {
         <div className="flex min-h-0 flex-1">
           <Sidebar
             currentPage={page}
-            onNavigate={setPage}
+            onNavigate={navigateToPage}
             onOpenQuickSearch={quickSearch.openPalette}
             unreadCount={notificationsController.unreadCount}
             hasUpdate={updaterController.hasUpdate}
@@ -176,7 +182,6 @@ function App() {
                     hasUpcoming={hasUpcomingEpisodes}
                     hasToWatch={hasPendingAnime}
                     hasNotifications={notificationsController.notifications.length > 0}
-                    hasUpdate={updaterController.hasUpdate}
                   />
                 }
               >
@@ -282,10 +287,11 @@ function App() {
                       onOpenDetails={setSelectedAnime}
                     />
                   ) : null}
-                  {page === "updates" ? <UpdatesPage controller={updaterController} /> : null}
                   {page === "settings" ? (
                     <SettingsPage
                       controller={settingsController}
+                      updatesController={updaterController}
+                      updatesNavigationRequest={updatesNavigationRequest}
                       onImported={async () => {
                         await Promise.all([
                           settingsController.refresh(),
@@ -310,7 +316,8 @@ function App() {
           followedIds={followedIds}
           checkingEpisodes={episodeChecker.checking}
           onOpenDetails={setSelectedAnime}
-          onNavigate={setPage}
+          onNavigate={navigateToPage}
+          onNavigateToUpdates={navigateToUpdates}
           onFollow={followingController.follow}
           onCheckNow={episodeChecker.checkNow}
         />
