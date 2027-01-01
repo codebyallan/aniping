@@ -5,6 +5,7 @@ import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { WatchProgressMeter } from "@/components/WatchProgressMeter";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { ui } from "@/i18n";
 import { primaryTitle, secondaryTitle } from "@/lib/anime";
 import { countdownValue } from "@/lib/countdown";
@@ -13,26 +14,122 @@ import { getCountdown } from "@/services/countdown";
 import { getWatchProgress } from "@/services/watchProgress";
 import type { Anime } from "@/types/domain";
 
-interface FollowingCardProps {
+interface AnimeCardProps {
   anime: Anime;
   nowMs: number;
   onOpenDetails: (anime: Anime) => void;
   onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
-  seriesActions?: ReactNode;
+  layout?: "carousel" | "grid";
+  actionMenu?: ReactNode;
+  className?: string;
 }
 
-/** Poster card for the "Acompanhando" carousel, including finished series. */
-export function FollowingCard({
+interface SeriesCardProps {
+  groupCard: {
+    groupId: string;
+    title: string;
+    covers: readonly { id: number; coverUrl: string | null }[];
+    seasonCount: number;
+    completedCount: number;
+    totalCount: number;
+    pendingCount: number;
+    nextEpisode: string | null;
+    expanded: boolean;
+    onToggle: () => void;
+    children: ReactNode;
+  };
+  actionMenu?: ReactNode;
+  className?: string;
+}
+
+type FollowingCardProps = AnimeCardProps | SeriesCardProps;
+
+function SeriesCard({ groupCard, actionMenu, className }: SeriesCardProps) {
+  const detailsId = `series-group-${groupCard.groupId.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+  const cover = groupCard.covers[0];
+
+  return (
+    <article
+      className={cn(
+        "anime-card group relative flex h-auto w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]",
+        className,
+      )}
+    >
+      <div className="relative flex flex-col">
+        <div className="anime-card__cover relative aspect-square w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
+          <CoverImage src={cover?.coverUrl ?? null} fallbackIcon={Tv2} />
+          <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
+          {groupCard.covers.slice(1, 3).map((stackedCover, index) => (
+            <span
+              key={stackedCover.id}
+              className="absolute top-3 right-3 h-16 w-11 overflow-hidden rounded-md border border-white/40 shadow-lg"
+              style={{ transform: `translateX(-${String(index * 9)}px)`, zIndex: 3 - index }}
+            >
+              <CoverImage src={stackedCover.coverUrl} fallbackIcon={Tv2} />
+            </span>
+          ))}
+          <Badge variant="cover" className="absolute top-3 left-3">
+            {ui.following.seasonCount(groupCard.seasonCount)}
+          </Badge>
+          <button
+            type="button"
+            aria-label={`${groupCard.title}, ${ui.following.seasonCount(groupCard.seasonCount)}`}
+            aria-expanded={groupCard.expanded}
+            aria-controls={detailsId}
+            onClick={groupCard.onToggle}
+            className="absolute inset-0 z-10 rounded-t-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="sr-only">
+              {ui.following.completedCount(groupCard.completedCount, groupCard.totalCount)}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex flex-1 flex-col p-4">
+          <div className="flex items-center gap-1">
+            <h3 className="min-w-0 flex-1 truncate text-sm leading-5 font-semibold text-foreground">
+              {groupCard.title}
+            </h3>
+          </div>
+          <p className="mt-0.5 h-4 truncate text-xs leading-4 text-muted-foreground">
+            {ui.following.seasonCount(groupCard.seasonCount)}
+          </p>
+
+          <div className="mt-auto space-y-1 pt-2 text-xs text-muted-foreground">
+            <p className="line-clamp-1">{ui.following.pendingCount(groupCard.pendingCount)}</p>
+            <p className="line-clamp-1">
+              {ui.following.completedCount(groupCard.completedCount, groupCard.totalCount)}
+            </p>
+            {groupCard.nextEpisode !== null ? (
+              <p className="line-clamp-1 font-medium text-primary">{groupCard.nextEpisode}</p>
+            ) : null}
+          </div>
+        </div>
+
+        {actionMenu === undefined ? null : <div className="absolute top-2 right-12 z-20">{actionMenu}</div>}
+      </div>
+
+      <div id={detailsId} hidden={!groupCard.expanded} className="border-t border-white/[0.06] p-4">
+        {groupCard.children}
+      </div>
+    </article>
+  );
+}
+
+function AnimeFollowingCard({
   anime,
   nowMs,
   onOpenDetails,
   onToggleFavorite,
-  seriesActions,
-}: FollowingCardProps) {
+  layout = "carousel",
+  actionMenu,
+  className,
+}: AnimeCardProps) {
   const title = primaryTitle(anime);
   const secondary = secondaryTitle(anime);
   const latest = latestAiredEpisode(anime);
   const progress = getWatchProgress(anime);
+  const gridLayout = layout === "grid";
   const airingAt = anime.nextEpisodeAiringAt;
   const nextNumber = anime.nextEpisodeNumber;
   const countdown = airingAt !== null ? getCountdown(airingAt, nowMs) : null;
@@ -45,16 +142,24 @@ export function FollowingCard({
   }
 
   return (
-    <article className="anime-card group relative flex h-[320px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
-      <div className="anime-card__cover relative h-[176px] w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]">
+    <article className={cn("anime-card group relative flex h-[320px] w-[176px] shrink-0 snap-start flex-col rounded-2xl border border-white/[0.06] bg-card shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]", gridLayout && "h-auto w-full min-w-0", className)}>
+      <div className={cn("anime-card__cover relative w-full shrink-0 overflow-hidden rounded-t-[15px] bg-gradient-to-br from-[#3a2748] to-[#241830]", gridLayout ? "aspect-square" : "h-[176px]")}>
         <CoverImage src={anime.coverUrl} fallbackIcon={Tv2} />
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
         <Badge variant="cover" className="absolute top-3 left-3">
           {ui.anime.status[anime.status]}
         </Badge>
+        <button
+          type="button"
+          aria-label={ui.details.openFor(title)}
+          onClick={() => {
+            onOpenDetails(anime);
+          }}
+          className="absolute inset-0 z-10 cursor-pointer rounded-t-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
+      <div className={cn("flex flex-1 flex-col p-4", gridLayout && "flex-none")}>
         <div className="flex items-center gap-1">
           <h3 className="min-w-0 flex-1 truncate text-sm leading-5 font-semibold text-foreground">{title}</h3>
           {anime.notificationsMuted ? (
@@ -72,7 +177,7 @@ export function FollowingCard({
           {secondary ?? "\u00a0"}
         </p>
 
-        <div className="mt-auto pt-2 text-xs text-muted-foreground">
+        <div className={cn("pt-2 text-xs text-muted-foreground", gridLayout ? "mt-3" : "mt-auto")}>
           {episodeLine !== null ? <p className="line-clamp-1">{episodeLine}</p> : null}
           {progress.remaining !== null && progress.remaining > 0 ? (
             <div className="mt-1.5">
@@ -99,14 +204,6 @@ export function FollowingCard({
         </div>
       </div>
 
-      <button
-        type="button"
-        aria-label={ui.details.openFor(title)}
-        onClick={() => {
-          onOpenDetails(anime);
-        }}
-        className="absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
       <FavoriteButton
         title={title}
         isFavorite={anime.isFavorite}
@@ -114,9 +211,16 @@ export function FollowingCard({
         className="absolute top-2 right-2 z-20"
         onToggle={(nextFavorite) => onToggleFavorite(anime.id, nextFavorite)}
       />
-      {seriesActions === undefined ? null : (
-        <div className="absolute bottom-2 left-2 z-20">{seriesActions}</div>
-      )}
+      {actionMenu === undefined ? null : <div className="absolute top-2 right-12 z-20">{actionMenu}</div>}
     </article>
+  );
+}
+
+/** Poster cards for followed anime and series groups. */
+export function FollowingCard(props: FollowingCardProps) {
+  return "groupCard" in props ? (
+    <SeriesCard {...props} />
+  ) : (
+    <AnimeFollowingCard {...props} />
   );
 }

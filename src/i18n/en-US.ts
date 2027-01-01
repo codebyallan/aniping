@@ -173,6 +173,7 @@ export const enUS = {
       favorites: "Favorites",
     },
     sortLabel: "Sort by",
+    cardActions: "Series actions",
     sort: {
       nextEpisode: "Next episode",
       name: "Name",

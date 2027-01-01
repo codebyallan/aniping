@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { FollowingCard } from "@/components/home/FollowingCard";
 import { SeriesGroupCard } from "@/components/following/SeriesGroupCard";
+import { SeriesActionsMenu } from "@/components/following/SeriesActionsMenu";
 import { SeriesGroupEditorDialog } from "@/components/following/SeriesGroupEditorDialog";
 import { FollowingToolbar } from "@/components/following/FollowingToolbar";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -52,6 +53,9 @@ interface VisibleGroup extends SeriesGroupSortSummary {
 }
 
 const GROUPED_VIEW_STORAGE_KEY = "aniping.following.grouped";
+const RESPONSIVE_CARD_GRID_STYLE = {
+  gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
+};
 
 export function FollowingPage({
   following,
@@ -234,7 +238,12 @@ export function FollowingPage({
       <PageHeader title={ui.pages.following.title} subtitle={ui.pages.following.subtitle} />
 
       {loading ? (
-        <div role="status" aria-label={ui.following.loading} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div
+          role="status"
+          aria-label={ui.following.loading}
+          className="grid items-start gap-4"
+          style={RESPONSIVE_CARD_GRID_STYLE}
+        >
           {["following-a", "following-b", "following-c"].map((key) => (
             <Skeleton key={key} className="h-[150px] rounded-2xl" />
           ))}
@@ -322,7 +331,7 @@ export function FollowingPage({
                 }
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid items-start gap-4" style={RESPONSIVE_CARD_GRID_STYLE}>
                 {listCards.map((card) => {
                   if (card.kind === "anime") {
                     return (
@@ -330,35 +339,39 @@ export function FollowingPage({
                         key={card.id}
                         anime={card.entry}
                         nowMs={nowMs}
+                        layout="grid"
                         onOpenDetails={onOpenDetails}
                         onToggleFavorite={onToggleFavorite}
-                        seriesActions={
+                        className="w-full min-w-0"
+                        actionMenu={
                           groupByAnimeId.has(card.entry.id) ? (
-                            <button
-                              type="button"
-                              aria-label={ui.following.moveOutOfGroup(primaryTitle(card.entry))}
-                              onClick={() => {
-                                const source = groupByAnimeId.get(card.entry.id);
-                                if (source !== undefined) {
-                                  moveOutOfGroup(source.id, card.entry.id);
-                                }
-                              }}
-                              className="inline-flex size-8 items-center justify-center rounded-lg border border-white/10 bg-card/90 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              <LogOut className="size-4" aria-hidden="true" />
-                            </button>
+                            <SeriesActionsMenu
+                              actions={[
+                                {
+                                  label: ui.following.moveOutOfGroup(primaryTitle(card.entry)),
+                                  icon: LogOut,
+                                  onSelect: () => {
+                                    const source = groupByAnimeId.get(card.entry.id);
+                                    if (source !== undefined) {
+                                      moveOutOfGroup(source.id, card.entry.id);
+                                    }
+                                  },
+                                },
+                              ]}
+                            />
                           ) : groups.some((group) => group.animeIds.length >= 2) ||
                             following.length > 1 ? (
-                            <button
-                              type="button"
-                              aria-label={ui.following.moveIntoGroup(primaryTitle(card.entry))}
-                              onClick={() => {
-                                setEditor({ groupId: null, animeId: card.entry.id });
-                              }}
-                              className="inline-flex size-8 items-center justify-center rounded-lg border border-white/10 bg-card/90 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              <FolderInput className="size-4" aria-hidden="true" />
-                            </button>
+                            <SeriesActionsMenu
+                              actions={[
+                                {
+                                  label: ui.following.moveIntoGroup(primaryTitle(card.entry)),
+                                  icon: FolderInput,
+                                  onSelect: () => {
+                                    setEditor({ groupId: null, animeId: card.entry.id });
+                                  },
+                                },
+                              ]}
+                            />
                           ) : null
                         }
                       />
@@ -420,25 +433,28 @@ export function FollowingPage({
                         setEditor({ groupId: group.id, animeId: null });
                       }}
                     >
-                      <div className="flex flex-wrap gap-4">
+                      <div className="grid items-start gap-4" style={RESPONSIVE_CARD_GRID_STYLE}>
                         {groupFollowing.map((anime) => (
                           <FollowingCard
                             key={anime.id}
                             anime={anime}
                             nowMs={nowMs}
+                            layout="grid"
                             onOpenDetails={onOpenDetails}
                             onToggleFavorite={onToggleFavorite}
-                            seriesActions={
-                              <button
-                                type="button"
-                                aria-label={ui.following.moveOutOfGroup(primaryTitle(anime))}
-                                onClick={() => {
-                                  moveOutOfGroup(group.id, anime.id);
-                                }}
-                                className="inline-flex size-8 items-center justify-center rounded-lg border border-white/10 bg-card/90 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                              >
-                                <LogOut className="size-4" aria-hidden="true" />
-                              </button>
+                            className="w-full min-w-0"
+                            actionMenu={
+                              <SeriesActionsMenu
+                                actions={[
+                                  {
+                                    label: ui.following.moveOutOfGroup(primaryTitle(anime)),
+                                    icon: LogOut,
+                                    onSelect: () => {
+                                      moveOutOfGroup(group.id, anime.id);
+                                    },
+                                  },
+                                ]}
+                              />
                             }
                           />
                         ))}

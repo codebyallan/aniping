@@ -70,6 +70,18 @@ describe("FollowingPage", () => {
     const groupButton = screen.getByRole("button", { name: /One Piece.*3 seasons/ });
     expect(groupButton).toHaveAttribute("aria-expanded", "false");
     expect(within(groupButton).getByText(ui.following.completedCount(1, 3))).toBeInTheDocument();
+    const groupCard = groupButton.closest("article");
+    if (groupCard === null) {
+      throw new Error("Expected a series group card");
+    }
+    expect(groupCard).toHaveClass("w-full", "h-auto");
+    expect(groupCard).not.toHaveClass("h-[320px]", "w-[176px]");
+    expect(groupCard?.querySelector(".anime-card__cover")).toHaveClass("aspect-square");
+    expect(groupCard?.parentElement).toHaveClass("relative");
+    expect(groupCard?.parentElement?.parentElement).toHaveStyle({
+      gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
+    });
+    expect(within(groupCard).getByText(ui.following.pendingCount(2352))).toBeInTheDocument();
 
     await user.click(groupButton);
 
@@ -79,6 +91,55 @@ describe("FollowingPage", () => {
       screen.getByRole("button", { name: ui.details.openFor("One Piece Season 2") }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ui.details.openFor("One Piece Season 3") })).toBeNull();
+  });
+
+  it("keeps pending progress outside the details button and puts move actions in the focusable card menu", async () => {
+    const user = userEvent.setup();
+    const first = makeAnime({ id: 31, totalEpisodes: 12, lastWatchedEpisode: 3 });
+    const second = makeAnime({ id: 32, titleEnglish: "Frieren" });
+    render(
+      <FollowingPage
+        following={[first, second]}
+        completed={[]}
+        groups={[]}
+        loading={false}
+        error={false}
+        groupsError={false}
+        onRetry={vi.fn()}
+        onRetryGroups={vi.fn()}
+        onBrowse={vi.fn()}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+        onSaveGroups={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const detailsButton = screen.getByRole("button", { name: ui.details.openFor("One Piece") });
+    const card = detailsButton.closest("article");
+    if (card === null) {
+      throw new Error("Expected an anime card");
+    }
+    expect(detailsButton).not.toContainElement(
+      within(card).getByRole("progressbar", { name: ui.anime.watchProgressLabel }),
+    );
+    expect(within(card).getByText(ui.anime.toWatch(1178))).toBeInTheDocument();
+    expect(card).toHaveClass("w-full", "h-auto");
+    expect(card).not.toHaveClass("w-[176px]", "h-[320px]");
+    expect(card?.querySelector(".anime-card__cover")).toHaveClass("aspect-square");
+
+    const actionsButton = within(card).getByRole("button", {
+      name: ui.following.cardActions,
+    });
+    actionsButton.focus();
+    expect(actionsButton).toHaveClass("focus-visible:opacity-100", "group-focus-within:opacity-100");
+    await user.click(actionsButton);
+    await user.click(
+      screen.getByRole("button", { name: ui.following.moveIntoGroup("One Piece") }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: ui.following.groupEditor.newGroupTitle }),
+    ).toBeInTheDocument();
   });
 
   it("keeps a single tracked anime as a regular card and navigates to search from the empty state", async () => {
@@ -289,6 +350,7 @@ describe("FollowingPage", () => {
       />,
     );
 
+    await user.click(screen.getByRole("button", { name: ui.following.cardActions }));
     await user.click(
       screen.getByRole("button", { name: ui.following.editGroup(originalGroup.name) }),
     );

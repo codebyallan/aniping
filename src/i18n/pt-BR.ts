@@ -172,6 +172,7 @@ export const ptBR = {
       favorites: "Favoritos",
     },
     sortLabel: "Ordenar por",
+    cardActions: "Ações da série",
     sort: {
       nextEpisode: "Próximo episódio",
       name: "Nome",

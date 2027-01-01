@@ -1,4 +1,11 @@
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ui } from "@/i18n";
 import { FOLLOWING_FILTERS, FOLLOWING_SORTS, type FollowingFilter, type FollowingSort } from "@/lib/following";
 
@@ -73,27 +80,29 @@ export function FollowingToolbar({
           })}
         </div>
 
-        <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
           <span>{ui.following.sortLabel}</span>
-          <select
-            aria-label={ui.following.sortLabel}
+          <Select
             value={sort}
-            onChange={(event) => {
-              const nextSort = event.target.value;
+            onValueChange={(nextSort) => {
               const validSort = FOLLOWING_SORTS.find((value) => value === nextSort);
               if (validSort !== undefined) {
                 onSortChange(validSort);
               }
             }}
-            className="h-9 rounded-lg border border-white/[0.1] bg-card px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
+            <SelectTrigger aria-label={ui.following.sortLabel} className="h-9 w-[170px] px-2 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
             {FOLLOWING_SORTS.map((value) => (
-              <option key={value} value={value}>
+              <SelectItem key={value} value={value}>
                 {ui.following.sort[value]}
-              </option>
+              </SelectItem>
             ))}
-          </select>
-        </label>
+            </SelectContent>
+          </Select>
+        </div>
 
         <button
           type="button"
