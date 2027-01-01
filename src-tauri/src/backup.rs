@@ -19,12 +19,13 @@ use crate::url_guard;
 pub const MAX_BACKUP_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_BACKUP_ANIME: usize = 500;
 pub const MAX_BACKUP_NOTIFICATIONS: usize = 5000;
+pub const MAX_BACKUP_SERIES_GROUPS: usize = 500;
 pub const MAX_BACKUP_DISMISSED: usize = 500;
 
 const BACKUP_APP: &str = "aniping";
 const LEGACY_BACKUP_APP: &str = "animetrack";
 const OLDEST_BACKUP_VERSION: u32 = 1;
-const BACKUP_VERSION: u32 = 13;
+const BACKUP_VERSION: u32 = 14;
 const OTHER_PLATFORM_DEFAULT_VERSION: u32 = 5;
 const LANGUAGES: [&str; 2] = ["en-US", "pt-BR"];
 const NOTIFICATION_DELAYS: [i64; 5] = [0, 60, 180, 360, 1440];
@@ -76,6 +77,13 @@ const SELECT_DISMISSED_RECOMMENDATIONS_SQL: &str = "
   ORDER BY anime_id
 ";
 
+const SELECT_SERIES_GROUPS_SQL: &str = "
+  SELECT g.id, g.name, g.grouping_mode, m.anime_id
+  FROM series_groups g
+  JOIN series_group_members m ON m.group_id = g.id
+  ORDER BY g.id, m.position
+";
+
 const INSERT_ANIME_SQL: &str = "
   INSERT INTO anime (
     id, title_romaji, title_english, title_native, cover_url, cover_color, banner_url,
@@ -113,6 +121,8 @@ pub struct BackupFile {
     pub exported_at: String,
     pub anime: Vec<BackupAnime>,
     pub notifications: Vec<BackupNotification>,
+    #[serde(default)]
+    pub series_groups: Vec<BackupSeriesGroup>,
     #[serde(default)]
     pub dismissed_recommendations: Vec<BackupDismissedRecommendation>,
     pub settings: BackupSettings,
@@ -196,6 +206,15 @@ pub struct BackupDismissedRecommendation {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackupSeriesGroup {
+    pub id: String,
+    pub name: String,
+    pub grouping_mode: String,
+    pub anime_ids: Vec<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BackupNotification {
     pub anime_id: i64,
     pub episode_number: i64,
@@ -248,6 +267,9 @@ impl BackupFile {
         if self.notifications.len() > MAX_BACKUP_NOTIFICATIONS {
             return Err("Backup has too many notifications".to_owned());
         }
+        if self.series_groups.len() > MAX_BACKUP_SERIES_GROUPS {
+            return Err("Backup has too many series groups".to_owned());
+        }
         if self.dismissed_recommendations.len() > MAX_BACKUP_DISMISSED {
             return Err("Backup has too many dismissed recommendations".to_owned());
         }
@@ -257,6 +279,32 @@ impl BackupFile {
             anime.validate()?;
             if !anime_ids.insert(anime.id) {
                 return Err("Backup has duplicate anime ids".to_owned());
+            }
+        }
+
+        let mut group_ids = HashSet::with_capacity(self.series_groups.len());
+        let mut grouped_anime_ids = HashSet::new();
+        for group in &self.series_groups {
+            let valid_member_count = match group.grouping_mode.as_str() {
+                "automatic" => (2..=MAX_BACKUP_ANIME).contains(&group.anime_ids.len()),
+                "manual" => (1..=MAX_BACKUP_ANIME).contains(&group.anime_ids.len()),
+                _ => false,
+            };
+            if group.id.trim().is_empty()
+                || group.id.chars().count() > 200
+                || group.name.trim().is_empty()
+                || group.name.chars().count() > 300
+                || !valid_member_count
+                || !group_ids.insert(&group.id)
+            {
+                return Err("Backup has invalid series group data".to_owned());
+            }
+            validate_text(&group.id, 200, "seriesGroup.id")?;
+            validate_required_text(&group.name, 300, "seriesGroup.name")?;
+            for anime_id in &group.anime_ids {
+                if !anime_ids.contains(anime_id) || !grouped_anime_ids.insert(*anime_id) {
+                    return Err("Backup has invalid series group membership".to_owned());
+                }
             }
         }
 
@@ -672,6 +720,31 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
         });
     }
 
+    let group_rows = sqlx::query(SELECT_SERIES_GROUPS_SQL)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+    let mut series_groups: Vec<BackupSeriesGroup> = Vec::new();
+    for row in group_rows {
+        let id: String = row.try_get("id").map_err(row_error)?;
+        let name: String = row.try_get("name").map_err(row_error)?;
+        let grouping_mode: String = row.try_get("grouping_mode").map_err(row_error)?;
+        let anime_id: i64 = row.try_get("anime_id").map_err(row_error)?;
+        if let Some(group) = series_groups.last_mut().filter(|group| group.id == id) {
+            if group.name != name || group.grouping_mode != grouping_mode {
+                return Err("Stored series group metadata is inconsistent".to_owned());
+            }
+            group.anime_ids.push(anime_id);
+        } else {
+            series_groups.push(BackupSeriesGroup {
+                id,
+                name,
+                grouping_mode,
+                anime_ids: vec![anime_id],
+            });
+        }
+    }
+
     let exported_at = OffsetDateTime::now_utc()
         .format(&Rfc3339)
         .map_err(|_| "Could not format backup timestamp".to_owned())?;
@@ -682,6 +755,7 @@ async fn export_from_pool(pool: &SqlitePool) -> Result<BackupFile, String> {
         exported_at,
         anime,
         notifications,
+        series_groups,
         dismissed_recommendations,
         settings: export_settings(pool).await?,
     })
@@ -776,6 +850,10 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
         .execute(&mut *transaction)
         .await
         .map_err(db_error)?;
+    sqlx::query("DELETE FROM series_groups")
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
     sqlx::query("DELETE FROM anime")
         .execute(&mut *transaction)
         .await
@@ -837,6 +915,33 @@ async fn import_into_pool(pool: &SqlitePool, backup: &BackupFile) -> Result<(), 
             .execute(&mut *transaction)
             .await
             .map_err(db_error)?;
+    }
+
+    let group_updated_at = OffsetDateTime::now_utc().unix_timestamp();
+    for group in &backup.series_groups {
+        sqlx::query(
+            "INSERT INTO series_groups (id, name, grouping_mode, updated_at) VALUES (?, ?, ?, ?)",
+        )
+        .bind(group.id.as_str())
+        .bind(group.name.as_str())
+        .bind(group.grouping_mode.as_str())
+        .bind(group_updated_at)
+        .execute(&mut *transaction)
+        .await
+        .map_err(db_error)?;
+        for (position, anime_id) in group.anime_ids.iter().enumerate() {
+            let position = i64::try_from(position)
+                .map_err(|_| "Series group position is out of range".to_owned())?;
+            sqlx::query(
+                "INSERT INTO series_group_members (group_id, anime_id, position) VALUES (?, ?, ?)",
+            )
+            .bind(group.id.as_str())
+            .bind(anime_id)
+            .bind(position)
+            .execute(&mut *transaction)
+            .await
+            .map_err(db_error)?;
+        }
     }
 
     for notification in &backup.notifications {
@@ -1044,9 +1149,9 @@ fn restrict_directory_permissions(_path: &std::path::Path) {}
 mod tests {
     use super::{
         BACKUP_APP, BACKUP_VERSION, BackupAnime, BackupDismissedRecommendation, BackupFile,
-        BackupNotification, BackupPlatformLink, BackupSettings, BackupStreamingEpisode,
-        LEGACY_BACKUP_APP, MAX_BACKUP_BYTES, backup_filename, export_from_pool, import_into_pool,
-        parse_backup_json, write_private_file,
+        BackupNotification, BackupPlatformLink, BackupSeriesGroup, BackupSettings,
+        BackupStreamingEpisode, LEGACY_BACKUP_APP, MAX_BACKUP_BYTES, backup_filename,
+        export_from_pool, import_into_pool, parse_backup_json, write_private_file,
     };
     use sqlx::SqlitePool;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -1122,6 +1227,10 @@ mod tests {
             .execute(&pool)
             .await
             .expect("completed anime");
+        sqlx::raw_sql(include_str!("../migrations/0014_add_series_groups.sql"))
+            .execute(&pool)
+            .await
+            .expect("series groups");
         pool
     }
 
@@ -1205,6 +1314,12 @@ mod tests {
                     is_hidden: true,
                 },
             ],
+            series_groups: vec![BackupSeriesGroup {
+                id: "manual:21".to_owned(),
+                name: "One Piece".to_owned(),
+                grouping_mode: "manual".to_owned(),
+                anime_ids: vec![21],
+            }],
             dismissed_recommendations: vec![BackupDismissedRecommendation {
                 anime_id: 154587,
                 title_romaji: "Sousou no Frieren".to_owned(),
@@ -1231,6 +1346,22 @@ mod tests {
     #[test]
     fn validates_a_well_formed_backup() {
         sample_backup().validate().expect("valid backup");
+    }
+
+    #[test]
+    fn validates_series_group_membership_and_mode() {
+        let mut backup = sample_backup();
+        backup.series_groups[0].anime_ids.push(999);
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        backup.series_groups[0].grouping_mode = "automatic".to_owned();
+        assert!(backup.validate().is_err());
+
+        let mut backup = sample_backup();
+        let duplicate = backup.series_groups[0].clone();
+        backup.series_groups.push(duplicate);
+        assert!(backup.validate().is_err());
     }
 
     #[test]
@@ -1342,6 +1473,51 @@ mod tests {
             exported.anime[0].manual_watch_label.as_deref(),
             Some("Animesonline")
         );
+        assert_eq!(exported.series_groups, backup.series_groups);
+    }
+
+    #[tokio::test]
+    async fn round_trips_automatic_group_order_and_imports_old_backups_without_groups() {
+        let pool = memory_pool().await;
+        let mut backup = sample_backup();
+        let mut second_anime = backup.anime[0].clone();
+        second_anime.id = 22;
+        second_anime.title_romaji = "One Piece: Second Season".to_owned();
+        second_anime.title_english = Some("One Piece: Second Season".to_owned());
+        backup.anime.push(second_anime);
+        backup.series_groups = vec![BackupSeriesGroup {
+            id: "auto:21".to_owned(),
+            name: "One Piece".to_owned(),
+            grouping_mode: "automatic".to_owned(),
+            anime_ids: vec![22, 21],
+        }];
+
+        import_into_pool(&pool, &backup)
+            .await
+            .expect("import grouped backup");
+        let exported = export_from_pool(&pool)
+            .await
+            .expect("export grouped backup");
+        assert_eq!(exported.series_groups, backup.series_groups);
+
+        let mut legacy_json = serde_json::to_value(sample_backup()).expect("serialize backup");
+        legacy_json["version"] = 13.into();
+        legacy_json
+            .as_object_mut()
+            .expect("backup object")
+            .remove("seriesGroups");
+        let legacy: BackupFile =
+            serde_json::from_value(legacy_json).expect("version thirteen backup");
+        legacy.validate().expect("legacy backup remains valid");
+        assert!(legacy.series_groups.is_empty());
+
+        import_into_pool(&pool, &legacy)
+            .await
+            .expect("import legacy backup");
+        let exported_legacy = export_from_pool(&pool)
+            .await
+            .expect("export after legacy import");
+        assert!(exported_legacy.series_groups.is_empty());
     }
 
     #[test]
@@ -1536,7 +1712,7 @@ mod tests {
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();
-        backup.version = 14;
+        backup.version = 15;
         assert!(backup.validate().is_err());
 
         let mut backup = sample_backup();

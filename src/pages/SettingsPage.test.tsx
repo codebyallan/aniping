@@ -69,6 +69,7 @@ function makeBackup(): Backup {
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [{ ...makeAnime(), isFollowing: true }],
     notifications: [],
+    seriesGroups: [],
     dismissedRecommendations: [],
     settings: {
       language: "en-US",

@@ -22,6 +22,7 @@ import { dismissedRecommendationSchema } from "@/types/recommendations";
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 export const MAX_BACKUP_ANIME = 500;
 export const MAX_BACKUP_NOTIFICATIONS = 5000;
+export const MAX_BACKUP_SERIES_GROUPS = 500;
 export const MAX_BACKUP_DISMISSED = 500;
 
 const backupAnimeSchema = animeMetadataSchema
@@ -77,6 +78,24 @@ const backupSettingsSchema = z
     { message: "Preferred platforms must not contain duplicates" },
   );
 
+const backupSeriesGroupSchema = z
+  .object({
+    id: z.string().trim().min(1).max(200),
+    name: z.string().trim().min(1).max(300),
+    groupingMode: z.enum(["automatic", "manual"]),
+    animeIds: z.array(z.number().int().positive()).min(1).max(MAX_BACKUP_ANIME),
+  })
+  .strict()
+  .superRefine((group, context) => {
+    if (group.groupingMode === "automatic" && group.animeIds.length < 2) {
+      context.addIssue({
+        code: "custom",
+        path: ["animeIds"],
+        message: "Automatic series groups must contain at least two anime",
+      });
+    }
+  });
+
 export const backupSchema = z
   .object({
     app: z.enum(["aniping", "animetrack"]),
@@ -94,10 +113,12 @@ export const backupSchema = z
       z.literal(11),
       z.literal(12),
       z.literal(13),
+      z.literal(14),
     ]),
     exportedAt: z.string().min(1).max(64),
     anime: z.array(backupAnimeSchema).max(MAX_BACKUP_ANIME),
     notifications: z.array(backupNotificationSchema).max(MAX_BACKUP_NOTIFICATIONS),
+    seriesGroups: z.array(backupSeriesGroupSchema).max(MAX_BACKUP_SERIES_GROUPS).default([]),
     dismissedRecommendations: z
       .array(dismissedRecommendationSchema)
       .max(MAX_BACKUP_DISMISSED)
@@ -157,6 +178,31 @@ export const backupSchema = z
         return;
       }
       animeIds.add(anime.id);
+    }
+
+    const seriesGroupIds = new Set<string>();
+    const groupedAnimeIds = new Set<number>();
+    for (const group of backup.seriesGroups) {
+      if (seriesGroupIds.has(group.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["seriesGroups"],
+          message: "Series group ids must be unique",
+        });
+        return;
+      }
+      seriesGroupIds.add(group.id);
+      for (const animeId of group.animeIds) {
+        if (!animeIds.has(animeId) || groupedAnimeIds.has(animeId)) {
+          context.addIssue({
+            code: "custom",
+            path: ["seriesGroups"],
+            message: "Series group members must reference unique anime in the backup",
+          });
+          return;
+        }
+        groupedAnimeIds.add(animeId);
+      }
     }
 
     const notificationKeys = new Set<string>();

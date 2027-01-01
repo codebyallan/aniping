@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 function makeBackup(): Backup {
   return {
     app: "aniping",
-    version: 13,
+    version: 14,
     exportedAt: "2026-12-21T18:00:00Z",
     anime: [
       {
@@ -53,6 +53,7 @@ function makeBackup(): Backup {
         isHidden: false,
       },
     ],
+    seriesGroups: [],
     dismissedRecommendations: [
       {
         animeId: 154587,
@@ -108,7 +109,7 @@ describe("backup validation", () => {
     }
   });
 
-  it("accepts legacy versions 1 through 12 and current version 13 backups", () => {
+  it("accepts legacy versions 1 through 13 and current version 14 backups", () => {
     expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), app: "other" }))).toThrow(
       BackupError,
     );
@@ -128,9 +129,48 @@ describe("backup validation", () => {
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 11 })).version).toBe(11);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 12 })).version).toBe(12);
     expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 13 })).version).toBe(13);
-    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 14 }))).toThrow(
+    expect(parseBackupText(JSON.stringify({ ...makeBackup(), version: 14 })).version).toBe(14);
+    expect(() => parseBackupText(JSON.stringify({ ...makeBackup(), version: 15 }))).toThrow(
       BackupError,
     );
+  });
+
+  it("preserves validated series groups and defaults them in legacy backups", () => {
+    const current = makeBackup();
+    current.seriesGroups = [
+      {
+        id: "manual:21",
+        name: "One Piece",
+        groupingMode: "manual",
+        animeIds: [21],
+      },
+    ];
+    expect(parseBackupText(JSON.stringify(current)).seriesGroups).toEqual(current.seriesGroups);
+
+    const { seriesGroups: _seriesGroups, ...legacy } = {
+      ...makeBackup(),
+      version: 13 as const,
+    };
+    expect(parseBackupText(JSON.stringify(legacy)).seriesGroups).toEqual([]);
+
+    const duplicateMember = makeBackup();
+    duplicateMember.seriesGroups = [
+      { id: "manual:21", name: "One Piece", groupingMode: "manual", animeIds: [21] },
+      { id: "manual:other", name: "Another group", groupingMode: "manual", animeIds: [21] },
+    ];
+    expect(() => parseBackupText(JSON.stringify(duplicateMember))).toThrow(BackupError);
+
+    const orphanMember = makeBackup();
+    orphanMember.seriesGroups = [
+      { id: "manual:999", name: "Unknown", groupingMode: "manual", animeIds: [999] },
+    ];
+    expect(() => parseBackupText(JSON.stringify(orphanMember))).toThrow(BackupError);
+
+    const invalidAutomatic = makeBackup();
+    invalidAutomatic.seriesGroups = [
+      { id: "auto:21", name: "One Piece", groupingMode: "automatic", animeIds: [21] },
+    ];
+    expect(() => parseBackupText(JSON.stringify(invalidAutomatic))).toThrow(BackupError);
   });
 
   it("defaults dismissed recommendations in old backups, preserves them in current ones, and rejects the cache", () => {

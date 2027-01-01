@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Add a **Following** page with responsive cards, AniList prequel/sequel season groups, per-entry progress and controls, search, filters, sorting, group/ungroup view, and undoable manual group editing.
+- Group seasons through un-followed entries without using title text; keep completed entries on **Completed** and retain progress and notifications per anime.
+- Keep **Home** focused on **Upcoming** and a short favorites-first **To watch** preview with a **See all** link.
+- Include automatic and manual series groups in version 14 backups while keeping versions 1–13 importable; store groups in migration `0014_add_series_groups.sql`.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added
