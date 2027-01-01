@@ -160,6 +160,8 @@ export const ptBR = {
       count === 1 ? "1 episódio para assistir" : `${String(count)} episódios para assistir`,
     completedCount: (completed: number, total: number) =>
       `${String(completed)} de ${String(total)} concluídos`,
+    groupDialogDescription: "Todas as temporadas estão em ordem da história.",
+    seasonListLabel: "Temporadas em ordem da história",
     nextEpisode: (title: string, episode: number) => `Próximo: ${title} · Episódio ${String(episode)}`,
     searchLabel: "Buscar animes acompanhados",
     searchPlaceholder: "Buscar nos seus animes…",
@@ -173,6 +175,7 @@ export const ptBR = {
     },
     sortLabel: "Ordenar por",
     cardActions: "Ações da série",
+    groupActions: "Ações do grupo de séries",
     sort: {
       nextEpisode: "Próximo episódio",
       name: "Nome",

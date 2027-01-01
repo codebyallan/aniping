@@ -1,11 +1,14 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
+import { AnimeDetailsSheet } from "@/components/details/AnimeDetailsSheet";
 import { FollowingPage } from "@/pages/FollowingPage";
 import { ui } from "@/i18n";
 import { makeAnime } from "@/test/fixtures";
+import type { Anime } from "@/types/domain";
 
 vi.mock("sonner", () => ({
   toast: {
@@ -24,7 +27,7 @@ describe("FollowingPage", () => {
     vi.mocked(toast.error).mockClear();
   });
 
-  it("shows grouped seasons, completion progress, and each active entry on expansion", async () => {
+  it("opens all seasons in story order, including completed entries, without expanding the grid card", async () => {
     const user = userEvent.setup();
     const first = makeAnime({ id: 21, totalEpisodes: 12, lastWatchedEpisode: 4 });
     const second = makeAnime({
@@ -69,7 +72,7 @@ describe("FollowingPage", () => {
 
     const groupButton = screen.getByRole("button", { name: /One Piece.*3 seasons/ });
     expect(groupButton).toHaveAttribute("aria-expanded", "false");
-    expect(within(groupButton).getByText(ui.following.completedCount(1, 3))).toBeInTheDocument();
+    expect(groupButton).toHaveAccessibleName(/1 of 3 completed/);
     const groupCard = groupButton.closest("article");
     if (groupCard === null) {
       throw new Error("Expected a series group card");
@@ -86,11 +89,135 @@ describe("FollowingPage", () => {
     await user.click(groupButton);
 
     expect(groupButton).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByRole("button", { name: ui.details.openFor("One Piece") })).toHaveLength(1);
+    const dialog = screen.getByRole("dialog", { name: "One Piece" });
+    expect(within(dialog).getByText(ui.following.pendingCount(2352))).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: ui.details.openFor("One Piece Season 2") }),
+      within(dialog).getByText(ui.following.completedCount(1, 3)),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: ui.details.openFor("One Piece Season 3") })).toBeNull();
+    expect(within(dialog).getByText(ui.details.completedLabel)).toBeInTheDocument();
+    expect(
+      within(dialog)
+        .getAllByRole("button")
+        .filter((button) => button.getAttribute("aria-label")?.startsWith("View details for "))
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual([
+      ui.details.openFor("One Piece"),
+      ui.details.openFor("One Piece Season 2"),
+      ui.details.openFor("One Piece Season 3"),
+    ]);
+    const seasonCards = within(dialog).getAllByRole("article");
+    expect(seasonCards).toHaveLength(3);
+    for (const seasonCard of seasonCards) {
+      expect(seasonCard).toHaveClass("h-[420px]");
+    }
+    const completedCard = seasonCards[2];
+    if (completedCard === undefined) {
+      throw new Error("Expected a completed season card");
+    }
+    await user.click(
+      within(completedCard).getByRole("button", {
+        name: ui.following.cardActions,
+      }),
+    );
+    expect(
+      within(dialog).getByRole("button", {
+        name: ui.following.moveOutOfGroup("One Piece Season 3"),
+      }),
+    ).toBeInTheDocument();
+    expect(within(groupCard).queryByRole("button", { name: ui.details.openFor("One Piece") })).toBeNull();
+  });
+
+  it("layers the anime details sheet above the series dialog and restores focus after Escape", async () => {
+    const user = userEvent.setup();
+    const first = makeAnime({ id: 21, titleEnglish: "One Piece" });
+    const second = makeAnime({ id: 22, titleEnglish: "One Piece Season 2" });
+    const following = [first, second];
+    const completed = [
+      makeAnime({
+        id: 23,
+        titleEnglish: "One Piece Season 3",
+        completedAt: 1_700_000_000,
+        completionSource: "manual",
+      }),
+    ];
+
+    function FollowingWithDetails() {
+      const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
+      return (
+        <>
+          <FollowingPage
+            following={following}
+            completed={completed}
+            groups={[
+              {
+                id: "auto:21",
+                name: "One Piece",
+                groupingMode: "automatic",
+                animeIds: [21, 22, 23],
+              },
+            ]}
+            loading={false}
+            error={false}
+            groupsError={false}
+            onRetry={vi.fn()}
+            onRetryGroups={vi.fn()}
+            onBrowse={vi.fn()}
+            onOpenDetails={setSelectedAnime}
+            onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+            onSaveGroups={vi.fn().mockResolvedValue(undefined)}
+          />
+          {selectedAnime === null ? null : (
+            <AnimeDetailsSheet
+              anime={selectedAnime}
+              isFollowed={true}
+              preferredPlatforms={[]}
+              platformSettingsAvailable={true}
+              onClose={() => {
+                setSelectedAnime(null);
+              }}
+              onFollow={vi.fn().mockResolvedValue(undefined)}
+              onUnfollow={vi.fn().mockResolvedValue(undefined)}
+              onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+              onToggleMuted={vi.fn().mockResolvedValue(undefined)}
+              onSetNotificationDelay={vi.fn().mockResolvedValue(undefined)}
+              onSetLastWatchedEpisode={vi.fn().mockResolvedValue(undefined)}
+              onSaveManualLink={vi.fn().mockResolvedValue(undefined)}
+              onMoveToCompleted={vi.fn().mockResolvedValue(undefined)}
+              onRemoveFromCompleted={vi.fn().mockResolvedValue(undefined)}
+            />
+          )}
+        </>
+      );
+    }
+
+    render(<FollowingWithDetails />);
+    const groupButton = screen.getByRole("button", { name: /One Piece.*3 seasons/ });
+    await user.click(groupButton);
+    const groupDialog = screen.getByRole("dialog", { name: "One Piece" });
+    await user.click(
+      within(groupDialog).getByRole("button", { name: ui.details.openFor("One Piece") }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("dialog", { hidden: true })).toHaveLength(2);
+    });
+    expect(
+      screen
+        .getAllByRole("dialog", { hidden: true })
+        .some((dialog) => dialog.classList.contains("z-[81]")),
+    ).toBe(true);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    });
+    expect(groupDialog).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(groupButton).toHaveFocus();
   });
 
   it("keeps pending progress outside the details button and puts move actions in the focusable card menu", async () => {
@@ -350,7 +477,10 @@ describe("FollowingPage", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: ui.following.cardActions }));
+    await user.click(
+      screen.getByRole("button", { name: /Original series.*2 seasons/ }),
+    );
+    await user.click(screen.getByRole("button", { name: ui.following.groupActions }));
     await user.click(
       screen.getByRole("button", { name: ui.following.editGroup(originalGroup.name) }),
     );

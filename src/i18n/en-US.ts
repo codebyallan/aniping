@@ -161,6 +161,8 @@ export const enUS = {
     pendingCount: (count: number) => (count === 1 ? "1 episode to watch" : `${String(count)} episodes to watch`),
     completedCount: (completed: number, total: number) =>
       `${String(completed)} of ${String(total)} completed`,
+    groupDialogDescription: "All seasons are listed in story order.",
+    seasonListLabel: "Seasons in story order",
     nextEpisode: (title: string, episode: number) => `Next: ${title} · Episode ${String(episode)}`,
     searchLabel: "Search followed anime",
     searchPlaceholder: "Search your anime…",
@@ -174,6 +176,7 @@ export const enUS = {
     },
     sortLabel: "Sort by",
     cardActions: "Series actions",
+    groupActions: "Series group actions",
     sort: {
       nextEpisode: "Next episode",
       name: "Name",

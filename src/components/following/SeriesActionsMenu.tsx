@@ -11,9 +11,13 @@ export interface SeriesCardAction {
 
 interface SeriesActionsMenuProps {
   actions: readonly SeriesCardAction[];
+  label?: string;
 }
 
-export function SeriesActionsMenu({ actions }: SeriesActionsMenuProps) {
+export function SeriesActionsMenu({
+  actions,
+  label = ui.following.cardActions,
+}: SeriesActionsMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -59,7 +63,7 @@ export function SeriesActionsMenu({ actions }: SeriesActionsMenuProps) {
       <button
         ref={triggerRef}
         type="button"
-        aria-label={ui.following.cardActions}
+        aria-label={label}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => {

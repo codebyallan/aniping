@@ -5,6 +5,7 @@ import { CoverImage } from "@/components/CoverImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { WatchProgressMeter } from "@/components/WatchProgressMeter";
 import { Badge } from "@/components/ui/badge";
+import { DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { ui } from "@/i18n";
 import { primaryTitle, secondaryTitle } from "@/lib/anime";
@@ -20,13 +21,13 @@ interface AnimeCardProps {
   onOpenDetails: (anime: Anime) => void;
   onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
   layout?: "carousel" | "grid";
+  completed?: boolean;
   actionMenu?: ReactNode;
   className?: string;
 }
 
 interface SeriesCardProps {
   groupCard: {
-    groupId: string;
     title: string;
     covers: readonly { id: number; coverUrl: string | null }[];
     seasonCount: number;
@@ -34,18 +35,13 @@ interface SeriesCardProps {
     totalCount: number;
     pendingCount: number;
     nextEpisode: string | null;
-    expanded: boolean;
-    onToggle: () => void;
-    children: ReactNode;
   };
-  actionMenu?: ReactNode;
   className?: string;
 }
 
 type FollowingCardProps = AnimeCardProps | SeriesCardProps;
 
-function SeriesCard({ groupCard, actionMenu, className }: SeriesCardProps) {
-  const detailsId = `series-group-${groupCard.groupId.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+function SeriesCard({ groupCard, className }: SeriesCardProps) {
   const cover = groupCard.covers[0];
 
   return (
@@ -71,18 +67,6 @@ function SeriesCard({ groupCard, actionMenu, className }: SeriesCardProps) {
           <Badge variant="cover" className="absolute top-3 left-3">
             {ui.following.seasonCount(groupCard.seasonCount)}
           </Badge>
-          <button
-            type="button"
-            aria-label={`${groupCard.title}, ${ui.following.seasonCount(groupCard.seasonCount)}`}
-            aria-expanded={groupCard.expanded}
-            aria-controls={detailsId}
-            onClick={groupCard.onToggle}
-            className="absolute inset-0 z-10 rounded-t-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="sr-only">
-              {ui.following.completedCount(groupCard.completedCount, groupCard.totalCount)}
-            </span>
-          </button>
         </div>
 
         <div className="flex flex-1 flex-col p-4">
@@ -106,11 +90,13 @@ function SeriesCard({ groupCard, actionMenu, className }: SeriesCardProps) {
           </div>
         </div>
 
-        {actionMenu === undefined ? null : <div className="absolute top-2 right-12 z-20">{actionMenu}</div>}
-      </div>
-
-      <div id={detailsId} hidden={!groupCard.expanded} className="border-t border-white/[0.06] p-4">
-        {groupCard.children}
+        <DialogTrigger asChild>
+          <button
+            type="button"
+            aria-label={`${groupCard.title}, ${ui.following.seasonCount(groupCard.seasonCount)}, ${ui.following.pendingCount(groupCard.pendingCount)}, ${ui.following.completedCount(groupCard.completedCount, groupCard.totalCount)}`}
+            className="absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </DialogTrigger>
       </div>
     </article>
   );
@@ -122,6 +108,7 @@ function AnimeFollowingCard({
   onOpenDetails,
   onToggleFavorite,
   layout = "carousel",
+  completed = false,
   actionMenu,
   className,
 }: AnimeCardProps) {
@@ -132,12 +119,12 @@ function AnimeFollowingCard({
   const gridLayout = layout === "grid";
   const airingAt = anime.nextEpisodeAiringAt;
   const nextNumber = anime.nextEpisodeNumber;
-  const countdown = airingAt !== null ? getCountdown(airingAt, nowMs) : null;
+  const countdown = !completed && airingAt !== null ? getCountdown(airingAt, nowMs) : null;
 
   let episodeLine: string | null = null;
-  if (nextNumber !== null) {
+  if (!completed && nextNumber !== null) {
     episodeLine = ui.anime.nextEpisode(nextNumber);
-  } else if (latest !== null) {
+  } else if (!completed && latest !== null) {
     episodeLine = ui.anime.latestEpisode(latest);
   }
 
@@ -147,7 +134,7 @@ function AnimeFollowingCard({
         <CoverImage src={anime.coverUrl} fallbackIcon={Tv2} />
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
         <Badge variant="cover" className="absolute top-3 left-3">
-          {ui.anime.status[anime.status]}
+          {completed ? ui.details.completedLabel : ui.anime.status[anime.status]}
         </Badge>
         <button
           type="button"
@@ -179,7 +166,7 @@ function AnimeFollowingCard({
 
         <div className={cn("pt-2 text-xs text-muted-foreground", gridLayout ? "mt-3" : "mt-auto")}>
           {episodeLine !== null ? <p className="line-clamp-1">{episodeLine}</p> : null}
-          {progress.remaining !== null && progress.remaining > 0 ? (
+          {!completed && progress.remaining !== null && progress.remaining > 0 ? (
             <div className="mt-1.5">
               <p className="text-[11px] leading-3 font-medium text-primary">
                 {ui.anime.toWatch(progress.remaining)}
@@ -190,6 +177,13 @@ function AnimeFollowingCard({
                 className="mt-1 h-1"
               />
             </div>
+          ) : null}
+          {completed && progress.watched > 0 && progress.barMax !== null ? (
+            <WatchProgressMeter
+              watched={progress.watched}
+              max={progress.barMax}
+              className="mt-1.5 h-1"
+            />
           ) : null}
           {countdown !== null ? (
             countdown.kind === "available" ? (

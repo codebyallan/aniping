@@ -25,7 +25,7 @@ function SheetOverlay({ className, ...props }: React.ComponentProps<typeof Sheet
   return (
     <SheetPrimitive.Overlay asChild {...props}>
       <m.div
-        className={cn("fixed inset-x-0 top-9 bottom-0 z-50 bg-black/65", className)}
+        className={cn("fixed inset-x-0 top-9 bottom-0 z-[80] bg-black/65", className)}
         initial={OVERLAY_INITIAL}
         animate={OVERLAY_VISIBLE}
         transition={OVERLAY_TRANSITION}
@@ -48,7 +48,7 @@ function SheetContent({
       <SheetPrimitive.Content asChild {...props}>
         <m.div
           className={cn(
-            "fixed top-9 right-0 bottom-0 z-50 flex h-auto w-full max-w-[560px] flex-col border-l border-white/[0.08] bg-[#1f1629] shadow-[-24px_0_60px_-20px_rgba(0,0,0,0.8)] outline-none",
+            "fixed top-9 right-0 bottom-0 z-[81] flex h-auto w-full max-w-[560px] flex-col border-l border-white/[0.08] bg-[#1f1629] shadow-[-24px_0_60px_-20px_rgba(0,0,0,0.8)] outline-none",
             className,
           )}
           initial={reducedMotion ? SHEET_REDUCED_INITIAL : SHEET_INITIAL}

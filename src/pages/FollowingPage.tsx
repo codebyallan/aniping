@@ -50,6 +50,7 @@ interface VisibleGroup extends SeriesGroupSortSummary {
   following: Anime[];
   allFollowing: Anime[];
   completed: Anime[];
+  seasons: { anime: Anime; completed: boolean }[];
 }
 
 const GROUPED_VIEW_STORAGE_KEY = "aniping.following.grouped";
@@ -71,7 +72,6 @@ export function FollowingPage({
   onToggleFavorite,
   onSaveGroups,
 }: FollowingPageProps) {
-  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(() => new Set());
   const [editor, setEditor] = useState<{ groupId: string | null; animeId: number | null } | null>(null);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<ReadonlySet<FollowingFilter>>(() => new Set());
@@ -105,6 +105,11 @@ export function FollowingPage({
         const anime = completedById.get(id);
         return anime === undefined ? [] : [anime];
       });
+      const seasons = group.animeIds.flatMap((id) => {
+        const completedAnime = completedById.get(id);
+        const anime = followingById.get(id) ?? completedAnime;
+        return anime === undefined ? [] : [{ anime, completed: completedAnime !== undefined }];
+      });
       if (groupFollowing.length === 0 || allFollowing.length + groupCompleted.length < 2) {
         continue;
       }
@@ -115,6 +120,7 @@ export function FollowingPage({
         following: groupFollowing,
         allFollowing,
         completed: groupCompleted,
+        seasons,
         anime: groupFollowing,
       });
     }
@@ -379,9 +385,9 @@ export function FollowingPage({
                   }
                   const {
                     group,
-                    following: groupFollowing,
                     allFollowing,
                     completed: groupCompleted,
+                    seasons,
                   } = card.group;
                   const nextAnime = allFollowing
                     .filter((anime) => anime.nextEpisodeNumber !== null)
@@ -395,19 +401,21 @@ export function FollowingPage({
                     (total, anime) => total + (getWatchProgress(anime).remaining ?? 0),
                     0,
                   );
-                  const expanded = expandedGroups.has(group.id);
                   return (
                     <SeriesGroupCard
                       key={card.id}
-                      groupId={group.id}
                       title={group.name}
-                      covers={allFollowing
-                        .concat(groupCompleted)
-                        .map(({ id, coverUrl }) => ({ id, coverUrl }))}
+                      seasons={seasons}
+                      nowMs={nowMs}
                       seasonCount={allFollowing.length + groupCompleted.length}
                       completedCount={groupCompleted.length}
                       totalCount={allFollowing.length + groupCompleted.length}
                       pendingCount={pendingCount}
+                      onOpenDetails={onOpenDetails}
+                      onToggleFavorite={onToggleFavorite}
+                      onMoveOutFromGroup={(animeId) => {
+                        moveOutOfGroup(group.id, animeId);
+                      }}
                       nextEpisode={
                         nextAnime?.nextEpisodeNumber === null ||
                         nextAnime?.nextEpisodeNumber === undefined
@@ -417,49 +425,10 @@ export function FollowingPage({
                               nextAnime.nextEpisodeNumber,
                             )
                       }
-                      expanded={expanded}
-                      onToggle={() => {
-                        setExpandedGroups((previous) => {
-                          const next = new Set(previous);
-                          if (next.has(group.id)) {
-                            next.delete(group.id);
-                          } else {
-                            next.add(group.id);
-                          }
-                          return next;
-                        });
-                      }}
                       onEdit={() => {
                         setEditor({ groupId: group.id, animeId: null });
                       }}
-                    >
-                      <div className="grid items-start gap-4" style={RESPONSIVE_CARD_GRID_STYLE}>
-                        {groupFollowing.map((anime) => (
-                          <FollowingCard
-                            key={anime.id}
-                            anime={anime}
-                            nowMs={nowMs}
-                            layout="grid"
-                            onOpenDetails={onOpenDetails}
-                            onToggleFavorite={onToggleFavorite}
-                            className="w-full min-w-0"
-                            actionMenu={
-                              <SeriesActionsMenu
-                                actions={[
-                                  {
-                                    label: ui.following.moveOutOfGroup(primaryTitle(anime)),
-                                    icon: LogOut,
-                                    onSelect: () => {
-                                      moveOutOfGroup(group.id, anime.id);
-                                    },
-                                  },
-                                ]}
-                              />
-                            }
-                          />
-                        ))}
-                      </div>
-                    </SeriesGroupCard>
+                    />
                   );
                 })}
               </div>
