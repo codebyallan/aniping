@@ -142,8 +142,8 @@ describe("App shell", () => {
     expect(screen.getByRole("navigation", { name: ui.nav.ariaLabel })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 2, name: ui.home.upcomingTitle })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: ui.home.followingTitle })).toBeInTheDocument();
-    expect(screen.getByText(ui.home.followingEmptyTitle)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: ui.home.toWatchTitle })).toBeInTheDocument();
+    expect(screen.getByText(ui.home.toWatchEmptyTitle)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.nav.search }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.search.title })).toBeInTheDocument();
@@ -357,7 +357,7 @@ describe("App shell", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
-    expect(screen.getByText(ui.home.followingEmptyTitle)).toBeInTheDocument();
+    expect(screen.getByText(ui.home.toWatchEmptyTitle)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: ui.details.openFor("Frieren: Beyond Journey's End") }),
     ).not.toBeInTheDocument();

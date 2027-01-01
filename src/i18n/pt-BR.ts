@@ -87,7 +87,7 @@ export const ptBR = {
   pages: {
     home: {
       title: "Início",
-      subtitle: "Acompanhe os próximos episódios e tudo o que você segue.",
+      subtitle: "Acompanhe os próximos episódios e veja o que ainda falta assistir.",
     },
     following: {
       title: "Acompanhando",
@@ -125,24 +125,25 @@ export const ptBR = {
   home: {
     upcomingTitle: "Próximos episódios",
     upcomingSubtitle: "Em ordem de exibição, do mais próximo ao mais distante.",
-    followingTitle: "Acompanhando",
-    followingSubtitle: "Animes que você está acompanhando no momento.",
+    toWatchTitle: "Para assistir",
+    toWatchSubtitle: "Episódios pendentes, com favoritos primeiro.",
     upcomingEmptyTitle: "Nenhum episódio a caminho",
     upcomingEmptyDescription:
       "Quando um anime que você acompanha tiver um próximo episódio agendado, ele aparece aqui em contagem regressiva.",
-    followingEmptyTitle: "Você ainda não acompanha nenhum anime",
-    followingEmptyDescription: "Busque um anime no AniList e acompanhe para vê-lo aqui e receber notificações.",
-    followingEmptyAction: "Buscar animes",
+    toWatchEmptyTitle: "Nenhum episódio pendente",
+    toWatchEmptyDescription: "Episódios já lançados dos animes acompanhados aparecem aqui.",
+    seeAll: "Ver todos",
     loadingUpcoming: "Carregando próximos episódios",
-    loadingFollowing: "Carregando animes acompanhados",
+    loadingToWatch: "Carregando episódios pendentes",
     loadErrorTitle: "Não foi possível carregar sua lista",
     loadErrorDescription: "Verifique sua conexão e tente novamente.",
     upcomingCount: (count: number) => (count === 1 ? "1 episódio agendado" : `${String(count)} episódios agendados`),
-    followingCount: (count: number) => (count === 1 ? "1 anime" : `${String(count)} animes`),
+    toWatchCount: (count: number) =>
+      count === 1 ? "1 episódio para assistir" : `${String(count)} episódios para assistir`,
     previous: "Anterior",
     next: "Próximo",
     carouselLabelUpcoming: "Lista de próximos episódios",
-    carouselLabelFollowing: "Lista de animes acompanhados",
+    carouselLabelToWatch: "Animes com episódios para assistir",
   },
   following: {
     loading: "Carregando animes acompanhados",

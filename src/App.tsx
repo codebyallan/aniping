@@ -19,6 +19,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useUpdater } from "@/hooks/useUpdater";
 import { useWindowControls } from "@/hooks/useWindowControls";
 import { ui } from "@/i18n";
+import { getHomeToWatchAnime } from "@/lib/home";
 import type { Anime } from "@/types/domain";
 import type { PageId } from "@/types/navigation";
 
@@ -125,6 +126,10 @@ function App() {
   const hasUpcomingEpisodes = followingController.following.some(
     (anime) => anime.nextEpisodeAiringAt !== null,
   );
+  const hasPendingAnime = useMemo(
+    () => getHomeToWatchAnime(followingController.following).length > 0,
+    [followingController.following],
+  );
 
   // Prefer the freshest stored row (e.g. after saving a manual link); keep the
   // snapshot after unfollowing so the sheet stays open with the unfollowed state.
@@ -169,7 +174,7 @@ function App() {
                     key={page}
                     page={page}
                     hasUpcoming={hasUpcomingEpisodes}
-                    hasFollowing={followingController.following.length > 0}
+                    hasToWatch={hasPendingAnime}
                     hasNotifications={notificationsController.notifications.length > 0}
                     hasUpdate={updaterController.hasUpdate}
                   />
@@ -186,6 +191,9 @@ function App() {
                       }}
                       onBrowse={() => {
                         setPage("search");
+                      }}
+                      onViewAll={() => {
+                        setPage("following");
                       }}
                       onOpenDetails={setSelectedAnime}
                       onToggleFavorite={followingController.setFavorite}

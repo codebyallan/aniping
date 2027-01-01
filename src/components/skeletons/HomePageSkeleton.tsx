@@ -4,16 +4,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ui } from "@/i18n";
 
 const UPCOMING_SKELETONS = ["u1", "u2", "u3"];
-const FOLLOWING_SKELETONS = ["f1", "f2", "f3", "f4", "f5", "f6"];
+const TO_WATCH_SKELETONS = ["t1", "t2", "t3", "t4", "t5"];
 
 interface HomeSkeletonProps {
   hasUpcoming?: boolean;
-  hasFollowing?: boolean;
+  hasToWatch?: boolean;
 }
 
 export function HomeContentSkeleton({
   hasUpcoming = false,
-  hasFollowing = false,
+  hasToWatch = false,
 }: HomeSkeletonProps) {
   return (
     <div className="space-y-10">
@@ -36,15 +36,15 @@ export function HomeContentSkeleton({
           <EmptyStateSkeleton />
         )}
       </section>
-      <section role="status" aria-label={ui.home.loadingFollowing} className="space-y-4">
+      <section role="status" aria-label={ui.home.loadingToWatch} className="space-y-4">
         <Skeleton className="h-6 w-44" />
-        {hasFollowing ? (
+        {hasToWatch ? (
           <div className="flex gap-4">
-            {FOLLOWING_SKELETONS.map((key, index) => (
+            {TO_WATCH_SKELETONS.map((key, index) => (
               <Skeleton
                 key={key}
                 className={
-                  index > 2
+                  index > 1
                     ? "hidden h-[320px] w-[176px] shrink-0 rounded-2xl lg:block"
                     : "h-[320px] w-[176px] shrink-0 rounded-2xl"
                 }

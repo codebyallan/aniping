@@ -25,6 +25,7 @@ interface CarouselProps {
   /** Number of slides; when zero the `empty` node is rendered instead of the track. */
   itemCount: number;
   empty?: ReactNode;
+  headerAction?: ReactNode;
   /** Slide items, normally `<li>` elements with a `snap-start` class. */
   children: ReactNode;
 }
@@ -127,6 +128,7 @@ export function Carousel({
   nextLabel,
   itemCount,
   empty,
+  headerAction,
   children,
 }: CarouselProps) {
   const headingId = useId();
@@ -362,6 +364,7 @@ export function Carousel({
           <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
+          {headerAction}
           <span className="mr-1 text-xs font-medium text-muted-foreground">{countLabel}</span>
           <Button
             type="button"

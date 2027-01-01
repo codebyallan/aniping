@@ -24,7 +24,7 @@ describe("DelayedPageSkeleton", () => {
       vi.advanceTimersByTime(1);
     });
     expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: ui.home.loadingToWatch })).toBeInTheDocument();
   });
 
   it("uses empty-state skeletons when there is no data to show", () => {
@@ -43,7 +43,7 @@ describe("DelayedPageSkeleton", () => {
   it("uses data skeletons when the page already has data", () => {
     vi.useFakeTimers();
     const { container } = render(
-      <DelayedPageSkeleton page="home" hasUpcoming hasFollowing />,
+      <DelayedPageSkeleton page="home" hasUpcoming hasToWatch />,
     );
 
     act(() => {

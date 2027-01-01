@@ -89,7 +89,7 @@ export const enUS = {
   pages: {
     home: {
       title: "Home",
-      subtitle: "Keep up with upcoming episodes and all the anime you follow.",
+      subtitle: "Keep up with upcoming episodes and see what you still need to watch.",
     },
     following: {
       title: "Following",
@@ -127,24 +127,25 @@ export const enUS = {
   home: {
     upcomingTitle: "Upcoming episodes",
     upcomingSubtitle: "Sorted by air date, from soonest to latest.",
-    followingTitle: "Following",
-    followingSubtitle: "Anime you are currently following.",
+    toWatchTitle: "To watch",
+    toWatchSubtitle: "Unwatched episodes, with favorites first.",
     upcomingEmptyTitle: "No upcoming episodes",
     upcomingEmptyDescription:
       "Upcoming episodes will appear here when an anime you follow has a scheduled release.",
-    followingEmptyTitle: "You are not following any anime yet",
-    followingEmptyDescription: "Search AniList and follow an anime to see it here and get notifications.",
-    followingEmptyAction: "Search anime",
+    toWatchEmptyTitle: "Nothing to watch right now",
+    toWatchEmptyDescription: "Unwatched aired episodes from anime you follow will appear here.",
+    seeAll: "See all",
     loadingUpcoming: "Loading upcoming episodes",
-    loadingFollowing: "Loading followed anime",
+    loadingToWatch: "Loading episodes to watch",
     loadErrorTitle: "Could not load your list",
     loadErrorDescription: "Check your connection and try again.",
     upcomingCount: (count: number) => (count === 1 ? "1 scheduled episode" : `${String(count)} scheduled episodes`),
-    followingCount: (count: number) => (count === 1 ? "1 anime" : `${String(count)} anime`),
+    toWatchCount: (count: number) =>
+      count === 1 ? "1 episode to watch" : `${String(count)} episodes to watch`,
     previous: "Previous",
     next: "Next",
     carouselLabelUpcoming: "Upcoming episodes list",
-    carouselLabelFollowing: "Followed anime list",
+    carouselLabelToWatch: "Anime with episodes to watch",
   },
   following: {
     loading: "Loading followed anime",

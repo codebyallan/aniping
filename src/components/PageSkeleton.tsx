@@ -18,7 +18,7 @@ export const PAGE_SKELETON_DELAY_MS = 150;
 interface DelayedPageSkeletonProps {
   page: PageId;
   hasUpcoming?: boolean;
-  hasFollowing?: boolean;
+  hasToWatch?: boolean;
   hasNotifications?: boolean;
   hasUpdate?: boolean;
 }
@@ -27,7 +27,7 @@ interface DelayedPageSkeletonProps {
 export function DelayedPageSkeleton({
   page,
   hasUpcoming = false,
-  hasFollowing = false,
+  hasToWatch = false,
   hasNotifications = false,
   hasUpdate = false,
 }: DelayedPageSkeletonProps) {
@@ -47,7 +47,7 @@ export function DelayedPageSkeleton({
   }
 
   if (page === "home") {
-    return <HomePageSkeleton hasUpcoming={hasUpcoming} hasFollowing={hasFollowing} />;
+    return <HomePageSkeleton hasUpcoming={hasUpcoming} hasToWatch={hasToWatch} />;
   }
   if (page === "following") {
     return (

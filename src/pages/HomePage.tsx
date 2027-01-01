@@ -11,6 +11,7 @@ import { EmptyState, ErrorState } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/useNow";
 import { ui } from "@/i18n";
+import { getHomeToWatchAnime, getPendingEpisodeCount } from "@/lib/home";
 import { motionSpring } from "@/lib/motion";
 import type { Anime } from "@/types/domain";
 
@@ -20,6 +21,7 @@ interface HomePageProps {
   error: boolean;
   onRetry: () => void;
   onBrowse: () => void;
+  onViewAll: () => void;
   onOpenDetails: (anime: Anime) => void;
   onToggleFavorite: (id: number, isFavorite: boolean) => Promise<void>;
 }
@@ -32,18 +34,11 @@ export function HomePage({
   error,
   onRetry,
   onBrowse,
+  onViewAll,
   onOpenDetails,
   onToggleFavorite,
 }: HomePageProps) {
   const nowMs = useNow();
-
-  const orderedFollowing = useMemo(
-    () => [
-      ...following.filter((anime) => anime.isFavorite),
-      ...following.filter((anime) => !anime.isFavorite),
-    ],
-    [following],
-  );
 
   const upcoming = useMemo<UpcomingAnime[]>(
     () =>
@@ -56,6 +51,8 @@ export function HomePage({
         ),
     [following],
   );
+  const toWatch = useMemo(() => getHomeToWatchAnime(following), [following]);
+  const pendingEpisodeCount = useMemo(() => getPendingEpisodeCount(following), [following]);
 
   return (
     <div>
@@ -64,7 +61,7 @@ export function HomePage({
       {loading ? (
         <HomeContentSkeleton
           hasUpcoming={upcoming.length > 0}
-          hasFollowing={following.length > 0}
+          hasToWatch={toWatch.length > 0}
         />
       ) : null}
 
@@ -117,29 +114,41 @@ export function HomePage({
           </Carousel>
 
           <Carousel
-            title={ui.home.followingTitle}
-            subtitle={ui.home.followingSubtitle}
-            countLabel={ui.home.followingCount(following.length)}
-            ariaLabel={ui.home.carouselLabelFollowing}
+            title={ui.home.toWatchTitle}
+            subtitle={ui.home.toWatchSubtitle}
+            countLabel={ui.home.toWatchCount(pendingEpisodeCount)}
+            ariaLabel={ui.home.carouselLabelToWatch}
             prevLabel={ui.home.previous}
             nextLabel={ui.home.next}
-            itemCount={following.length}
+            itemCount={toWatch.length}
+            headerAction={
+              following.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={onViewAll}
+                >
+                  {ui.home.seeAll}
+                </Button>
+              ) : null
+            }
             empty={
               <EmptyState
                 icon={Tv2}
                 animation="tv"
-                title={ui.home.followingEmptyTitle}
-                description={ui.home.followingEmptyDescription}
-                action={
+                title={ui.home.toWatchEmptyTitle}
+                description={ui.home.toWatchEmptyDescription}
+                action={following.length === 0 ? (
                   <Button type="button" onClick={onBrowse}>
                     <Search aria-hidden="true" />
-                    {ui.home.followingEmptyAction}
+                    {ui.following.browseAction}
                   </Button>
-                }
+                ) : undefined}
               />
             }
           >
-            {orderedFollowing.map((anime) => (
+            {toWatch.map((anime) => (
               <m.li key={anime.id} layout="position" transition={CARD_LAYOUT_TRANSITION} className="snap-start">
                 <FollowingCard
                   anime={anime}

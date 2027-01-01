@@ -15,13 +15,14 @@ describe("HomePage", () => {
         error={false}
         onRetry={vi.fn()}
         onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
     expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: ui.home.loadingToWatch })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
     expect(document.querySelector("[class*=\"animate-empty-state-\"]")).not.toBeInTheDocument();
     expect(document.querySelectorAll(".border-dashed")).toHaveLength(2);
@@ -36,13 +37,14 @@ describe("HomePage", () => {
         error={false}
         onRetry={vi.fn()}
         onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
     expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: ui.home.loadingFollowing })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: ui.home.loadingToWatch })).toBeInTheDocument();
     expect(document.querySelectorAll(".border-dashed")).toHaveLength(0);
     expect(document.querySelector('[class*="h-[332px]"]')).not.toBeNull();
     expect(document.querySelector('[class*="h-[320px]"]')).not.toBeNull();
@@ -58,6 +60,7 @@ describe("HomePage", () => {
         error
         onRetry={onRetry}
         onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
@@ -81,6 +84,7 @@ describe("HomePage", () => {
         error={false}
         onRetry={vi.fn()}
         onBrowse={onBrowse}
+        onViewAll={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
@@ -88,18 +92,38 @@ describe("HomePage", () => {
 
     expect(screen.getByText(ui.home.upcomingEmptyTitle)).toBeInTheDocument();
     expect(screen.getByText(ui.home.upcomingEmptyDescription)).toBeInTheDocument();
-    expect(screen.getByText(ui.home.followingEmptyTitle)).toBeInTheDocument();
-    expect(screen.getByText(ui.home.followingCount(0))).toBeInTheDocument();
+    expect(screen.getByText(ui.home.toWatchEmptyTitle)).toBeInTheDocument();
+    expect(screen.getByText(ui.home.toWatchCount(0))).toBeInTheDocument();
     expect(screen.getByText(ui.home.upcomingCount(0))).toBeInTheDocument();
     expect(screen.getByText(ui.home.upcomingEmptyTitle).parentElement?.querySelector("svg")).toHaveClass(
       "animate-empty-state-calendar",
     );
-    expect(screen.getByText(ui.home.followingEmptyTitle).parentElement?.querySelector("svg")).toHaveClass(
+    expect(screen.getByText(ui.home.toWatchEmptyTitle).parentElement?.querySelector("svg")).toHaveClass(
       "animate-empty-state-tv",
     );
 
-    await user.click(screen.getByRole("button", { name: ui.home.followingEmptyAction }));
+    await user.click(screen.getByRole("button", { name: ui.following.browseAction }));
     expect(onBrowse).toHaveBeenCalledTimes(1);
+  });
+
+  it("navigates to the full Following page from the To watch row", async () => {
+    const onViewAll = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <HomePage
+        following={[makeAnime()]}
+        loading={false}
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={vi.fn()}
+        onViewAll={onViewAll}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: ui.home.seeAll }));
+    expect(onViewAll).toHaveBeenCalledOnce();
   });
 
   it("opens the details callback when a card is activated", async () => {
@@ -113,6 +137,7 @@ describe("HomePage", () => {
         error={false}
         onRetry={vi.fn()}
         onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
         onOpenDetails={onOpenDetails}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
@@ -138,6 +163,7 @@ describe("HomePage", () => {
         error
         onRetry={onRetry}
         onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
@@ -148,7 +174,7 @@ describe("HomePage", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("sorts upcoming episodes by airing time, renders live countdowns and lists all followed anime", () => {
+  it("keeps Upcoming by airing time and previews only anime with pending episodes", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-21T18:00:00.000Z"));
     try {
@@ -183,6 +209,7 @@ describe("HomePage", () => {
         nextEpisodeNumber: null,
         nextEpisodeAiringAt: null,
         totalEpisodes: 26,
+        lastWatchedEpisode: 26,
       });
 
       render(
@@ -192,6 +219,7 @@ describe("HomePage", () => {
           error={false}
           onRetry={vi.fn()}
           onBrowse={vi.fn()}
+          onViewAll={vi.fn()}
           onOpenDetails={vi.fn()}
           onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
         />,
@@ -201,7 +229,7 @@ describe("HomePage", () => {
       });
 
       expect(screen.getByText(ui.home.upcomingCount(3))).toBeInTheDocument();
-      expect(screen.getByText(ui.home.followingCount(4))).toBeInTheDocument();
+      expect(screen.getByText(ui.home.toWatchCount(1187))).toBeInTheDocument();
 
       const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
       const upcomingTitles = within(upcomingList)
@@ -214,14 +242,13 @@ describe("HomePage", () => {
       expect(within(upcomingList).getByText(ui.anime.countdown.hoursMinutes(2, 30))).toBeInTheDocument();
       expect(within(upcomingList).getByText(ui.anime.nextEpisode(1182))).toBeInTheDocument();
 
-      const followingList = screen.getByRole("list", { name: ui.home.carouselLabelFollowing });
-      const followingTitles = within(followingList)
+      const toWatchList = screen.getByRole("list", { name: ui.home.carouselLabelToWatch });
+      const toWatchTitles = within(toWatchList)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent);
-      expect(followingTitles).toEqual(["Cowboy Bebop", "One Piece", "Frieren", "Past Show"]);
-      expect(within(followingList).getByText(ui.anime.status.FINISHED)).toBeInTheDocument();
-      expect(within(followingList).getByText(ui.anime.latestEpisode(26))).toBeInTheDocument();
-      expect(within(followingList).getByText(ui.anime.nextEpisode(5))).toBeInTheDocument();
+      expect(toWatchTitles).toEqual(["One Piece", "Frieren", "Past Show"]);
+      expect(within(toWatchList).queryByText(ui.anime.status.FINISHED)).toBeNull();
+      expect(within(toWatchList).getByText(ui.anime.nextEpisode(5))).toBeInTheDocument();
       // Only the upcoming carousel shows the secondary romaji title for Frieren.
       expect(within(upcomingList).getByText("Sousou no Frieren")).toBeInTheDocument();
     } finally {
@@ -229,7 +256,7 @@ describe("HomePage", () => {
     }
   });
 
-  it("lists favorites first in Following while preserving relative order and keeps Upcoming by air date", () => {
+  it("prioritizes favorites in To watch and keeps Upcoming sorted by air date", () => {
     const nowSeconds = Math.floor(Date.now() / 1000);
     const alpha = makeAnime({
       id: 1,
@@ -268,16 +295,17 @@ describe("HomePage", () => {
         error={false}
         onRetry={vi.fn()}
         onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
-    const followingList = screen.getByRole("list", { name: ui.home.carouselLabelFollowing });
-    const followingTitles = within(followingList)
+    const toWatchList = screen.getByRole("list", { name: ui.home.carouselLabelToWatch });
+    const toWatchTitles = within(toWatchList)
       .getAllByRole("heading", { level: 3 })
       .map((heading) => heading.textContent);
-    expect(followingTitles).toEqual(["Beta", "Delta", "Alpha", "Gamma"]);
+    expect(toWatchTitles).toEqual(["Delta", "Beta", "Alpha"]);
 
     const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
     const upcomingTitles = within(upcomingList)
@@ -311,18 +339,19 @@ describe("HomePage", () => {
         error={false}
         onRetry={vi.fn()}
         onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
     expect(screen.getAllByRole("img", { name: ui.anime.notificationsMuted })).toHaveLength(2);
-    const followingList = screen.getByRole("list", { name: ui.home.carouselLabelFollowing });
+    const toWatchList = screen.getByRole("list", { name: ui.home.carouselLabelToWatch });
     expect(
-      within(followingList)
+      within(toWatchList)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(["Muted Show", "Loud Show"]);
+    ).toEqual(["Loud Show", "Muted Show"]);
     const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
     expect(
       within(upcomingList)
@@ -370,22 +399,23 @@ describe("HomePage", () => {
         error={false}
         onRetry={vi.fn()}
         onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
         onOpenDetails={vi.fn()}
         onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
-    const followingList = screen.getByRole("list", { name: ui.home.carouselLabelFollowing });
+    const toWatchList = screen.getByRole("list", { name: ui.home.carouselLabelToWatch });
     expect(
-      within(followingList)
+      within(toWatchList)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(["Beta", "Gamma", "Alpha"]);
-    expect(within(followingList).getByText(ui.anime.toWatch(2))).toBeInTheDocument();
-    expect(within(followingList).getByText(ui.anime.toWatch(12))).toBeInTheDocument();
-    expect(within(followingList).queryByText(ui.anime.toWatch(0))).not.toBeInTheDocument();
+    ).toEqual(["Gamma", "Alpha"]);
+    expect(within(toWatchList).getByText(ui.anime.toWatch(2))).toBeInTheDocument();
+    expect(within(toWatchList).getByText(ui.anime.toWatch(12))).toBeInTheDocument();
+    expect(within(toWatchList).queryByText(ui.anime.toWatch(0))).not.toBeInTheDocument();
 
-    const followingBars = within(followingList).getAllByRole("progressbar", {
+    const followingBars = within(toWatchList).getAllByRole("progressbar", {
       name: ui.anime.watchProgressLabel,
     });
     expect(followingBars).toHaveLength(2);
@@ -415,6 +445,9 @@ describe("HomePage", () => {
       titleEnglish: "Bleach",
       nextEpisodeAiringAt: null,
       nextEpisodeNumber: null,
+      status: "FINISHED",
+      totalEpisodes: 12,
+      lastWatchedEpisode: 0,
       isFavorite: true,
     });
     const onOpenDetails = vi.fn();
@@ -428,6 +461,7 @@ describe("HomePage", () => {
         error={false}
         onRetry={vi.fn()}
         onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
         onOpenDetails={onOpenDetails}
         onToggleFavorite={onToggleFavorite}
       />,
@@ -447,16 +481,16 @@ describe("HomePage", () => {
     expect(removeButton).toHaveClass("opacity-100");
     expect(removeButton).not.toHaveClass("opacity-0");
 
-    const followingList = screen.getByRole("list", { name: ui.home.carouselLabelFollowing });
-    Object.defineProperty(followingList, "scrollWidth", { value: 1200, configurable: true });
-    Object.defineProperty(followingList, "clientWidth", { value: 400, configurable: true });
-    Object.defineProperty(followingList, "scrollLeft", { value: 0, writable: true, configurable: true });
+    const toWatchList = screen.getByRole("list", { name: ui.home.carouselLabelToWatch });
+    Object.defineProperty(toWatchList, "scrollWidth", { value: 1200, configurable: true });
+    Object.defineProperty(toWatchList, "clientWidth", { value: 400, configurable: true });
+    Object.defineProperty(toWatchList, "scrollLeft", { value: 0, writable: true, configurable: true });
 
     fireEvent.mouseDown(removeButton, { button: 0, clientX: 100 });
     fireEvent.mouseMove(window, { clientX: 50 });
     fireEvent.mouseUp(window);
-    expect(followingList.scrollLeft).toBe(0);
-    expect(followingList).not.toHaveClass("cursor-grabbing");
+    expect(toWatchList.scrollLeft).toBe(0);
+    expect(toWatchList).not.toHaveClass("cursor-grabbing");
 
     await user.hover(addButton);
     expect(screen.getByRole("tooltip")).toHaveTextContent(ui.favorites.add);
