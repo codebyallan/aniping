@@ -79,13 +79,25 @@ describe("FollowingPage pagination and card interaction", () => {
     await user.click(screen.getByRole("button", { name: ui.pagination.next }));
     expect(screen.getAllByRole("article")).toHaveLength(1);
 
+    await user.click(screen.getByRole("button", { name: ui.following.filtersButton }));
+    expect(screen.getByRole("dialog", { name: ui.following.filtersButton })).toBeInTheDocument();
+
     const from = screen.getByLabelText(ui.dateRange.from);
     const to = screen.getByLabelText(ui.dateRange.to);
     fireEvent.change(from, { target: { value: "2024-01-15" } });
     fireEvent.change(to, { target: { value: "2024-01-15" } });
 
+    expect(
+      screen.getByRole("button", { name: ui.following.filtersButtonActive }),
+    ).toBeInTheDocument();
     expect(screen.getByText(ui.following.resultsCount(1))).toBeInTheDocument();
     expect(screen.getByRole("article")).toHaveTextContent("Anime 13");
     expect(screen.queryByRole("button", { name: ui.pagination.next })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: ui.dateRange.clear }));
+    expect(
+      screen.getByRole("button", { name: ui.following.filtersButton }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(ui.following.resultsCount(13))).toBeInTheDocument();
   });
 });

@@ -204,6 +204,8 @@ export const enUS = {
     searchLabel: "Search followed anime",
     searchPlaceholder: "Search your anime…",
     filtersLabel: "Filter followed anime",
+    filtersButton: "Filters",
+    filtersButtonActive: "Filters, date range active",
     filters: {
       airing: "Airing",
       upcoming: "Upcoming",

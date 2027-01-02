@@ -1,5 +1,13 @@
+import { SlidersHorizontal } from "lucide-react";
+
 import { DateRangeFilter } from "@/components/DateRangeFilter";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -44,6 +52,8 @@ export function FollowingToolbar({
   onToggleGrouped,
   onDateRangeChange,
 }: FollowingToolbarProps) {
+  const dateFilterActive = dateRange.from.length > 0 || dateRange.to.length > 0;
+
   return (
     <div className="mb-6 space-y-3">
       <label className="block max-w-xl">
@@ -58,7 +68,7 @@ export function FollowingToolbar({
           autoComplete="off"
           spellCheck={false}
           maxLength={100}
-          className="h-11"
+          className="h-10"
         />
       </label>
 
@@ -85,6 +95,39 @@ export function FollowingToolbar({
             );
           })}
         </div>
+
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={dateFilterActive ? ui.following.filtersButtonActive : ui.following.filtersButton}
+              className="relative"
+            >
+              <SlidersHorizontal aria-hidden="true" />
+              {ui.following.filtersButton}
+              {dateFilterActive ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1 size-2 rounded-full bg-primary ring-2 ring-background"
+                />
+              ) : null}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="w-[min(22rem,calc(100vw-2rem))] p-4"
+            aria-label={ui.following.filtersButton}
+          >
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-semibold text-foreground">
+                {ui.following.followedDateRange}
+              </legend>
+              <DateRangeFilter value={dateRange} onChange={onDateRangeChange} />
+            </fieldset>
+          </PopoverContent>
+        </Popover>
 
         <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
           <span>{ui.following.sortLabel}</span>
@@ -119,10 +162,6 @@ export function FollowingToolbar({
           {grouped ? ui.following.groupedView : ui.following.ungroupedView}
         </button>
       </div>
-      <fieldset className="flex flex-wrap items-end gap-2">
-        <legend className="mb-1 text-xs text-muted-foreground">{ui.following.followedDateRange}</legend>
-        <DateRangeFilter value={dateRange} onChange={onDateRangeChange} />
-      </fieldset>
     </div>
   );
 }

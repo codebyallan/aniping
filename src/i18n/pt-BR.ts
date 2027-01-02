@@ -203,6 +203,8 @@ export const ptBR = {
     searchLabel: "Buscar animes acompanhados",
     searchPlaceholder: "Buscar nos seus animes…",
     filtersLabel: "Filtrar animes acompanhados",
+    filtersButton: "Filtros",
+    filtersButtonActive: "Filtros, período ativo",
     filters: {
       airing: "Em exibição",
       upcoming: "Em breve",
