@@ -6,43 +6,27 @@ AniList, get notified when new episodes air, and open available streaming links.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/images/aniping-home.png" alt="AniPing home page showing upcoming episodes and followed anime" width="900">
+  <img src="docs/images/aniping-home.png" alt="AniPing Home showing the next episode and anime to watch" width="900">
 </p>
 
 <p align="center">
-  <img src="docs/images/aniping-search.png" alt="AniPing search page with AniList results" width="49%">
-  <img src="docs/images/aniping-settings.png" alt="AniPing settings page" width="49%">
+  <img src="docs/images/aniping-search.png" alt="AniPing title-bar search showing AniList results" width="32%">
+  <img src="docs/images/aniping-discover.png" alt="AniPing Discover recommendations based on followed anime" width="32%">
+  <img src="docs/images/aniping-settings.png" alt="AniPing Settings with preference sections and notification controls" width="32%">
 </p>
 
 ## Features
 
-- Open the command palette from the compact title-bar search trigger or **Ctrl+K**: search followed anime locally, search AniList from 3 characters, follow results, jump to pages, and open **See all results** for full AniList results with release-year filtering and incremental pagination.
-- Use a compact **Home** layout with a next-episode hero, a horizontal **To watch** row linked to pending anime in **Following**, and an **Up next** row linked to the full **Schedule**.
-- Browse followed anime on the **Following** page as responsive cards or groups. AniList prequel/sequel story chains group seasons without relying on titles, including chains through seasons you do not follow; expand a group to view each anime's own progress, favorite, mute, and details. Search, filter by status or follow date, sort, paginate, rename, combine, move, ungroup, and undo manual group edits. Click anywhere on an individual anime card to open details; favorite and series controls remain independent.
-- Keep progress, notifications, favorites, and mute state per anime. Completed anime remain on the separate **Completed** page, with group summaries showing completion counts.
-- Discover anime recommendations based on what you follow (**For you** tab): card grid with cover, title, genres, score, and the reason ("Because you follow X and 2 more"). Follow or mark recommendations as not interested with undo.
-- Browse seasonal anime in **Discover → This season**: switch between the previous, current, and next season (computed from today's date using AniList's `MediaSeason` quarters), sort by popularity (default), score, or next episode, filter by genre and format (adult titles excluded), paginate with **Load more**, refresh manually, and keep showing cached results for 4 hours when offline. Titles marked as not interested stay visible in this full catalog. Series still airing from earlier seasons are intentionally not merged into a season view (use **Search** to find them and **Home** to track followed ones).
-- Mute notifications per followed anime from its details sheet; muted shown cards keep countdowns and ordering and display a small muted indicator.
-- Choose **Notify only favorites** in Settings to send notifications only for favorited followed anime.
-- Choose a **Notify me** delay in Settings (**As soon as it airs**, **1h**, **3h**, **6h**, or **1 day later**) and override it per followed anime from its details sheet, with **Use default** falling back to the global setting.
-- Track upcoming episodes with live countdowns; countdowns always show the real air time, not the delayed notification time.
-- View a weekly **Schedule** page (Monday–Sunday in your local time zone) from the sidebar or quick search (`Ctrl+K`) showing episodes for followed, non-completed anime — including episodes that already aired earlier in the week, multiple episodes on the same day, and a **No scheduled time** section. Navigate to previous/next weeks or **Today**, highlight today and dim past episodes, see favorite/muted/watched indicators and notification delay notes while keeping real air times, click any item to open its details sheet, switch to a vertical day list on narrow windows, and cache each week locally for 4 hours with manual refresh plus offline/error/empty/loading states. Viewing the schedule never creates or changes notification records.
-- Track watched episodes for each followed anime: set the last watched episode from the details sheet with minus/plus buttons, a numeric input, or **Mark all as watched** with undo. Followed and upcoming cards show pending counts and a small progress bar without changing notifications or Home ordering, and unfollowing warns before clearing progress.
-- Automatically move finished series to the **Completed** page once every episode is watched. Automatic completion only applies to `FINISHED` series with a known positive episode total; being up to date on an airing series never completes it. **Completed** has its own sidebar entry and responsive card grid sorted by completion date, with search, completion-date filtering, pagination, favorite, remove, and details actions, plus undo toasts after automatic or manual moves.
-- Move any followed anime to **Completed** manually from its details sheet. If unwatched episodes remain, AniPing asks whether to mark all episodes watched, and also allows moving it without changing progress. **Remove from completed** returns the anime to **Following** without changing progress or unfollowing and prevents it from being auto-completed again; lowering progress returns automatically completed anime to **Following** while manually completed anime stay completed. A completed anime that receives new episodes (status or episode total changes) returns to **Following**. Completed anime still inform **For you** recommendations (favorites weigh more) and are excluded from suggested candidates.
-- Completed state is stored by database migration `0013_add_completed_anime.sql`; series groups are stored by `0014_add_series_groups.sql`. Version 14 backups include series groups, and older backups remain importable with no groups.
-- Receive one native notification per new episode on the first check at or after the episode's air time plus delay, so delivery timing is approximate and depends on the check interval. Delayed episodes stay pending across checks and restarts, and episodes aired while muted or filtered out are recorded as skipped so changing controls later never replays them.
-- Open the Notifications inbox from the title-bar bell, see its unread count, filter by received date, paginate history, mark delivered episode notifications as read, or hide them without losing duplicate-prevention history.
-- Open a saved manual link or the next unwatched episode link when provided, falling back to AniList-listed platform series pages without claiming a specific episode. After opening a watch link, AniPing offers to mark that episode as watched but never does so automatically; when nothing is pending, details show **Up to date**.
-- Choose preferred platforms (including **Other platforms**) or save a named manual `https` watch link; named links show **Open in <name>** and open the saved URL.
-- Configure notification delay, check interval, notifications, automatic updates, language, and start-with-system behavior in visually grouped Settings sections with in-page navigation. Review, date-filter, paginate, and restore dismissed recommendations in their dedicated view, opened from Settings.
-- Check for new versions in **Settings → Updates**: see the current version, release notes and asset size, download with progress and cancel support, verify the SHA-256 checksum, and install with restart on Windows NSIS, AppImage, DEB, RPM, and Arch (pacman) installations. Unknown, development, or unverifiable builds show a link to the GitHub release page instead.
-- Enable **Settings → Automatic updates** (off by default) to check at startup at most once every 24 hours and download the matching update in the background. Installation always asks for confirmation, and Linux package installs may request administrator authorization.
-- Export and import validated JSON backups (up to 5 MiB, versions 1–14 supported).
-- Use a theme-matched custom title bar with minimize, maximize/restore, close, and drag controls.
-- Collapse the sidebar into an icon-only rail (click the logo or press `Ctrl+B`).
-- Open **Settings** from the gear beside the version in the sidebar footer; the gear remains available when the sidebar is collapsed and shows an update dot when a new version is available.
-- Open the quick search command palette from any page with `Ctrl+K` or the compact title-bar search trigger: filter followed anime locally (ignoring case and accents, including alternative titles), search AniList from 3 characters (debounced, adult titles excluded, rate-limited, and cancellable), follow directly with a **Following** state, open anime details with `Enter`, jump to pages, open full results, or trigger **Check now**, with loading, empty, and offline states.
+- Search from the title bar or press **Ctrl+K** to find followed anime, search AniList, follow results, open details, or open full search results.
+- **Home** highlights the next episode and shows **To watch** and **Up next** rows with links to **Following** and **Schedule**.
+- Browse **Following** as cards or groups of related seasons. Track progress and favorites, and search, filter, and sort your list.
+- See followed anime episodes in the weekly **Schedule**, organized by day in your local time zone, with week navigation and a section for anime without scheduled times.
+- Find personalized recommendations or browse the seasonal catalog in **Discover**.
+- Track watched episodes and pending counts. Eligible finished series can move to **Completed** automatically when all episodes are watched; anime can also be moved there from its details.
+- Get episode notifications and manage them from the title-bar bell and inbox. Set global notification preferences, mute anime, or override notification delays per anime.
+- Check, download, verify, and install updates in **Settings → Updates**. Optional automatic updates are off by default.
+- Navigate **Home**, **Following**, **Schedule**, **Discover**, and **Completed** from the sidebar. Open **Settings** with its footer gear and collapse the sidebar to icons with the logo or **Ctrl+B**.
+- Choose streaming platforms or save manual watch links, adjust app preferences, and export or import JSON backups from **Settings**.
 - Keep AniPing running in the system tray when the window is closed.
 
 The app uses English (`en-US`) by default. Brazilian Portuguese (`pt-BR`) is available in
@@ -246,8 +230,8 @@ also delete your local data, backups, and WebView2 cache:
   verify the `AniPing` entry is enabled.
 - **Automatic update is unavailable:** development builds, non-x86_64 installations, unknown
   package formats, and older releases without checksums cannot self-install. Use **Open release
-  page** in **Settings → Updates**. Linux package updates may prompt for administrator authorization;
-  cancelling it leaves the current version installed.
+  page** in the **Settings → Updates** section. Linux package updates may prompt for administrator
+  authorization; cancelling it leaves the current version installed.
 
 ## Contributing
 
