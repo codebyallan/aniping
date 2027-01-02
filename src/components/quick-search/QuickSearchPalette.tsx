@@ -51,6 +51,7 @@ interface QuickSearchPaletteProps {
   onOpenDetails: (anime: Anime) => void;
   onNavigate: (page: PageId) => void;
   onNavigateToUpdates: () => void;
+  onSeeAllResults: (query: string) => void;
   onFollow: (anime: AnimeMetadata) => Promise<void>;
   onCheckNow: () => Promise<void>;
 }
@@ -67,6 +68,7 @@ export function QuickSearchPalette({
   onOpenDetails,
   onNavigate,
   onNavigateToUpdates,
+  onSeeAllResults,
   onFollow,
   onCheckNow,
 }: QuickSearchPaletteProps) {
@@ -255,6 +257,7 @@ export function QuickSearchPalette({
   );
 
   const showAniListGroup = search.remoteStatus !== "idle";
+  const showSeeAllResults = search.trimmedQuery.length >= QUICK_SEARCH_MIN_CHARS;
   const showFollowedGroup = matchedFollowed.length > 0;
   const showActionsGroup = matchedActions.length > 0;
   const showAllEmpty =
@@ -372,6 +375,19 @@ export function QuickSearchPalette({
                   />
                 ))
               : null}
+            {showSeeAllResults ? (
+              <CommandItem
+                value="see-all-results"
+                onSelect={() => {
+                  onSuppressFocusRestore();
+                  onSeeAllResults(search.query);
+                  handleOpenChange(false);
+                }}
+              >
+                <Search className="text-primary" aria-hidden="true" />
+                <span className="truncate font-medium">{ui.quickSearch.seeAllResults}</span>
+              </CommandItem>
+            ) : null}
           </CommandGroup>
         ) : null}
 

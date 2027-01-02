@@ -16,7 +16,7 @@ AniList, get notified when new episodes air, and open available streaming links.
 
 ## Features
 
-- Search AniList from the persistent bar below the title bar. Full results open in an overlay with release-year filtering and incremental pagination; **Ctrl+K** remains a separate command palette.
+- Open the command palette from the compact title-bar search trigger or **Ctrl+K**: search followed anime locally, search AniList from 3 characters, follow results, jump to pages, and open **See all results** for full AniList results with release-year filtering and incremental pagination.
 - Keep **Home** focused on **Upcoming** episodes and a short **To watch** preview of pending episodes, with favorites first and links to the full **Schedule** and **Following** pages, arranged in a responsive Bento layout.
 - Browse followed anime on the **Following** page as responsive cards or groups. AniList prequel/sequel story chains group seasons without relying on titles, including chains through seasons you do not follow; expand a group to view each anime's own progress, favorite, mute, and details. Search, filter, sort, paginate, rename, combine, move, ungroup, and undo manual group edits. Click anywhere on an individual anime card to open details; favorite and series controls remain independent.
 - Keep progress, notifications, favorites, and mute state per anime. Completed anime remain on the separate **Completed** page, with group summaries showing completion counts.
@@ -42,7 +42,7 @@ AniList, get notified when new episodes air, and open available streaming links.
 - Use a theme-matched custom title bar with minimize, maximize/restore, close, and drag controls.
 - Collapse the sidebar into an icon-only rail (click the logo or press `Ctrl+B`).
 - Open **Settings** from the gear beside the version in the sidebar footer; the gear remains available when the sidebar is collapsed and shows an update dot when a new version is available.
-- Open the quick search command palette from any page with `Ctrl+K` (or the sidebar **Quick search** button): filter followed anime locally (ignoring case and accents, including alternative titles), search AniList from 3 characters (debounced, adult titles excluded, rate-limited, and cancellable), follow directly with a **Following** state, open anime details with `Enter`, jump to pages, open full Search, or trigger **Check now**, with loading, empty, and offline states.
+- Open the quick search command palette from any page with `Ctrl+K` or the compact title-bar search trigger: filter followed anime locally (ignoring case and accents, including alternative titles), search AniList from 3 characters (debounced, adult titles excluded, rate-limited, and cancellable), follow directly with a **Following** state, open anime details with `Enter`, jump to pages, open full results, or trigger **Check now**, with loading, empty, and offline states.
 - Keep AniPing running in the system tray when the window is closed.
 
 The app uses English (`en-US`) by default. Brazilian Portuguese (`pt-BR`) is available in

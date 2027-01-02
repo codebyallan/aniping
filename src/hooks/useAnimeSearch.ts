@@ -43,8 +43,8 @@ const INITIAL_RESULT: SettledSearch = {
  * settled request, the hook reports `loading`. Only the newest request may
  * update the settled result; older responses are discarded.
  */
-export function useAnimeSearch(): AnimeSearchController {
-  const [query, setQueryState] = useState("");
+export function useAnimeSearch(initialQuery = ""): AnimeSearchController {
+  const [query, setQueryState] = useState(initialQuery);
   const [retryToken, setRetryToken] = useState(0);
   const [settled, setSettled] = useState<SettledSearch>(INITIAL_RESULT);
   const [loadingMore, setLoadingMore] = useState(false);

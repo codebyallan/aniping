@@ -7,7 +7,7 @@ import { DelayedPageSkeleton } from "@/components/PageSkeleton";
 import { PageTransition } from "@/components/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { WindowTitleBar } from "@/components/layout/WindowTitleBar";
-import { GlobalSearchBar } from "@/components/search/GlobalSearchBar";
+import { GlobalSearchDialog } from "@/components/search/GlobalSearchDialog";
 import { QuickSearchPalette } from "@/components/quick-search/QuickSearchPalette";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEpisodeChecker } from "@/hooks/useEpisodeChecker";
@@ -64,6 +64,7 @@ function App() {
   const [page, setPage] = useState<PageId>("home");
   const [updatesNavigationRequest, setUpdatesNavigationRequest] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchInitialQuery, setSearchInitialQuery] = useState("");
   const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
   const windowControls = useWindowControls();
   usePauseLoopsWhenHidden();
@@ -75,11 +76,17 @@ function App() {
 
   function navigateToPage(nextPage: PageId): void {
     if (nextPage === "search") {
+      setSearchInitialQuery("");
       setSearchOpen(true);
       return;
     }
     setUpdatesNavigationRequest(0);
     setPage(nextPage);
+  }
+
+  function openFullSearch(query: string): void {
+    setSearchInitialQuery(query);
+    setSearchOpen(true);
   }
 
   function navigateToUpdates(): void {
@@ -161,6 +168,8 @@ function App() {
           onToggleMaximize={windowControls.toggleMaximize}
           onClose={windowControls.close}
           onStartDragging={windowControls.startDragging}
+          searchOpen={quickSearch.open}
+          onOpenSearch={quickSearch.openPalette}
           unreadCount={notificationsController.unreadCount}
           notificationsActive={page === "notifications"}
           onOpenNotifications={() => {
@@ -171,14 +180,14 @@ function App() {
           <Sidebar
             currentPage={page}
             onNavigate={navigateToPage}
-            onOpenQuickSearch={quickSearch.openPalette}
             hasUpdate={updaterController.hasUpdate}
             version={updaterController.context?.currentVersion ?? null}
           />
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <GlobalSearchBar
+            <GlobalSearchDialog
               open={searchOpen}
               onOpenChange={setSearchOpen}
+              initialQuery={searchInitialQuery}
               followedIds={followedIds}
               watchedProgressById={watchedProgressById}
               onFollow={followingController.follow}
@@ -333,6 +342,7 @@ function App() {
           onOpenDetails={setSelectedAnime}
           onNavigate={navigateToPage}
           onNavigateToUpdates={navigateToUpdates}
+          onSeeAllResults={openFullSearch}
           onFollow={followingController.follow}
           onCheckNow={episodeChecker.checkNow}
         />

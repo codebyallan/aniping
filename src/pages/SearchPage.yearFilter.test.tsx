@@ -42,13 +42,13 @@ describe("SearchPage release-year filter", () => {
 
     render(
       <SearchPage
+        initialQuery="anime"
         followedIds={new Set()}
         watchedProgressById={new Map()}
         onFollow={vi.fn().mockResolvedValue(undefined)}
         onUnfollow={vi.fn().mockResolvedValue(undefined)}
       />,
     );
-    await user.type(screen.getByLabelText(ui.search.inputLabel), "anime");
     expect(await screen.findByText("Older Anime")).toBeInTheDocument();
 
     await user.click(screen.getByRole("combobox", { name: ui.search.yearFilterLabel }));

@@ -20,6 +20,7 @@ import { ui } from "@/i18n";
 import type { AnimeMetadata } from "@/types/domain";
 
 interface SearchPageProps {
+  initialQuery?: string;
   followedIds: ReadonlySet<number>;
   watchedProgressById: ReadonlyMap<number, number>;
   onFollow: (anime: AnimeMetadata) => Promise<void>;
@@ -28,8 +29,14 @@ interface SearchPageProps {
 
 const SEARCH_INPUT_ID = "anime-search-input";
 
-export function SearchPage({ followedIds, watchedProgressById, onFollow, onUnfollow }: SearchPageProps) {
-  const search = useAnimeSearch();
+export function SearchPage({
+  initialQuery = "",
+  followedIds,
+  watchedProgressById,
+  onFollow,
+  onUnfollow,
+}: SearchPageProps) {
+  const search = useAnimeSearch(initialQuery);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set());
   const [selectedYear, setSelectedYear] = useState("all");
   const mountedRef = useRef(true);

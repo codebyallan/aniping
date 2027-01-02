@@ -25,7 +25,6 @@ describe("Sidebar", () => {
       <Sidebar
         currentPage="home"
         onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
       />,
     );
 
@@ -70,7 +69,6 @@ describe("Sidebar", () => {
       <Sidebar
         currentPage="home"
         onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
       />,
     );
 
@@ -87,7 +85,7 @@ describe("Sidebar", () => {
     expect(footerWrapper).not.toHaveAttribute("aria-hidden", "true");
     expect(footerWrapper).toHaveClass("min-w-0", "flex-1", "overflow-hidden", "opacity-100", "motion-reduce:transition-none");
     expect(footerText).toHaveClass("whitespace-nowrap");
-    expect(screen.getAllByRole("button")).toHaveLength(8);
+    expect(screen.getAllByRole("button")).toHaveLength(7);
 
     const collapseButton = screen.getByRole("button", { name: ui.sidebar.collapse });
     expect(collapseButton).toHaveAttribute("aria-expanded", "true");
@@ -111,7 +109,7 @@ describe("Sidebar", () => {
 
     expect(aside).toHaveAttribute("data-state", "collapsed");
     expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(8);
+    expect(screen.getAllByRole("button")).toHaveLength(7);
     expect(screen.getByText(ui.app.tagline)).toBe(tagline);
     expect(brandTextBlock).toHaveAttribute("aria-hidden", "true");
     expect(brandTextBlock).toHaveClass("opacity-0", "pointer-events-none");
@@ -157,7 +155,6 @@ describe("Sidebar", () => {
       <Sidebar
         currentPage="home"
         onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
       />,
     );
 
@@ -199,7 +196,6 @@ describe("Sidebar", () => {
       <Sidebar
         currentPage="home"
         onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
       />,
     );
 
@@ -228,7 +224,6 @@ describe("Sidebar", () => {
       <Sidebar
         currentPage="search"
         onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
       />,
     );
 
@@ -245,21 +240,7 @@ describe("Sidebar", () => {
     await user.unhover(expandButton);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
-    const searchButton = screen.getByRole("button", { name: ui.sidebar.quickSearchTooltip });
-    await user.hover(searchButton);
-
-    const tooltip = screen.getByRole("tooltip");
-    expect(tooltip).toHaveTextContent(ui.sidebar.quickSearchTooltip);
-    expect(searchButton).toHaveAttribute("aria-describedby", tooltip.id);
-
-    await user.unhover(searchButton);
-    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-
-    fireEvent.focus(searchButton);
-    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.sidebar.quickSearchTooltip);
-
-    fireEvent.keyDown(searchButton, { key: "Escape" });
-    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ui.sidebar.quickSearchTooltip })).not.toBeInTheDocument();
   });
 
   it("shows the runtime version and marks Settings when an update is available", () => {
@@ -267,7 +248,6 @@ describe("Sidebar", () => {
       <Sidebar
         currentPage="settings"
         onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
         version="0.2.2"
         hasUpdate
       />,
@@ -282,7 +262,6 @@ describe("Sidebar", () => {
       <Sidebar
         currentPage="settings"
         onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
         version="0.2.2"
       />,
     );
@@ -297,7 +276,6 @@ describe("Sidebar", () => {
       <Sidebar
         currentPage="home"
         onNavigate={onNavigate}
-        onOpenQuickSearch={() => undefined}
       />,
     );
 
@@ -318,7 +296,6 @@ describe("Sidebar", () => {
       <Sidebar
         currentPage="home"
         onNavigate={() => undefined}
-        onOpenQuickSearch={() => undefined}
       />,
     );
 
@@ -329,29 +306,4 @@ describe("Sidebar", () => {
     expect(aside).toHaveAttribute("data-state", "collapsed");
   });
 
-  it("renders the quick search button with the Ctrl+K shortcut and opens it on click", async () => {
-    const user = userEvent.setup();
-    const onOpenQuickSearch = vi.fn();
-    render(
-      <Sidebar
-        currentPage="home"
-        onNavigate={() => undefined}
-        onOpenQuickSearch={onOpenQuickSearch}
-      />,
-    );
-
-    const quickSearchButton = screen.getByRole("button", {
-      name: `${ui.sidebar.quickSearch} (${ui.sidebar.quickSearchShortcut})`,
-    });
-    expect(quickSearchButton).toHaveTextContent(ui.sidebar.quickSearchShortcut);
-    expect(quickSearchButton).toHaveAttribute("aria-keyshortcuts", "Control+K");
-
-    await user.click(quickSearchButton);
-    expect(onOpenQuickSearch).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole("button", { name: ui.sidebar.collapse }));
-    const collapsedButton = screen.getByRole("button", { name: ui.sidebar.quickSearchTooltip });
-    await user.hover(collapsedButton);
-    expect(screen.getByRole("tooltip")).toHaveTextContent(ui.sidebar.quickSearchTooltip);
-  });
 });

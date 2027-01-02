@@ -34,6 +34,7 @@ interface HarnessProps {
   onOpenDetails?: (anime: Anime) => void;
   onNavigate?: (page: PageId) => void;
   onNavigateToUpdates?: () => void;
+  onSeeAllResults?: (query: string) => void;
   onFollow?: (anime: AnimeMetadata) => Promise<void>;
   onCheckNow?: () => Promise<void>;
   initialOpen?: boolean;
@@ -45,6 +46,7 @@ function Harness({
   onOpenDetails = vi.fn(),
   onNavigate = vi.fn(),
   onNavigateToUpdates = vi.fn(),
+  onSeeAllResults = vi.fn(),
   onFollow = vi.fn().mockResolvedValue(undefined),
   onCheckNow = vi.fn().mockResolvedValue(undefined),
   initialOpen = false,
@@ -70,6 +72,7 @@ function Harness({
         onOpenDetails={onOpenDetails}
         onNavigate={onNavigate}
         onNavigateToUpdates={onNavigateToUpdates}
+        onSeeAllResults={onSeeAllResults}
         onFollow={onFollow}
         onCheckNow={onCheckNow}
       />
@@ -215,6 +218,35 @@ describe("QuickSearchPalette", () => {
     expect(
       screen.queryByRole("button", { name: ui.quickSearch.followAction("Frieren") }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows followed anime before AniList results and opens all results with the current query", async () => {
+    const user = userEvent.setup();
+    const followed = makeAnime({ id: 21, titleEnglish: "Search" });
+    searchMock.mockResolvedValue({
+      results: [makeAnimeMetadata({ id: 154587, titleEnglish: "Frieren" })],
+      hasNextPage: false,
+    });
+    const onSeeAllResults = vi.fn();
+
+    render(<Harness following={[followed]} onSeeAllResults={onSeeAllResults} />);
+    await user.click(screen.getByTestId("outside-trigger"));
+    const input = await screen.findByPlaceholderText(ui.quickSearch.placeholder);
+    await user.type(input, "search");
+    await screen.findByText("Frieren");
+
+    const followedGroup = screen.getByText(ui.quickSearch.groups.followed).closest("[cmdk-group]");
+    const aniListGroup = screen.getByText(ui.quickSearch.groups.anilist).closest("[cmdk-group]");
+    const actionsGroup = screen.getByText(ui.quickSearch.groups.actions).closest("[cmdk-group]");
+    if (followedGroup === null || aniListGroup === null || actionsGroup === null) {
+      throw new Error("Expected followed, AniList, and actions groups");
+    }
+    expect(followedGroup.compareDocumentPosition(aniListGroup)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(aniListGroup.compareDocumentPosition(actionsGroup)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await user.click(await screen.findByRole("option", { name: ui.quickSearch.seeAllResults }));
+    expect(onSeeAllResults).toHaveBeenCalledWith("search");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows loading, offline, empty, and rate-limit error states", async () => {

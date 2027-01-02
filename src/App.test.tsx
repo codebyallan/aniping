@@ -146,10 +146,10 @@ describe("App shell", () => {
     expect(screen.getByText(ui.home.toWatchEmptyTitle)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.globalSearch.triggerLabel }));
-    expect(await screen.findByRole("heading", { level: 1, name: ui.pages.search.title })).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: ui.globalSearch.dialogTitle })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: ui.nav.search })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: ui.common.close }));
+    expect(await screen.findByRole("dialog", { name: ui.quickSearch.title })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(ui.quickSearch.placeholder)).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: ui.quickSearch.title })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.nav.following }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.following.title })).toBeInTheDocument();

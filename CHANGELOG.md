@@ -9,7 +9,7 @@ All notable changes to this project are documented in this file.
 - Move the Updates page into **Settings → Updates** and route the quick-search Updates action to that section.
 - Remove Settings from the sidebar navigation and add an always-reachable footer gear with an active state and update indicator.
 - Move Notifications out of the sidebar and add a reusable, localized title-bar bell with unread count and active state.
-- Move Search out of the sidebar into a persistent title-bar-adjacent search entry that opens full AniList results in an overlay; retain **Ctrl+K** as a separate command palette and filter Search by release year.
+- Replace the fixed-width Search strip and sidebar quick-search button with a compact title-bar trigger for the command palette; add **See all results** for full AniList results and retain **Ctrl+K**.
 - Add pagination and date filters to **Following**, **Completed**, **Notifications**, and dismissed recommendations; preserve incremental pagination in Search/Discover and week navigation in Schedule.
 - Move dismissed recommendations from the long Settings list into a dedicated view linked from Settings, and organize Settings with visually grouped sections and in-page navigation.
 - Replace Home carousels with a responsive Bento layout for Upcoming and To watch previews, with direct links to the full collections.

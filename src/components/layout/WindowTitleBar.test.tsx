@@ -30,11 +30,13 @@ vi.mock("@tauri-apps/api/window", () => ({
 
 interface ConnectedWindowTitleBarProps {
   onOpenNotifications?: () => void;
+  onOpenSearch?: () => void;
   notificationsActive?: boolean;
 }
 
 function ConnectedWindowTitleBar({
   onOpenNotifications = () => undefined,
+  onOpenSearch = () => undefined,
   notificationsActive = false,
 }: ConnectedWindowTitleBarProps) {
   const controls = useWindowControls();
@@ -46,6 +48,8 @@ function ConnectedWindowTitleBar({
       onToggleMaximize={controls.toggleMaximize}
       onClose={controls.close}
       onStartDragging={controls.startDragging}
+      searchOpen={false}
+      onOpenSearch={onOpenSearch}
       unreadCount={2}
       notificationsActive={notificationsActive}
       onOpenNotifications={onOpenNotifications}
@@ -93,6 +97,7 @@ describe("WindowTitleBar", () => {
     const notificationsButton = screen.getByRole("button", {
       name: ui.nav.notificationsButtonLabel(2),
     });
+
     expect(notificationsButton).toHaveAttribute("aria-current", "page");
     expect(notificationsButton).toHaveClass("focus-visible:ring-2");
     expect(screen.getByRole("status", { name: ui.nav.unreadCount(2) })).toHaveTextContent("2");
@@ -106,6 +111,26 @@ describe("WindowTitleBar", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent(ui.nav.notifications);
     await user.click(notificationsButton);
     expect(onOpenNotifications).toHaveBeenCalledOnce();
+  });
+
+  it("opens the command palette from the centered search trigger without dragging or maximizing", async () => {
+    const user = userEvent.setup();
+    const onOpenSearch = vi.fn();
+    render(<ConnectedWindowTitleBar onOpenSearch={onOpenSearch} />);
+
+    const trigger = screen.getByRole("button", { name: ui.globalSearch.triggerLabel });
+    expect(trigger).toHaveTextContent(ui.globalSearch.triggerPlaceholder);
+    expect(trigger).toHaveTextContent(ui.quickSearch.shortcutHint);
+    expect(trigger).toHaveAttribute("aria-keyshortcuts", "Control+K");
+    expect(trigger).toHaveClass("focus-visible:ring-2");
+
+    fireEvent.mouseDown(trigger, { button: 0, detail: 2 });
+    fireEvent.doubleClick(trigger, { button: 0 });
+    expect(windowMocks.startDragging).not.toHaveBeenCalled();
+    expect(windowMocks.toggleMaximize).not.toHaveBeenCalled();
+
+    await user.click(trigger);
+    expect(onOpenSearch).toHaveBeenCalledOnce();
   });
 
   it("updates the maximize control after its action and external window resizing", async () => {

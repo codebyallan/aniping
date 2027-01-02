@@ -43,6 +43,7 @@ export const enUS = {
     description: "Search followed anime, AniList, or run quick actions.",
     placeholder: "Search anime or jump to…",
     shortcutHint: "Ctrl+K",
+    seeAllResults: "See all results",
     groups: {
       followed: "Following",
       anilist: "AniList",
@@ -90,8 +91,8 @@ export const enUS = {
     openFolder: "Open folder",
   },
   globalSearch: {
-    triggerLabel: "Search anime on AniList",
-    triggerPlaceholder: "Search anime…",
+    triggerLabel: "Open quick search",
+    triggerPlaceholder: "Find anime…",
     dialogTitle: "Search AniList",
   },
   dateRange: {

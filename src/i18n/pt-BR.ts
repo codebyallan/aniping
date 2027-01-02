@@ -41,6 +41,7 @@ export const ptBR = {
     description: "Busque animes acompanhados, no AniList ou execute ações rápidas.",
     placeholder: "Buscar anime ou ir para…",
     shortcutHint: "Ctrl+K",
+    seeAllResults: "Ver todos os resultados",
     groups: {
       followed: "Acompanhando",
       anilist: "AniList",
@@ -88,8 +89,8 @@ export const ptBR = {
     openFolder: "Abrir pasta",
   },
   globalSearch: {
-    triggerLabel: "Buscar animes no AniList",
-    triggerPlaceholder: "Buscar animes…",
+    triggerLabel: "Abrir busca rápida",
+    triggerPlaceholder: "Buscar anime…",
     dialogTitle: "Buscar no AniList",
   },
   dateRange: {
