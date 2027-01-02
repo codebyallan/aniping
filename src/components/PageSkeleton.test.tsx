@@ -27,7 +27,7 @@ describe("DelayedPageSkeleton", () => {
     expect(screen.getByRole("status", { name: ui.home.loadingToWatch })).toBeInTheDocument();
   });
 
-  it("uses empty-state skeletons when there is no data to show", () => {
+  it("uses the compact hero and carousel skeletons", () => {
     vi.useFakeTimers();
     const { container } = render(<DelayedPageSkeleton page="home" />);
 
@@ -35,24 +35,8 @@ describe("DelayedPageSkeleton", () => {
       vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
     });
 
-    expect(container.querySelectorAll(".border-dashed")).toHaveLength(2);
-    expect(container.querySelector('[class*="h-[332px]"]')).toBeNull();
-    expect(container.querySelector('[class*="h-[320px]"]')).toBeNull();
-  });
-
-  it("uses data skeletons when the page already has data", () => {
-    vi.useFakeTimers();
-    const { container } = render(
-      <DelayedPageSkeleton page="home" hasUpcoming hasToWatch />,
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(PAGE_SKELETON_DELAY_MS);
-    });
-
-    expect(container.querySelectorAll(".border-dashed")).toHaveLength(0);
-    expect(container.querySelector('[class*="h-[332px]"]')).not.toBeNull();
-    expect(container.querySelector('[class*="h-[320px]"]')).not.toBeNull();
+    expect(container.querySelector('[class*="h-[200px]"]')).not.toBeNull();
+    expect(container.querySelectorAll('[class*="h-[214px]"]')).toHaveLength(3);
   });
 
   it("uses the search empty-state skeleton instead of result cards", () => {

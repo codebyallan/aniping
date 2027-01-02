@@ -26,6 +26,25 @@ function renderCarousel(itemCount = 3, onCardClick = vi.fn()) {
   );
 }
 
+function renderWheelCarousel() {
+  return render(
+    <Carousel
+      title="Up next"
+      subtitle="More episodes"
+      countLabel="3 episodes"
+      ariaLabel="Up next list"
+      prevLabel="Previous"
+      nextLabel="Next"
+      itemCount={3}
+      wheelScroll
+    >
+      {[1, 2, 3].map((item) => (
+        <li key={item} className="snap-start">{`Card ${String(item)}`}</li>
+      ))}
+    </Carousel>,
+  );
+}
+
 function setOverflow(track: HTMLElement, scrollLeft = 0, scrollWidth = 1000, clientWidth = 400) {
   Object.defineProperty(track, "scrollWidth", { value: scrollWidth, configurable: true });
   Object.defineProperty(track, "clientWidth", { value: clientWidth, configurable: true });
@@ -322,6 +341,31 @@ describe("Carousel", () => {
       expect(gesture.defaultPrevented).toBe(false);
     }
     expect(list.scrollLeft).toBe(0);
+  });
+
+  it("maps vertical mouse-wheel movement to horizontal scrolling when enabled", () => {
+    renderWheelCarousel();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    const list = screen.getByRole("list", { name: "Up next list" });
+    setOverflow(list, 0);
+
+    const verticalWheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 100 });
+    act(() => {
+      list.dispatchEvent(verticalWheel);
+    });
+
+    expect(list.scrollLeft).toBe(100);
+    expect(verticalWheel.defaultPrevented).toBe(true);
+
+    const horizontalWheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 80 });
+    act(() => {
+      list.dispatchEvent(horizontalWheel);
+    });
+    expect(horizontalWheel.defaultPrevented).toBe(false);
+    expect(list.scrollLeft).toBe(100);
   });
 
   it("suppresses card activation after a drag but preserves clicks below the threshold", () => {

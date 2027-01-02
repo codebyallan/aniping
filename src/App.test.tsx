@@ -141,8 +141,7 @@ describe("App shell", () => {
 
     expect(screen.getByRole("navigation", { name: ui.nav.ariaLabel })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { level: 2, name: ui.home.upcomingTitle })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: ui.home.toWatchTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: ui.home.toWatchTitle })).toBeInTheDocument();
     expect(screen.getByText(ui.home.toWatchEmptyTitle)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ui.globalSearch.triggerLabel }));
@@ -189,6 +188,21 @@ describe("App shell", () => {
     await user.click(screen.getByRole("button", { name: ui.nav.home }));
     expect(await screen.findByRole("heading", { level: 1, name: ui.pages.home.title })).toBeInTheDocument();
   }, 15_000);
+
+  it("opens Following with the pending filter selected from Home", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listFollowing).mockResolvedValueOnce([
+      makeAnime({ nextEpisodeAiringAt: Math.floor(Date.now() / 1000) - 3600 }),
+    ]);
+    vi.mocked(listCompleted).mockResolvedValueOnce([]);
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: ui.home.seeAll }));
+
+    expect(
+      await screen.findByRole("button", { name: ui.following.filters.pending }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
 
   it("opens dismissed recommendations from Settings and returns there", async () => {
     const user = userEvent.setup();

@@ -17,7 +17,7 @@ AniList, get notified when new episodes air, and open available streaming links.
 ## Features
 
 - Open the command palette from the compact title-bar search trigger or **Ctrl+K**: search followed anime locally, search AniList from 3 characters, follow results, jump to pages, and open **See all results** for full AniList results with release-year filtering and incremental pagination.
-- Keep **Home** focused on **Upcoming** episodes and a short **To watch** preview of pending episodes, with favorites first and links to the full **Schedule** and **Following** pages, arranged in a responsive Bento layout.
+- Use a compact **Home** layout with a next-episode hero, a horizontal **To watch** row linked to pending anime in **Following**, and an **Up next** row linked to the full **Schedule**.
 - Browse followed anime on the **Following** page as responsive cards or groups. AniList prequel/sequel story chains group seasons without relying on titles, including chains through seasons you do not follow; expand a group to view each anime's own progress, favorite, mute, and details. Search, filter, sort, paginate, rename, combine, move, ungroup, and undo manual group edits. Click anywhere on an individual anime card to open details; favorite and series controls remain independent.
 - Keep progress, notifications, favorites, and mute state per anime. Completed anime remain on the separate **Completed** page, with group summaries showing completion counts.
 - Discover anime recommendations based on what you follow (**For you** tab): card grid with cover, title, genres, score, and the reason ("Because you follow X and 2 more"). Follow or mark recommendations as not interested with undo.

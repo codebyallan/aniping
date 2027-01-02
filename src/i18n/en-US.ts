@@ -154,6 +154,12 @@ export const enUS = {
     },
   },
   home: {
+    nextEpisodeHeroLabel: "Next episode",
+    nextEpisodeEyebrow: "YOUR NEXT EPISODE",
+    viewDetails: "Episode details",
+    upNextTitle: "Up next",
+    upNextSubtitle: "More episodes coming up after this one.",
+    schedule: "Schedule",
     upcomingTitle: "Upcoming episodes",
     upcomingSubtitle: "Sorted by air date, from soonest to latest.",
     toWatchTitle: "To watch",
@@ -176,6 +182,7 @@ export const enUS = {
     next: "Next",
     carouselLabelUpcoming: "Upcoming episodes list",
     carouselLabelToWatch: "Anime with episodes to watch",
+    carouselLabelUpNext: "Upcoming episodes after the next episode",
   },
   following: {
     loading: "Loading followed anime",

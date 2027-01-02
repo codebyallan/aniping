@@ -20,7 +20,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useUpdater } from "@/hooks/useUpdater";
 import { useWindowControls } from "@/hooks/useWindowControls";
 import { ui } from "@/i18n";
-import { getHomeToWatchAnime } from "@/lib/home";
+import type { FollowingFilter } from "@/lib/following";
 import type { Anime } from "@/types/domain";
 import type { PageId } from "@/types/navigation";
 
@@ -62,6 +62,7 @@ const DismissedRecommendationsPage = lazy(async () => {
 });
 function App() {
   const [page, setPage] = useState<PageId>("home");
+  const [followingInitialFilter, setFollowingInitialFilter] = useState<FollowingFilter | null>(null);
   const [updatesNavigationRequest, setUpdatesNavigationRequest] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchInitialQuery, setSearchInitialQuery] = useState("");
@@ -75,6 +76,9 @@ function App() {
   );
 
   function navigateToPage(nextPage: PageId): void {
+    if (nextPage !== "following") {
+      setFollowingInitialFilter(null);
+    }
     if (nextPage === "search") {
       setSearchInitialQuery("");
       setSearchOpen(true);
@@ -142,14 +146,6 @@ function App() {
       ),
     [followingController.following, followingController.completed],
   );
-  const hasUpcomingEpisodes = followingController.following.some(
-    (anime) => anime.nextEpisodeAiringAt !== null,
-  );
-  const hasPendingAnime = useMemo(
-    () => getHomeToWatchAnime(followingController.following).length > 0,
-    [followingController.following],
-  );
-
   // Prefer the freshest stored row (e.g. after saving a manual link); keep the
   // snapshot after unfollowing so the sheet stays open with the unfollowed state.
   const displayedAnime = selectedAnime
@@ -207,8 +203,6 @@ function App() {
                     <DelayedPageSkeleton
                       key={page}
                       page={page}
-                      hasUpcoming={hasUpcomingEpisodes}
-                      hasToWatch={hasPendingAnime}
                       hasNotifications={notificationsController.notifications.length > 0}
                     />
                   }
@@ -224,6 +218,7 @@ function App() {
                       }}
                       onBrowse={() => navigateToPage("search")}
                       onViewAll={() => {
+                        setFollowingInitialFilter("pending");
                         setPage("following");
                       }}
                       onViewSchedule={() => {
@@ -238,6 +233,7 @@ function App() {
                       following={followingController.following}
                       completed={followingController.completed}
                       groups={seriesGroupsController.groups}
+                      initialFilter={followingInitialFilter}
                       loading={followingController.loading}
                       error={followingController.error}
                       groupsError={seriesGroupsController.error}

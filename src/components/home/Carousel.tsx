@@ -26,6 +26,7 @@ interface CarouselProps {
   itemCount: number;
   empty?: ReactNode;
   headerAction?: ReactNode;
+  wheelScroll?: boolean;
   /** Slide items, normally `<li>` elements with a `snap-start` class. */
   children: ReactNode;
 }
@@ -129,6 +130,7 @@ export function Carousel({
   itemCount,
   empty,
   headerAction,
+  wheelScroll = false,
   children,
 }: CarouselProps) {
   const headingId = useId();
@@ -343,6 +345,37 @@ export function Carousel({
     [scrollByPage],
   );
 
+  useEffect(() => {
+    if (!wheelScroll || isEmpty) {
+      return;
+    }
+
+    const track = trackRef.current;
+    if (!track) {
+      return;
+    }
+
+    const handleWheel = (event: WheelEvent) => {
+      cancelScrollAnimation();
+      if (event.ctrlKey || event.deltaX !== 0 || event.deltaY === 0) {
+        return;
+      }
+
+      if (track.scrollWidth <= track.clientWidth) {
+        return;
+      }
+
+      event.preventDefault();
+      track.scrollLeft += event.deltaY;
+      updateArrows();
+    };
+
+    track.addEventListener("wheel", handleWheel, { passive: false });
+    return () => {
+      track.removeEventListener("wheel", handleWheel);
+    };
+  }, [cancelScrollAnimation, isEmpty, updateArrows, wheelScroll]);
+
   useEffect(
     () => () => {
       cancelScrollAnimation();
@@ -414,7 +447,7 @@ export function Carousel({
           aria-label={ariaLabel}
           tabIndex={0}
           onScroll={updateArrows}
-          onWheel={cancelScrollAnimation}
+          onWheel={wheelScroll ? undefined : cancelScrollAnimation}
           onTouchStart={cancelScrollAnimation}
           onKeyDown={handleKeyDown}
           onMouseDown={handleMouseDown}

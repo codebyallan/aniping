@@ -25,8 +25,8 @@ describe("HomePage", () => {
     expect(screen.getByRole("status", { name: ui.home.loadingToWatch })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
     expect(document.querySelector("[class*=\"animate-empty-state-\"]")).not.toBeInTheDocument();
-    expect(document.querySelectorAll(".border-dashed")).toHaveLength(2);
-    expect(document.querySelector('[class*="h-[332px]"]')).toBeNull();
+    expect(document.querySelectorAll('[class*="h-[214px]"]')).toHaveLength(3);
+    expect(document.querySelector('[class*="h-[200px]"]')).not.toBeNull();
   });
 
   it("shows card skeletons while reloading existing followed anime", () => {
@@ -45,9 +45,8 @@ describe("HomePage", () => {
 
     expect(screen.getByRole("status", { name: ui.home.loadingUpcoming })).toBeInTheDocument();
     expect(screen.getByRole("status", { name: ui.home.loadingToWatch })).toBeInTheDocument();
-    expect(document.querySelectorAll(".border-dashed")).toHaveLength(0);
-    expect(document.querySelector('[class*="h-[332px]"]')).not.toBeNull();
-    expect(document.querySelector('[class*="h-[320px]"]')).not.toBeNull();
+    expect(document.querySelectorAll('[class*="h-[214px]"]')).toHaveLength(3);
+    expect(document.querySelector('[class*="h-[200px]"]')).not.toBeNull();
   });
 
   it("shows an error state with retry when loading failed and nothing is stored", async () => {
@@ -90,14 +89,10 @@ describe("HomePage", () => {
       />,
     );
 
-    expect(screen.getByText(ui.home.upcomingEmptyTitle)).toBeInTheDocument();
-    expect(screen.getByText(ui.home.upcomingEmptyDescription)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: ui.home.nextEpisodeHeroLabel })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: ui.home.upNextTitle })).not.toBeInTheDocument();
     expect(screen.getByText(ui.home.toWatchEmptyTitle)).toBeInTheDocument();
     expect(screen.getByText(ui.home.toWatchCount(0))).toBeInTheDocument();
-    expect(screen.getByText(ui.home.upcomingCount(0))).toBeInTheDocument();
-    expect(screen.getByText(ui.home.upcomingEmptyTitle).parentElement?.querySelector("svg")).toHaveClass(
-      "animate-empty-state-calendar",
-    );
     expect(screen.getByText(ui.home.toWatchEmptyTitle).parentElement?.querySelector("svg")).toHaveClass(
       "animate-empty-state-tv",
     );
@@ -126,6 +121,36 @@ describe("HomePage", () => {
     expect(onViewAll).toHaveBeenCalledOnce();
   });
 
+  it("opens the schedule from the Up next row, which starts after the hero episode", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const onViewSchedule = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <HomePage
+        following={[
+          makeAnime({ id: 21, titleEnglish: "One Piece", nextEpisodeAiringAt: now + 3600 }),
+          makeAnime({ id: 154587, titleEnglish: "Frieren", nextEpisodeAiringAt: now + 7200 }),
+        ]}
+        loading={false}
+        error={false}
+        onRetry={vi.fn()}
+        onBrowse={vi.fn()}
+        onViewAll={vi.fn()}
+        onViewSchedule={onViewSchedule}
+        onOpenDetails={vi.fn()}
+        onToggleFavorite={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { level: 2, name: "One Piece" })).toBeInTheDocument();
+    const upNext = screen.getByRole("list", { name: ui.home.carouselLabelUpNext });
+    expect(within(upNext).getByRole("heading", { level: 3, name: "Frieren" })).toBeInTheDocument();
+    expect(within(upNext).queryByRole("heading", { level: 3, name: "One Piece" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: ui.home.schedule }));
+    expect(onViewSchedule).toHaveBeenCalledOnce();
+  });
+
   it("opens the details callback when a card is activated", async () => {
     const anime = makeAnime({ nextEpisodeAiringAt: Math.floor(Date.now() / 1000) + 3600 });
     const onOpenDetails = vi.fn();
@@ -143,13 +168,7 @@ describe("HomePage", () => {
       />,
     );
 
-    const buttons = screen.getAllByRole("button", { name: ui.details.openFor("One Piece") });
-    expect(buttons).toHaveLength(2);
-    const firstButton = buttons[0];
-    if (firstButton === undefined) {
-      throw new Error("Expected a card button");
-    }
-    await user.click(firstButton);
+    await user.click(screen.getByRole("button", { name: ui.home.viewDetails }));
     expect(onOpenDetails).toHaveBeenCalledWith(anime);
   });
 
@@ -228,19 +247,20 @@ describe("HomePage", () => {
         vi.advanceTimersByTime(1);
       });
 
-      expect(screen.getByText(ui.home.upcomingCount(3))).toBeInTheDocument();
+      expect(screen.getByText(ui.home.upcomingCount(2))).toBeInTheDocument();
       expect(screen.getByText(ui.home.toWatchCount(1187))).toBeInTheDocument();
 
-      const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
-      const upcomingTitles = within(upcomingList)
+      expect(screen.getByRole("heading", { level: 2, name: "Past Show" })).toBeInTheDocument();
+      const upNextList = screen.getByRole("list", { name: ui.home.carouselLabelUpNext });
+      const upcomingTitles = within(upNextList)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent);
-      expect(upcomingTitles).toEqual(["Past Show", "Frieren", "One Piece"]);
+      expect(upcomingTitles).toEqual(["Frieren", "One Piece"]);
 
-      expect(within(upcomingList).getAllByText(ui.anime.countdown.availableNow)).toHaveLength(1);
-      expect(within(upcomingList).getByText(ui.anime.countdown.lessThanMinute)).toBeInTheDocument();
-      expect(within(upcomingList).getByText(ui.anime.countdown.hoursMinutes(2, 30))).toBeInTheDocument();
-      expect(within(upcomingList).getByText(ui.anime.nextEpisode(1182))).toBeInTheDocument();
+      expect(screen.getAllByText(ui.anime.countdown.availableNow)).toHaveLength(2);
+      expect(within(upNextList).getByText(ui.anime.countdown.lessThanMinute)).toBeInTheDocument();
+      expect(within(upNextList).getByText(ui.anime.countdown.hoursMinutes(2, 30))).toBeInTheDocument();
+      expect(within(upNextList).getByText(ui.anime.nextEpisode(1182))).toBeInTheDocument();
 
       const toWatchList = screen.getByRole("list", { name: ui.home.carouselLabelToWatch });
       const toWatchTitles = within(toWatchList)
@@ -249,8 +269,7 @@ describe("HomePage", () => {
       expect(toWatchTitles).toEqual(["One Piece", "Frieren", "Past Show"]);
       expect(within(toWatchList).queryByText(ui.anime.status.FINISHED)).toBeNull();
       expect(within(toWatchList).getByText(ui.anime.nextEpisode(5))).toBeInTheDocument();
-      // Only the upcoming carousel shows the secondary romaji title for Frieren.
-      expect(within(upcomingList).getByText("Sousou no Frieren")).toBeInTheDocument();
+      expect(within(upNextList).getByRole("heading", { name: "Frieren" })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -307,12 +326,12 @@ describe("HomePage", () => {
       .map((heading) => heading.textContent);
     expect(toWatchTitles).toEqual(["Delta", "Beta", "Alpha"]);
 
-    const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
+    const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpNext });
     const upcomingTitles = within(upcomingList)
       .getAllByRole("heading", { level: 3 })
       .map((heading) => heading.textContent);
-    expect(upcomingTitles).toEqual(["Alpha", "Delta", "Beta"]);
-    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
+    expect(upcomingTitles).toEqual(["Delta", "Beta"]);
+    expect(screen.getByRole("heading", { level: 2, name: "Alpha" })).toBeInTheDocument();
   });
 
   it("shows a muted indicator on cards without changing Home ordering", () => {
@@ -352,12 +371,12 @@ describe("HomePage", () => {
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual(["Loud Show", "Muted Show"]);
-    const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
+    const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpNext });
     expect(
       within(upcomingList)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(["Loud Show", "Muted Show"]);
+    ).toEqual(["Muted Show"]);
   });
 
   it("shows pending counts and progress bars on cards without changing Home ordering", () => {
@@ -424,17 +443,7 @@ describe("HomePage", () => {
     expect(followingBars[1]).toHaveAttribute("aria-valuemax", "4");
     expect(followingBars[1]).toHaveAttribute("aria-valuenow", "2");
 
-    const upcomingList = screen.getByRole("list", { name: ui.home.carouselLabelUpcoming });
-    expect(
-      within(upcomingList)
-        .getAllByRole("heading", { level: 3 })
-        .map((heading) => heading.textContent),
-    ).toEqual(["Alpha"]);
-    expect(within(upcomingList).getByText(ui.anime.toWatch(2))).toBeInTheDocument();
-    expect(within(upcomingList).getByRole("progressbar", { name: ui.anime.watchProgressLabel })).toHaveAttribute(
-      "aria-valuenow",
-      "2",
-    );
+    expect(screen.getByRole("heading", { level: 2, name: "Alpha" })).toBeInTheDocument();
   });
 
   it("toggles favorite from cards without opening details or starting a carousel drag", async () => {

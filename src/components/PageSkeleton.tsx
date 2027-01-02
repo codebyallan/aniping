@@ -16,16 +16,12 @@ export const PAGE_SKELETON_DELAY_MS = 150;
 
 interface DelayedPageSkeletonProps {
   page: PageId;
-  hasUpcoming?: boolean;
-  hasToWatch?: boolean;
   hasNotifications?: boolean;
 }
 
 /** Delays the Suspense fallback so fast page chunks never flash a skeleton. */
 export function DelayedPageSkeleton({
   page,
-  hasUpcoming = false,
-  hasToWatch = false,
   hasNotifications = false,
 }: DelayedPageSkeletonProps) {
   const [visible, setVisible] = useState(false);
@@ -44,7 +40,7 @@ export function DelayedPageSkeleton({
   }
 
   if (page === "home") {
-    return <HomePageSkeleton hasUpcoming={hasUpcoming} hasToWatch={hasToWatch} />;
+    return <HomePageSkeleton />;
   }
   if (page === "following") {
     return (

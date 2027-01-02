@@ -152,6 +152,12 @@ export const ptBR = {
     },
   },
   home: {
+    nextEpisodeHeroLabel: "Próximo episódio",
+    nextEpisodeEyebrow: "SEU PRÓXIMO EPISÓDIO",
+    viewDetails: "Detalhes do episódio",
+    upNextTitle: "A seguir",
+    upNextSubtitle: "Mais episódios depois deste.",
+    schedule: "Agenda",
     upcomingTitle: "Próximos episódios",
     upcomingSubtitle: "Em ordem de exibição, do mais próximo ao mais distante.",
     toWatchTitle: "Para assistir",
@@ -174,6 +180,7 @@ export const ptBR = {
     next: "Próximo",
     carouselLabelUpcoming: "Lista de próximos episódios",
     carouselLabelToWatch: "Animes com episódios para assistir",
+    carouselLabelUpNext: "Episódios seguintes ao próximo",
   },
   following: {
     loading: "Carregando animes acompanhados",

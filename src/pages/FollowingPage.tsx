@@ -36,6 +36,7 @@ interface FollowingPageProps {
   following: readonly Anime[];
   completed: readonly Anime[];
   groups: readonly StoredSeriesGroup[];
+  initialFilter?: FollowingFilter | null;
   loading: boolean;
   error: boolean;
   groupsError: boolean;
@@ -66,6 +67,7 @@ export function FollowingPage({
   following,
   completed,
   groups,
+  initialFilter = null,
   loading,
   error,
   groupsError,
@@ -78,7 +80,9 @@ export function FollowingPage({
 }: FollowingPageProps) {
   const [editor, setEditor] = useState<{ groupId: string | null; animeId: number | null } | null>(null);
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<ReadonlySet<FollowingFilter>>(() => new Set());
+  const [filters, setFilters] = useState<ReadonlySet<FollowingFilter>>(
+    () => new Set(initialFilter === null ? [] : [initialFilter]),
+  );
   const [sort, setSort] = useState<FollowingSort>("nextEpisode");
   const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
   const [page, setPage] = useState(1);
